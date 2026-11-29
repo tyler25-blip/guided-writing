@@ -4,7 +4,8 @@
 import type { Msg, Notes, State } from './MapApp.tsx'
 import { arrange, lay, makeCards } from './build.ts'
 import type { Kind } from './place.ts'
-import type { Comment, Custom, Persona } from './side.ts'
+import { draftCard, keepCard, type Comment, type Custom, type Persona } from './side.ts'
+import { cardSize } from './size.ts'
 import { walkPlan, type Why } from './walk.ts'
 
 // think: the AI's private notes for the AI report (/v3/report): why it asks what it asks, its guess at the core, how they're stuck, what would help; afterThink: the same for the reply after naming
@@ -137,13 +138,12 @@ export const demoNewKind = (text: string): Kind | undefined => (norm(text) === n
 
 // Side comments (Part 2): one scripted answer per persona, for "I'm next" + "my boss stopped by my desk…"
 export const DEMO_COMMENTS: Record<Persona, Comment> = {
-  friend: { kind: 'DE', text: 'Of course your chest is tight; you have been carrying two jobs. “We need to talk” after that could just as easily be about the extra work.', trap: 'filling the silence with the worst ending' },
+  friend: { kind: 'DE', text: 'Ugh, of course your chest is tight. You’ve been doing two people’s jobs since Anna left. “We need to talk” could easily be about that.', trap: 'filling his silence with the worst ending' },
   philosopher: { kind: 'DE', text: '“I’m next” treats one sentence as a verdict. A talk is a question that has not been asked yet.', trap: 'turning “we need to talk” into “you’re fired”' },
-  scientist: { kind: 'NEXT', text: 'You could test it: write down what you know for sure about the talk, and ask him the topic first thing.', trap: 'treating a guess about his reasons as a fact' },
-  cat: { kind: 'DE', text: 'Tonight you came home, you fed me, the room is warm. Nothing here has changed. The talk lives in tomorrow, and you are carrying it around tonight.', trap: 'living tomorrow’s talk before it comes' },
-  kid: { kind: 'DE', text: 'But he didn’t say it was bad. My teacher says “we need to talk” when she wants help with something. Why is yours a scary one?', trap: 'deciding what he meant before he says it' },
+  cat: { kind: 'DE', text: 'You humans. He makes one noise on his way out and you forget dinner. I don’t speak boss. I know you: when Anna left, you stayed.', trap: 'hearing one sentence and filling in the whole ending' },
+  kid: { kind: 'DE', text: 'But he didn’t say it was bad. My teacher says “we need to talk” when she wants help. Did he say the bad part, or did you?', trap: 'deciding what he meant before he says it' },
   // "your own voice": the scripted answer comes from the voice the demo offers (DEMO_CUSTOM)
-  custom: { kind: 'NEXT', text: 'Love, you have carried two people’s work since Anna left. You could walk in with that list and ask him plainly what it’s about.', trap: 'waiting for a verdict instead of asking for the facts' },
+  custom: { kind: 'NEXT', text: 'Love, I’ve sat through worse talks than this. You could write down what you’ve done since Anna left and take it in with you.', trap: 'waiting for a verdict instead of asking for the facts' },
 }
 // the voice the demo offers under "Your own voice" (pre-filled; the presenter can change it, the scripted answer stays the same)
 export const DEMO_CUSTOM: Custom = { name: 'My grandma', about: 'Raised five kids, has seen worse, says it straight but kindly' }
@@ -187,5 +187,20 @@ export function demoState(to: 'chat' | 'laid' | 'summary', size = { w: innerWidt
   if (to === 'laid') return { ...st, walk: { step: 0 } }
   // after the walk: every line kept, the person chose to see the thought another way
   const cut = walkPlan(st.cards, st.edges).options.find((o) => o.kind === 'DE')?.edge
-  return arrange({ ...st, edges: st.edges.map((e) => ({ ...e, by: undefined, cut: e.id === cut || undefined })), ended: true }) // the circle is closed and cut at the thought
+  const done = arrange({ ...st, edges: st.edges.map((e) => ({ ...e, by: undefined, cut: e.id === cut || undefined })), ended: true }) // the circle is closed and cut at the thought
+  return withSide(done)
+}
+// the side comment the presenter invites live after the walk (the cat, on "I'm next" + the talk), already kept: so the summary jump shows it too
+export const DEMO_SIDE_PERSONA: Persona = 'cat'
+function withSide(st: State): State {
+  const on = st.cards.find((c) => c.text === "I'm next")
+  const fact = st.cards.find((c) => c.text === CARDS[0].text)
+  if (!on || !fact) return st
+  const c = DEMO_COMMENTS[DEMO_SIDE_PERSONA]
+  const { w, h } = cardSize(c.text, c.kind)
+  const ow = cardSize(on.text, on.kind).w
+  // straight above the thought, clear of the circle's arcs (the side tag and the "Noticed" line add about 50 px)
+  const at = { x: on.x + ow / 2 - w / 2, y: Math.min(...st.cards.map((x) => x.y)) - h - 50 - 120 }
+  const card = { ...keepCard(draftCard(c, { persona: DEMO_SIDE_PERSONA, on: on.id, fact: fact.id }, at)), t: 0 }
+  return { ...st, cards: [...st.cards, card], edges: [...st.edges, { id: `side-${card.id}`, from: on.id, to: card.id }] }
 }

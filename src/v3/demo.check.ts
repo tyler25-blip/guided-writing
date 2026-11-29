@@ -65,6 +65,13 @@ const sum = demoState('summary', { w: 1400, h: 900 })
 assert.ok(sum.ended)
 const cut = sum.edges.find((e) => e.cut)!
 assert.equal(sum.cards.find((c) => c.id === cut.to)!.text, "I'm next")
+// the summary jump already holds the side comment the presenter invites live (the cat), kept and linked to "I'm next"
+const sc = sum.cards.filter((c) => c.side)
+assert.equal(sc.length, 1)
+assert.equal(sc[0].side!.persona, 'cat')
+assert.equal(sc[0].side!.draft, undefined)
+assert.ok(sum.edges.some((e) => e.to === sc[0].id && sum.cards.find((c) => c.id === e.from)!.text === "I'm next"))
+assert.equal(laid.cards.filter((c) => c.side).length, 0) // the walk starts without it
 // the scripted side comments pass the same checks as the AI's
 assert.deepEqual(Object.keys(DEMO_COMMENTS), [...Object.keys(PERSONAS), 'custom']) // every ready-made voice, and your own
 for (const p of Object.keys(DEMO_COMMENTS)) assert.deepEqual(commentProblems(DEMO_COMMENTS[p as Persona]), [], p)
