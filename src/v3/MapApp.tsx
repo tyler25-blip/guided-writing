@@ -43,6 +43,7 @@ export type Log =
   | { t: 'break'; at: number; edge: string; question: string; example: string; card: string; what: string; when: string; where: string }
   | { t: 'summary'; at: number; restate: string; stuck: string; step: string }
   | { t: 'risk'; at: number; where: string; text: string }
+  | { t: 'comment'; at: number; persona: string; on: string; fact: string; text?: string; trap?: string; failed?: string[] } // a side comment asked for; failed = why none came (for the AI report)
   | { t: 'close'; at: number; level: Hint; how: 'tap' | 'new' | 'offered' | 'none'; from: string; to: string; guess: string } // how the circle was closed: at which hint level, and whether it matches the program's guess
 // spreadAt: how many messages had been sent when the cards were made; areas: column titles; mode: how the person chose to arrange
 // demo: the scripted story (/map?demo), demoStep: the next script line; piles: where the piles lie (manual layout); view: pan and zoom
@@ -1239,9 +1240,12 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     const persona = comment.persona
     const ticket = ++asking.current // a panel closed (or a new request) while the AI thinks: its answer is dropped
     setComment({ ...comment, step: 'thinking' })
-    const c = s.demo ? demoComment(persona) : await ai<Comment>('comment', { persona, thought: { text: on.text, kind: on.kind }, fact: { text: fact.text }, cards: s.cards.filter((x) => !x.side?.draft).map((x) => ({ text: x.text, kind: x.kind })) })
+    const r = s.demo ? demoComment(persona) : await ai<Comment | { failed: string[]; text?: string; trap?: string }>('comment', { persona, thought: { text: on.text, kind: on.kind }, fact: { text: fact.text }, cards: s.cards.filter((x) => !x.side?.draft).map((x) => ({ text: x.text, kind: x.kind })) })
     if (ticket !== asking.current) return
-    if (!c) return setComment({ ...comment, step: 'error' })
+    const failed = !r ? ['no answer (no AI key, no connection, or the AI service failed)'] : 'failed' in r ? r.failed : null
+    logIt(set, { t: 'comment', persona, on: on.text, fact: fact.text, text: r?.text, trap: r?.trap, failed: failed ?? undefined })
+    if (failed) return setComment({ ...comment, step: 'error' })
+    const c = r as Comment
     const w = wOf({ text: c.text, kind: c.kind })
     const dh = cardSize(c.text, c.kind).h + 70 // the tag, the "Noticed" line and Keep / Discard
     const d = draftCard(c, { persona, on: on.id, fact: fact.id }, sideSpot(on, w, dh))
