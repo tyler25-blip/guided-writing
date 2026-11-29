@@ -4,6 +4,7 @@
 import type { Msg, State } from './MapApp.tsx'
 import { arrange, lay, makeCards } from './build.ts'
 import type { Kind } from './place.ts'
+import type { Comment, Persona } from './side.ts'
 import { walkPlan, type Why } from './walk.ts'
 
 export type Step = { p: string; ai: string; options?: string[]; after?: string; propose?: boolean; why?: Why; afterWhy?: Why }
@@ -102,6 +103,14 @@ export const demoSide = (of: string, cards: { text: string }[]) => {
   return cards.some((c) => norm(c.text) === norm(t)) ? '' : t
 }
 export const demoNewKind = (text: string): Kind | undefined => (norm(text) === norm(NEW.text) ? NEW.kind : undefined)
+
+// Side comments (Part 2): one scripted answer per persona, for "I'm next" + "my boss stopped by my desk…"
+export const DEMO_COMMENTS: Record<Persona, Comment> = {
+  friend: { kind: 'DE', text: 'Of course your chest is tight; you have been carrying two jobs. “We need to talk” after that could just as easily be about the extra work.', trap: 'filling the silence with the worst ending' },
+  philosopher: { kind: 'DE', text: '“I’m next” treats one sentence as a verdict. A talk is a question that has not been asked yet.', trap: 'turning “we need to talk” into “you’re fired”' },
+  scientist: { kind: 'NEXT', text: 'You could test it: write down what you know for sure about the talk, and ask him the topic first thing.', trap: 'treating a guess about his reasons as a fact' },
+}
+export const demoComment = (p: Persona) => DEMO_COMMENTS[p]
 
 // cards for the messages the person actually sent (from = their message number); fewer than 3 → the caller uses the program stubs
 export function demoMade(msgs: Msg[]) {
