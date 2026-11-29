@@ -4,6 +4,6 @@
   "name": "thought-map-study",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
-  "d1_databases": [{ "binding": "DB", "database_name": "thought-map-study", "database_id": "REPLACE_AFTER_D1_CREATE" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "thought-map-study", "database_id": "f74af50c-1670-4a27-9321-22ae40b548b2" }],
   "observability": { "enabled": true }
 }

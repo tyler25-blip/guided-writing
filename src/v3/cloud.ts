@@ -4,7 +4,7 @@
 import type { State } from './MapApp.tsx'
 
 // the deployed Worker; locally the `wrangler dev` one (npx wrangler@4.169.1 dev --port 8790, in worker/)
-const PROD = ''
+const PROD = 'https://thought-map-study.focus-anchor.workers.dev'
 export const CLOUD: string = import.meta.env.VITE_CLOUD_URL ?? (import.meta.env.DEV ? 'http://localhost:8790' : PROD)
 
 export type Consent = { name: string; share: boolean; sids: string[] }
