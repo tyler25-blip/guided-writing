@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { isCrisis } from '../triggers.ts'
 import { DevPanel } from './dev.tsx'
 import { loops } from './graph.ts'
-import { afterNaming, demoBreak, demoComment, DEMO_OUTCOME, demoNewKind, demoSide, demoState, demoLines, demoMade, demoNotes, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
+import { afterNaming, demoBreak, demoComment, DEMO_CUSTOM, DEMO_OUTCOME, demoNewKind, demoSide, demoState, demoLines, demoMade, demoNotes, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
 import { ExplainPanel } from './ExplainPanel.tsx'
 import { ask, askClose, askOther, askVia, askWhere, candidates, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
 import { arrange, lay, makeCards } from './build.ts'
@@ -13,7 +13,7 @@ const laySpine = arrange // MapApp has its own `arrange` (the loose cards)
 import { cardSize } from './size.ts'
 import { curve, routes, spine, type Box } from './spine.ts'
 import { answerCard, checkFor, DAY, dueSteps, icsFor, markAsked, snooze, type Check } from './checkin.ts'
-import { draftCard, keepCard, PERSONAS, sideLabel, type Comment, type Persona, type SideMeta } from './side.ts'
+import { cleanCustom, draftCard, keepCard, MAX_ABOUT, MAX_NAME, PERSONAS, personaName, sideLabel, type Comment, type Custom, type Persona, type Preset, type SideMeta } from './side.ts'
 import { ai, getKey, hasServer, NEED_KEY, setDemo, setKey } from './link.ts'
 import { describe, feels, fitView, freeSpot, freeSpotLinked, guessKind, LABEL, optionsFor, segments, summaryOf, tidyPiles, zoomAt, layered, type Kind, type Piles, type View } from './place.ts'
 import { getConsent, newSid, saveConsent, upload, type Consent } from './cloud.ts'
@@ -29,8 +29,8 @@ export type Edge = { id: string; from: string; to: string; label?: string; by?: 
 export type Notes = { have: Record<string, boolean>; named?: boolean; deAsked?: number; core: string; stuck: string; help: string; ready: boolean; heard?: { kind: string; text: string }[]; asked_because?: string } // heard / asked_because: for the AI report (/v3/report); older saves lack them
 export type Msg = { role: 'you' | 'ai'; text: string; propose?: boolean; declined?: boolean; notes?: Notes; options?: string[]; naming?: boolean; why?: Why } // why: the demo presenter's popup for this reply; propose: the AI offers a map; options: two words offered for the feeling; naming: the person's chosen words
 type Phase = 'chat' | 'layout' | 'map'
-// inviting a side comment: choose a persona, then pick a thought/feeling card (on) and a fact (fact) on the map
-export type Commenting = { step: 'persona' | 'pick' | 'thinking' | 'error'; persona?: Persona; on?: string; fact?: string }
+// inviting a side comment: choose a persona (or describe one: step 'custom'), then pick a thought/feeling card (on) and a fact (fact) on the map
+export type Commenting = { step: 'persona' | 'custom' | 'pick' | 'thinking' | 'error'; persona?: Persona; custom?: Custom; on?: string; fact?: string }
 // risk: something they wrote sounded like hopelessness or self-harm → no map, no summary; support numbers instead
 // log: every AI decision on this map, for the back office (/map/admin). Stays in this browser like the map.
 export type Made = { id: string; text: string; kind: string; from: number; at?: number; why: string }
@@ -278,7 +278,7 @@ export default function MapApp() {
     }
     if (checkin) return { key: `ci${checkin.id}${checkin.step}`, why: { what: 'Three days later, the map asks how the step went.', mech: 'Did it happen? The answer becomes a new fact, so the story continues on the same line.', ai: 'Asked one question. Did not judge the outcome or add advice.' } }
     const draft = s.cards.findLast((c) => c.side?.draft)
-    if (draft?.side) return { key: `side${draft.id}`, why: { what: `They invited a side comment from the ${PERSONAS[draft.side.persona].name.toLowerCase()}.`, mech: 'A second voice, clearly marked. The trap is named in plain words, never as a label.', ai: 'Wrote one card in that voice. It stays a draft until they keep it.' } }
+    if (draft?.side) return { key: `side${draft.id}`, why: { what: draft.side.persona === 'custom' ? `They described a voice of their own (“${personaName('custom', draft.side.custom)}”) and invited its side comment.` : `They invited a side comment from ${personaName(draft.side.persona).replace(/^(?!A )/, 'the ').toLowerCase()}.`, mech: 'A second voice, clearly marked. The trap is named in plain words, never as a label.', ai: 'Wrote one card in that voice. It stays a draft until they keep it.' } }
     const w = plan && s.walk && walkWhy(plan, s.walk.step, s.cards, s.walk.hint)
     return w ? { key: `w${s.walk!.step}h${s.walk!.hint ?? 0}`, why: w } : null
   })()
@@ -1206,14 +1206,14 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   }
 
   // --- side comments (Part 2): pick a thought/feeling and a fact, the persona answers with one draft card next to the thought
-  const picking = !!comment && comment.step !== 'persona' // the map is in picking mode: cards are chosen, not moved or edited
+  const picking = !!comment && comment.step !== 'persona' && comment.step !== 'custom' // the map is in picking mode: cards are chosen, not moved or edited
   const canPick = (c: Card) => !c.side && (c.kind === 'A' || c.kind === 'B' || c.kind === 'C')
   const pickCard = (c: Card) => {
     if ((comment?.step !== 'pick' && comment?.step !== 'error') || !canPick(c)) return
     setComment(c.kind === 'A' ? { ...comment, fact: comment.fact === c.id ? undefined : c.id } : { ...comment, on: comment.on === c.id ? undefined : c.id })
   }
   // as the panel opens, the cards are fitted into the room above it (the panel never covers a card)
-  const panelStep = comment?.step === 'persona' || comment?.step === 'pick' ? comment.step : null
+  const panelStep = comment?.step === 'persona' || comment?.step === 'custom' || comment?.step === 'pick' ? comment.step : null
   useEffect(() => {
     const b = board.current
     if (!panelStep || !b || !shown.length) return
@@ -1240,17 +1240,19 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     const fact = comment?.fact ? find(comment.fact) : undefined
     if (!comment?.persona || !on || !fact) return
     const persona = comment.persona
+    const custom = persona === 'custom' ? cleanCustom(comment.custom) : null
+    if (persona === 'custom' && !custom) return setComment({ ...comment, step: 'custom' })
     const ticket = ++asking.current // a panel closed (or a new request) while the AI thinks: its answer is dropped
     setComment({ ...comment, step: 'thinking' })
-    const r = s.demo ? demoComment(persona) : await ai<Comment | { failed: string[]; text?: string; trap?: string }>('comment', { persona, thought: { text: on.text, kind: on.kind }, fact: { text: fact.text }, cards: s.cards.filter((x) => !x.side?.draft).map((x) => ({ text: x.text, kind: x.kind })) })
+    const r = s.demo ? demoComment(persona) : await ai<Comment | { failed: string[]; text?: string; trap?: string }>('comment', { persona, custom: custom ?? undefined, thought: { text: on.text, kind: on.kind }, fact: { text: fact.text }, cards: s.cards.filter((x) => !x.side?.draft).map((x) => ({ text: x.text, kind: x.kind })) })
     if (ticket !== asking.current) return
     const failed = !r ? ['no answer (no AI key, no connection, or the AI service failed)'] : 'failed' in r ? r.failed : null
-    logIt(set, { t: 'comment', persona, on: on.text, fact: fact.text, text: r?.text, trap: r?.trap, failed: failed ?? undefined })
+    logIt(set, { t: 'comment', persona: custom ? `own voice: ${custom.name}` : persona, on: on.text, fact: fact.text, text: r?.text, trap: r?.trap, failed: failed ?? undefined })
     if (failed) return setComment({ ...comment, step: 'error' })
     const c = r as Comment
     const w = wOf({ text: c.text, kind: c.kind })
     const dh = cardSize(c.text, c.kind).h + 70 // the tag, the "Noticed" line and Keep / Discard
-    const d = draftCard(c, { persona, on: on.id, fact: fact.id }, sideSpot(on, w, dh))
+    const d = draftCard(c, { persona, ...(custom && { custom }), on: on.id, fact: fact.id }, sideSpot(on, w, dh))
     set((st) => ({ ...st, cards: [...st.cards, d], edges: [...st.edges, { id: uid(), from: on.id, to: d.id, by: 'ai' }] }))
     setComment(null)
     setSel(d.id)
@@ -1437,7 +1439,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             )}
             {c.side && (
               <>
-                <span className="tm3-sidetag">{sideLabel(c.side.persona)}</span>
+                <span className="tm3-sidetag">{sideLabel(c.side.persona, c.side.custom)}</span>
                 <span className="tm3-trap">Noticed: {c.side.trap}</span>
                 {c.side.draft && (
                   <span className="tm3-draftbar">
@@ -1571,7 +1573,17 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   )
 }
 
-// inviting a side comment: the persona first, then a thought or feeling and a fact on the map
+// the voice the person last described, offered again next time (the demo always offers its scripted one and saves nothing)
+const VOICE = 'thought-map-v3-voice'
+const lastVoice = (): Custom | null => {
+  try {
+    return cleanCustom(JSON.parse(localStorage.getItem(VOICE) ?? 'null'))
+  } catch {
+    return null
+  }
+}
+
+// inviting a side comment: the persona first (or a voice they describe), then a thought or feeling and a fact on the map
 function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State; set: (c: Commenting | null) => void; run: () => void; at: React.CSSProperties }) {
   const text = (id?: string) => s.cards.find((c) => c.id === id)?.text
   const busy = comment.step === 'thinking'
@@ -1588,19 +1600,65 @@ function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State
           {close}
         </p>
         <p className="tm-tip">A second voice on your map. It is always marked, and stays a draft until you keep it.</p>
-        {(Object.keys(PERSONAS) as Persona[]).map((p) => (
-          <button key={p} className="tm3-persona" onClick={() => set({ step: 'pick', persona: p })}>
-            <b>{PERSONAS[p].name}</b>
-            <span>{PERSONAS[p].blurb}</span>
+        <span className="tm3-personas">
+          {(Object.keys(PERSONAS) as Preset[]).map((p) => (
+            <button key={p} className="tm3-persona" onClick={() => set({ step: 'pick', persona: p })}>
+              <b>{PERSONAS[p].name}</b>
+              <span>{PERSONAS[p].blurb}</span>
+            </button>
+          ))}
+          <button className="tm3-persona is-own" onClick={() => set({ step: 'custom', persona: 'custom', custom: comment.custom ?? (s.demo ? DEMO_CUSTOM : lastVoice()) ?? { name: '', about: '' } })}>
+            <b>Your own voice</b>
+            <span>Someone you know, a character, anyone. You describe them.</span>
           </button>
-        ))}
+        </span>
       </div>
     )
-  const p = PERSONAS[comment.persona!]
+  if (comment.step === 'custom') {
+    const c = comment.custom ?? { name: '', about: '' }
+    const edit = (k: keyof Custom, v: string) => set({ ...comment, custom: { ...c, [k]: v } })
+    const ok = cleanCustom(c)
+    const go = () => {
+      if (!ok) return
+      if (!s.demo)
+        try {
+          localStorage.setItem(VOICE, JSON.stringify(ok))
+        } catch {
+          // not saved: it is only offered again next time
+        }
+      set({ ...comment, step: 'pick', custom: ok })
+    }
+    return (
+      <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label="Describe your own voice">
+        <p className="tm3-sidehead">
+          <b>Your own voice</b>
+          {close}
+        </p>
+        <p className="tm-tip">Who would you like to hear from? It still comments kindly, and never gives orders.</p>
+        <label className="tm3-field">
+          <span className="tm-tip">Name</span>
+          <input value={c.name} maxLength={MAX_NAME} placeholder="e.g. My grandma" autoFocus onChange={(e) => edit('name', e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} />
+        </label>
+        <label className="tm3-field">
+          <span className="tm-tip">What they are like (optional)</span>
+          <textarea rows={2} value={c.about} maxLength={MAX_ABOUT} placeholder="e.g. Raised five kids, has seen worse, says it straight but kindly" onChange={(e) => edit('about', e.target.value)} />
+        </label>
+        <span className="tm-actions">
+          <button className="solid" disabled={!ok} onClick={go}>
+            Continue
+          </button>
+          <button className="tm-quiet" onClick={() => set({ step: 'persona', custom: c })}>
+            Back
+          </button>
+        </span>
+      </div>
+    )
+  }
+  const name = personaName(comment.persona!, comment.custom)
   return (
-    <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label={`Side comment from the ${p.name}`}>
+    <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label={`Side comment from ${name}`}>
       <p className="tm3-sidehead">
-        <b>Side comment · {p.name}</b>
+        <b>{sideLabel(comment.persona!, comment.custom)}</b>
         {close}
       </p>
       <p className="tm-how">Tap a blue card and a fact on the map.</p>
@@ -1621,7 +1679,7 @@ function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State
             {comment.step === 'thinking' ? 'Thinking…' : comment.step === 'error' ? 'Try again' : 'Comment'}
           </button>
         )}
-        <button className="tm-quiet" disabled={busy} onClick={() => set({ step: 'persona' })}>
+        <button className="tm-quiet" disabled={busy} onClick={() => set(comment.persona === 'custom' ? { step: 'custom', persona: 'custom', custom: comment.custom } : { step: 'persona', custom: comment.custom })}>
           Back
         </button>
       </span>
@@ -2029,7 +2087,7 @@ function Summary({ s, close }: { s: State; close: () => void }) {
                 <span className="tm-kind">Side comments</span>
                 {side.map((c) => (
                   <p key={c.id}>
-                    <b>{PERSONAS[c.side!.persona].name}:</b> {c.text}
+                    <b>{personaName(c.side!.persona, c.side!.custom)}:</b> {c.text}
                   </p>
                 ))}
               </section>

@@ -1,8 +1,8 @@
 // node src/v3/demo.check.ts
 import assert from 'node:assert/strict'
-import { CARDS, DEMO_COMMENTS, DEMO_OUTCOME, NEW, SCRIPT, SIDE, afterNaming, demoLines, demoMade, demoMsgs, demoNewKind, demoSide, demoState } from './demo.ts'
+import { CARDS, DEMO_COMMENTS, DEMO_CUSTOM, DEMO_OUTCOME, NEW, SCRIPT, SIDE, afterNaming, demoLines, demoMade, demoMsgs, demoNewKind, demoSide, demoState } from './demo.ts'
 import { trimmed } from './mapchecks.ts'
-import { commentProblems, type Persona } from './side.ts'
+import { cleanCustom, commentProblems, PERSONAS, type Persona } from './side.ts'
 import { candidates, insertNew, walkPlan } from './walk.ts'
 
 // 6–8 turns, the last reply offers the map, every reply has its popup text
@@ -66,8 +66,9 @@ assert.ok(sum.ended)
 const cut = sum.edges.find((e) => e.cut)!
 assert.equal(sum.cards.find((c) => c.id === cut.to)!.text, "I'm next")
 // the scripted side comments pass the same checks as the AI's
-assert.deepEqual(Object.keys(DEMO_COMMENTS), ['friend', 'philosopher', 'scientist'])
+assert.deepEqual(Object.keys(DEMO_COMMENTS), [...Object.keys(PERSONAS), 'custom']) // every ready-made voice, and your own
 for (const p of Object.keys(DEMO_COMMENTS)) assert.deepEqual(commentProblems(DEMO_COMMENTS[p as Persona]), [], p)
+assert.deepEqual(cleanCustom(DEMO_CUSTOM), DEMO_CUSTOM) // the offered voice is already tidy and within length
 // the check-in's scripted answer: his words, short enough for one card
 assert.ok(DEMO_OUTCOME.note.split(/\s+/).length <= 40)
 console.log('demo ok')
