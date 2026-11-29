@@ -115,7 +115,7 @@
 .tm-needkey { display: flex; gap: 10px; align-items: center; border-radius: 12px; padding: 8px 10px 8px 14px; z-index: 8; font-size: 13px; box-shadow: var(--sh-md); align-self: center; margin-bottom: 8px; }
 .tm:not(.solo) .tm-needkey, .tm.solo > .tm-needkey { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); margin: 0; z-index: 8; }
 .tm.talk-open > .tm-needkey { left: calc(50% + 175px); }
-.tm-keypanel { position: fixed; left: 50%; top: 90px; transform: translateX(-50%); width: min(460px, 92vw); box-sizing: border-box; border-radius: 14px; padding: 18px 20px; z-index: 9; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--sh-lg); }
+.tm-keypanel { position: fixed; left: 50%; top: 90px; transform: translateX(-50%); width: min(460px, 92vw); box-sizing: border-box; border-radius: 14px; padding: 18px 20px; z-index: 11; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--sh-lg); }
 .tm-keypanel p { margin: 0; }
 .tm-keynotes { margin: 0; padding-left: 1.1em; color: var(--mid); font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
 .tm-kindmenu { position: absolute; z-index: 6; left: 0; top: calc(100% + 4px); display: flex; flex-direction: column; gap: 4px; border-radius: 12px; padding: 6px; box-shadow: var(--sh-md); }

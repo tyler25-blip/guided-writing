@@ -355,6 +355,22 @@ export default function MapApp() {
     setDemoMenu(false)
     setComment(null)
   }
+  // the demo is remembered with the map; this is the way out: an empty map with the real AI
+  const leaveDemo = () => {
+    setS(fresh())
+    setSummary(false)
+    setTalk(true)
+    setFocus(null)
+    setAsking(false)
+    setUndo(null)
+    setComment(null)
+    setCheckin(null)
+    setDemoMenu(false)
+    if (!getKey()) void hasServer().then((on) => on || setKeyOpen(true)) // no key and no local server: ask for a key right away
+  }
+  // the cards on the map right now: during the guided walk only the ones it has brought out (facts come first, so a side
+  // comment can be invited once a thought or feeling is out too)
+  const onMap = plan && s.walk ? s.cards.filter((c) => c.side || plan.path.slice(0, s.walk!.step + 1).includes(c.id)) : s.cards
   const finish = () => (s.risk || s.cards.some((c) => c.kind === 'NEXT' && !c.side) ? end() : setAsking(true))
   return (
     <div className={`tm${s.phase === 'map' ? (talk ? ' talk-open' : '') : ' solo'}${panel ? ' has-panel' : ''}`}>
@@ -396,7 +412,7 @@ export default function MapApp() {
                 That’s enough for now
               </button>
             )}
-            {s.phase === 'map' && !s.walk && !s.risk && !comment && s.cards.some((c) => c.kind === 'A') && s.cards.some((c) => c.kind === 'B' || c.kind === 'C') && (
+            {s.phase === 'map' && !s.risk && !comment && onMap.some((c) => c.kind === 'A') && onMap.some((c) => !c.side && (c.kind === 'B' || c.kind === 'C')) && (
               <button onClick={() => setComment({ step: 'persona' })} title="Invite an AI persona to comment on one thought and one thing that happened">
                 Side comment
               </button>
@@ -460,6 +476,9 @@ export default function MapApp() {
               </button>
               <button role="menuitem" onClick={() => (setDemoMenu(false), setCrisis(true))}>
                 Show crisis card
+              </button>
+              <button role="menuitem" onClick={leaveDemo} title="Start an empty map that talks to the real AI (your key, or this computer's server)">
+                Leave demo
               </button>
             </div>
           )}
@@ -734,6 +753,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
           grew = true
         }
     }
+  if (shownIds) for (const c of s.cards) if (c.side) shownIds.add(c.id) // side comments stay on the map while the walk runs (the walk itself skips them)
   const shown = shownIds ? s.cards.filter((c) => shownIds.has(c.id)) : s.cards
   const visible = (e: Edge) => {
     if (!walk || !shownIds) return true
@@ -1314,7 +1334,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
           </span>
         )}
 
-        {walk && walk.step < walk.plan.path.length && find(walk.plan.path[walk.step]) &&
+        {walk && !comment && walk.step < walk.plan.path.length && find(walk.plan.path[walk.step]) &&
           (['l', 'r'] as const).map((side) => {
             // the card being placed: its left and right points glow, there may be more on this level
             const c = find(walk.plan.path[walk.step])!
@@ -1341,7 +1361,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             }}
             onPointerEnter={() => choosing && setOver(c.id)}
             onPointerLeave={() => setOver((o) => (o === c.id ? null : o))}
-            onClick={() => choosing && !moved.current && (setOver(null), linkTo(c.id))}
+            onClick={() => !picking && choosing && !moved.current && (setOver(null), linkTo(c.id))}
             onDoubleClick={() => !ro && !choosing && !picking && !c.side && setEditCard(c.id)}
           >
             {editCard === c.id ? (
@@ -1469,6 +1489,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
         />
       )}
       {walk &&
+        !comment && // the walk's question box waits while a side comment is being invited
         (() => {
           // the question box never covers a card: it is docked at the bottom of the canvas (beside it on the right when choosing where to break
           // the circle), and the view fits the cards into the room left above it / beside it (the walk's fit, `fit` and the relaid effect reserve that room)
