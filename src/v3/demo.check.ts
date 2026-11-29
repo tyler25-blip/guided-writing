@@ -1,6 +1,6 @@
 // node src/v3/demo.check.ts
 import assert from 'node:assert/strict'
-import { CARDS, DEMO_COMMENTS, NEW, SCRIPT, SIDE, afterNaming, demoLines, demoMade, demoMsgs, demoNewKind, demoSide, demoState } from './demo.ts'
+import { CARDS, DEMO_COMMENTS, DEMO_OUTCOME, NEW, SCRIPT, SIDE, afterNaming, demoLines, demoMade, demoMsgs, demoNewKind, demoSide, demoState } from './demo.ts'
 import { trimmed } from './mapchecks.ts'
 import { commentProblems, type Persona } from './side.ts'
 import { candidates, insertNew, walkPlan } from './walk.ts'
@@ -68,4 +68,6 @@ assert.equal(sum.cards.find((c) => c.id === cut.to)!.text, "I'm next")
 // the scripted side comments pass the same checks as the AI's
 assert.deepEqual(Object.keys(DEMO_COMMENTS), ['friend', 'philosopher', 'scientist'])
 for (const p of Object.keys(DEMO_COMMENTS)) assert.deepEqual(commentProblems(DEMO_COMMENTS[p as Persona]), [], p)
+// the check-in's scripted answer: his words, short enough for one card
+assert.ok(DEMO_OUTCOME.note.split(/\s+/).length <= 40)
 console.log('demo ok')

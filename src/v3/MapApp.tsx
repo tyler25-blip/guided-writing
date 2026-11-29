@@ -5,13 +5,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { isCrisis } from '../triggers.ts'
 import { DevPanel } from './dev.tsx'
 import { loops } from './graph.ts'
-import { afterNaming, demoBreak, demoComment, demoNewKind, demoSide, demoState, demoLines, demoMade, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
+import { afterNaming, demoBreak, demoComment, DEMO_OUTCOME, demoNewKind, demoSide, demoState, demoLines, demoMade, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
 import { ExplainPanel } from './ExplainPanel.tsx'
 import { ask, askClose, askOther, askVia, askWhere, candidates, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
 import { arrange, lay, makeCards } from './build.ts'
+const laySpine = arrange // MapApp has its own `arrange` (the loose cards)
 import { cardSize } from './size.ts'
 import { curve, routes, spine, type Box } from './spine.ts'
-import { checkFor, DAY, icsFor, type Check } from './checkin.ts'
+import { answerCard, checkFor, DAY, dueSteps, icsFor, markAsked, snooze, type Check } from './checkin.ts'
 import { draftCard, keepCard, PERSONAS, sideLabel, type Comment, type Persona, type SideMeta } from './side.ts'
 import { ai, getKey, hasServer, NEED_KEY, setDemo, setKey } from './link.ts'
 import { describe, feels, fitView, freeSpot, freeSpotLinked, guessKind, LABEL, optionsFor, segments, summaryOf, tidyPiles, zoomAt, layered, type Kind, type Piles, type View } from './place.ts'
@@ -196,6 +197,35 @@ export default function MapApp() {
   const [needKey, setNeedKey] = useState(false)
   const [demoMenu, setDemoMenu] = useState(false)
   const [comment, setComment] = useState<Commenting | null>(null)
+  // the three-day check-in: one next step whose day has come, asked once a day (Part 3)
+  const [checkin, setCheckin] = useState<null | { id: string; step: 'ask' | 'note' | 'notyet'; answer?: 'yes' | 'partly' }>(null)
+  useEffect(() => {
+    if (s.phase !== 'map' || s.risk) return
+    const now = Date.now()
+    const due = dueSteps(s.cards.filter((c) => !c.side?.draft), now)[0]
+    if (!due) return
+    setS((st) => ({ ...st, cards: st.cards.map((c) => (c.id === due.id ? markAsked(c, now) : c)) })) // asked today: not again until tomorrow
+    setCheckin({ id: due.id, step: 'ask' })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // their answer, in their own words, becomes the newest fact on the spine; the step points to it
+  const answer = (id: string, ans: 'yes' | 'partly', note: string) => {
+    if (risky(note, 'check-in')) return setCheckin(null)
+    const now = Date.now()
+    setS((st) => {
+      const step = st.cards.find((c) => c.id === id)
+      if (!step) return st
+      const card: Card = answerCard(step, ans, note, st.cards, now)
+      const next = laySpine({ ...st, cards: [...st.cards.map((c) => (c.id === id ? { ...c, check: { ...c.check!, answer: ans, note: note.trim(), done: now } } : c)), card], edges: [...st.edges, { id: uid(), from: id, to: card.id }] })
+      const boxes = next.cards.map((c) => ({ x: c.x, y: c.y, ...cardSize(c.text, c.kind) }))
+      return { ...next, view: { ...fitView(boxes, innerWidth - (talk ? paneW : 0), innerHeight - 60), n: now } }
+    })
+    setCheckin(null)
+  }
+  const later = (id: string, letGo: boolean) => {
+    const now = Date.now()
+    setS((st) => ({ ...st, cards: st.cards.map((c) => (c.id !== id ? c : letGo ? { ...c, check: { ...c.check!, answer: 'not-yet' as const, done: now } } : snooze(c, now))) }))
+    setCheckin(null)
+  }
   // demo presenter's explanations: an always-visible panel on the right that follows the current step (see ExplainPanel); remembered
   const [explain, setExplainRaw] = useState(() => localStorage.getItem('tm-explain') === '1')
   const setExplain = (on: boolean) => (setExplainRaw(on), localStorage.setItem('tm-explain', on ? '1' : '0'))
@@ -387,6 +417,7 @@ export default function MapApp() {
         />
       )}
       {summary && <Summary s={s} close={() => setSummary(false)} />}
+      {checkin && s.cards.some((c) => c.id === checkin.id) && <CheckIn s={s} at={checkin} set={setCheckin} answer={answer} later={later} />}
       {crisis && <Referral close={() => setCrisis(false)} />}
       {s.demo && (
         <div className="tm-demo">
@@ -1904,6 +1935,72 @@ function Summary({ s, close }: { s: State; close: () => void }) {
           That’s it
         </button>
       </aside>
+    </>
+  )
+}
+
+// "Did it happen?": three days after a next step was made, on the next visit (this browser only). No AI here, no verdict on the outcome.
+type Checking = { id: string; step: 'ask' | 'note' | 'notyet'; answer?: 'yes' | 'partly' }
+function CheckIn({ s, at, set, answer, later }: { s: State; at: Checking; set: (c: Checking | null) => void; answer: (id: string, a: 'yes' | 'partly', note: string) => void; later: (id: string, letGo: boolean) => void }) {
+  const step = s.cards.find((c) => c.id === at.id)!
+  const [note, setNote] = useState(s.demo ? DEMO_OUTCOME.note : '')
+  let body: React.ReactNode
+  if (at.step === 'note')
+    body = (
+      <>
+        <label className="tm3-cilabel" htmlFor="tm3-ci-note">
+          What happened?
+        </label>
+        <textarea id="tm3-ci-note" autoFocus rows={3} value={note} placeholder="e.g. I asked him in the morning, and…" onChange={(e) => setNote(e.target.value)} />
+        <span className="tm-actions">
+          <button className="solid" onClick={() => answer(at.id, at.answer!, note)}>
+            Add to my map
+          </button>
+          <button className="tm-quiet" onClick={() => set({ id: at.id, step: 'ask' })}>
+            Back
+          </button>
+        </span>
+      </>
+    )
+  else if (at.step === 'notyet')
+    body = (
+      <>
+        <p className="tm3-cibig">That’s okay. Want me to ask again in three days?</p>
+        <span className="tm-actions">
+          <button className="solid" onClick={() => later(at.id, false)}>
+            Ask again in 3 days
+          </button>
+          <button onClick={() => later(at.id, true)}>Let it go</button>
+        </span>
+      </>
+    )
+  else
+    body = (
+      <>
+        <h2 className="tm3-cibig">Did it happen?</h2>
+        <span className="tm-actions">
+          <button className="solid" onClick={() => set({ id: at.id, step: 'note', answer: 'yes' })}>
+            Yes
+          </button>
+          <button onClick={() => set({ id: at.id, step: 'note', answer: 'partly' })}>Partly</button>
+          <button onClick={() => set({ id: at.id, step: 'notyet' })}>Not yet</button>
+        </span>
+      </>
+    )
+  return (
+    <>
+      <div className="tm-dim tm3-cidim" />
+      <div className="tm3-checkin" role="dialog" aria-label="Did it happen?">
+        <span className="tm-tag">Three days ago you planned</span>
+        <p className="tm3-cistep">{step.text}</p>
+        {body}
+        <p className="tm3-cifoot">
+          Only on this browser — your map is saved here, not online.
+          <button className="tm-quiet" onClick={() => set(null)}>
+            Later
+          </button>
+        </p>
+      </div>
     </>
   )
 }

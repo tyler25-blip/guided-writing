@@ -111,6 +111,8 @@ export const DEMO_COMMENTS: Record<Persona, Comment> = {
   scientist: { kind: 'NEXT', text: 'You could test it: write down what you know for sure about the talk, and ask him the topic first thing.', trap: 'treating a guess about his reasons as a fact' },
 }
 export const demoComment = (p: Persona) => DEMO_COMMENTS[p]
+// the real ending of the forum thread this story is adapted from, in his words (used by the check-in demo)
+export const DEMO_OUTCOME = { answer: 'yes' as const, note: 'I asked him first thing. He said it’s been a hard year, but he wants to keep me long term, and he’s giving me a raise.' }
 
 // cards for the messages the person actually sent (from = their message number); fewer than 3 → the caller uses the program stubs
 export function demoMade(msgs: Msg[]) {
