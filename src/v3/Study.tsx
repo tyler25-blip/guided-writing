@@ -13,7 +13,7 @@ export function ConsentModal({ done }: { done: (c: Consent) => void }) {
       <div className="tm-keypanel tm-consent" role="dialog" aria-modal="true" aria-labelledby="tm-consent-h">
         <span className="tm-tag">Research study</span>
         <h2 id="tm-consent-h">Taking part in the Thought Map study</h2>
-        <p>This is a research prototype. If you agree, what you write here and the maps you build are sent to the research team (Tyler Lin and 林育靖) so we can study how the AI helps.</p>
+        <p>This is a research prototype. If you agree, what you write here and the maps you build are sent to the research team (Tyler Lin and Nicole Lin) so we can study how the AI helps.</p>
         <ul className="tm-keynotes">
           <li>Use a nickname. It does not have to be your real name.</li>
           <li>Your AI key is never sent. Only the research team can read what is shared, with a password.</li>
