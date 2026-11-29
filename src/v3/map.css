@@ -1,289 +1,148 @@
-/* Thought map MVP — the Figma design system (Thought map library): tokens, Geist, shadows for every hover and lift. No grid, no dots. */
-.tm { color-scheme: dark; --ink: #F3F0EB; --mid: #B3ADA6; --soft: #8A847D; --line: #3A342F; --fill: #26211D; --paper: #1B1714; --bg: #120F0D; --ctl: #6B645D; --hover: #FFFFFF; --told: #F5782E; --another: #6FA8DA; --ring: #FDF6E9; --cream: #FDF6E9; --cream-ink: #0A0908;
-  --sh-sm: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.5); --sh-md: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.5); --sh-lg: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 32px rgba(0, 0, 0, 0.7);
-  position: fixed; inset: 0; display: flex; flex-direction: row; background: var(--bg); color: var(--ink); font: 15px/1.5 Geist, Inter, system-ui, sans-serif; }
-.tm button { font: inherit; font-size: 13px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; }
-.tm button.solid { background: var(--ink); color: var(--paper); }
-.tm button:disabled { opacity: 0.35; cursor: default; }
-.tm button:focus-visible, .tm textarea:focus-visible, .tm input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* Thought map v3 — light clinic look (Figma gOyP1yjBR6fme0R6a9GuCB, frame 310:4587).
+   Sky gradient behind everything, frosted white glass for every surface, dark text, thin dark-blue lines.
+   Figma sizes are on a 4272px canvas; the web values below are roughly half. Light only. */
+.tm { color-scheme: light;
+  /* type */
+  --ink: #0A0908; --mid: #45505E; --soft: #6A7482;
+  /* surfaces */
+  --glass: rgba(255, 255, 255, 0.55); --glass-strong: rgba(255, 255, 255, 0.86); --glass-border: #FFFFFF; --blur: 16px;
+  --paper: var(--glass-strong); --fill: rgba(225, 236, 250, 0.9); --line: rgba(6, 74, 122, 0.16); --ctl: rgba(6, 74, 122, 0.4);
+  /* brand */
+  --accent: #1A73E8; --accent-ink: #FFFFFF; --edge: #064A7A; --ring: #1A73E8;
+  /* the sky (Figma frame fill) */
+  --sky-top: #5AA3F6; --sky-mid: #BED8F6; --sky-bottom: #FFFFFF;
+  /* colour bands rising from a card's bottom edge (Figma card fills) */
+  --band-thought: #95CFFF; --band-another: #FAD990; --band-next: #C4E88F;
+  --radius: 12px; --radius-fact: 16px;
+  --sh-sm: 0 0 0 1px rgba(6, 74, 122, 0.08), 0 1px 3px rgba(6, 74, 122, 0.08);
+  --sh-md: 0 0 0 1px rgba(6, 74, 122, 0.1), 0 6px 16px rgba(26, 115, 232, 0.14);
+  --sh-lg: 0 0 0 1px rgba(255, 255, 255, 0.9), 0 18px 40px rgba(26, 115, 232, 0.18);
+  position: fixed; inset: 0; display: flex; flex-direction: row; color: var(--ink); font: 15px/1.5 Geist, Inter, system-ui, sans-serif;
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 39.9%, var(--sky-bottom) 95.2%) fixed var(--sky-bottom); }
+/* every floating surface: white frosted glass with a white edge */
+.tm-pop, .tm-guide, .tm-summary, .tm-dev, .tm-referral, .tm-keypanel, .tm-demomenu, .tm-ask, .tm-xp, .tm-kindmenu, .tm-stacklist, .tm-linepop,
+.tm-needkey, .tm-zoom, .tm-help, .tm-gap, .tm-input, .tm-propose, .tm-msg.ai, .tm-msg.you, .tm-pill {
+  background: var(--paper); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); color: var(--ink); }
+
+/* buttons: slim (28 px); secondary = white with blue text, primary (.solid) = blue with white text */
+.tm button { font: 500 13px/20px Geist, Inter, system-ui, sans-serif; padding: 3px 10px; min-height: 28px; border: 0; border-radius: 999px; background: #FFFFFF; color: var(--accent); cursor: pointer; box-shadow: var(--sh-sm); transition: box-shadow 0.12s, background-color 0.12s; }
+.tm button:hover:not(:disabled) { box-shadow: var(--sh-md); }
+.tm button:active:not(:disabled) { box-shadow: var(--sh-sm); }
+.tm button.solid { background: var(--accent); color: var(--accent-ink); }
+.tm button.solid:hover:not(:disabled) { background: #1765CC; }
+.tm button:disabled { cursor: default; background: var(--fill); color: var(--soft); box-shadow: none; }
+.tm button:focus-visible, .tm textarea:focus-visible, .tm input:focus-visible, .tm select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.tm .tm-quiet, .tm .tm-conv, .tm .tm-keybtn, .tm .tm-early, .tm .tm-demotag, .tm .tm-zoom button, .tm .tm-area button, .tm .tm-gap button, .tm .tm-demomenu button { background: transparent; box-shadow: none; border: 0; }
+.tm .tm-quiet:hover:not(:disabled), .tm .tm-conv:hover, .tm .tm-keybtn:hover, .tm .tm-early:hover, .tm .tm-demotag:hover, .tm .tm-zoom button:hover, .tm .tm-demomenu button:hover { background: #FFFFFF; box-shadow: var(--sh-sm); }
+.tm .tm-quiet, .tm .tm-keybtn, .tm .tm-early { color: var(--mid); }
+.tm .tm-conv { display: inline-flex; align-items: center; gap: 6px; padding-left: 8px; color: var(--ink); }
+.tm .tm-conv[aria-pressed='true'] { background: #FFFFFF; }
+:where(.tm) :is(input, textarea, select) { background: #FFFFFF; color: var(--ink); }
+.tm ::placeholder { color: var(--soft); opacity: 1; }
+
 .tm-tag { font: 500 11px 'Geist Mono', 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.07em; color: var(--mid); }
 .tm-empty { color: var(--mid); text-align: center; margin-top: 18vh; }
 .tm-wait { animation: tm-pulse 1.4s ease-in-out infinite; }
 @keyframes tm-pulse { 50% { opacity: 0.35; } }
 .tm-hint { color: var(--mid); font-size: 13px; margin: 0; }
-.tm-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 999px; font-size: 13px; }
+.tm-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #FFFFFF; padding: 8px 14px; border-radius: 999px; font-size: 13px; box-shadow: var(--sh-md); }
+.tm .tm-early { margin-top: 8px; font-size: 12px; }
 
-.tm .tm-early { margin-top: 8px; border-color: var(--line); color: var(--mid); font-size: 12px; }
-
-
-/* 3 · map */
-.tm-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.tm-board.panning { cursor: grabbing; }
-.tm-edges { position: absolute; left: -2000px; top: -2000px; pointer-events: none; color: var(--ink); overflow: visible; }
-.tm-edges > path, .tm-edges > line { stroke: var(--ink); stroke-width: 1.4; fill: none; }
-.tm-edges > path.cross { stroke: var(--mid); stroke-width: 1.2; }
-.tm-edges > path.loop { stroke: var(--ink); stroke-width: 2.6; } /* the loop is the darkest and heaviest line */
-.tm-edges > path.breaking { stroke: var(--mid); }
-.tm-edges > path.hit { stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: pointer; }
-.tm-edges > path.hit:hover { stroke: var(--line); }
-.tm-edges line.temp { stroke: var(--mid); stroke-dasharray: 4 4; }
-.tm-card { position: absolute; box-sizing: border-box; background: var(--paper); border: 1.5px solid var(--ink); border-radius: 8px; padding: 8px 10px 6px; cursor: grab; touch-action: none; }
-.tm-card.step { border-width: 3px; }
-.tm-card.lit { box-shadow: 0 0 0 2px var(--ink), 0 0 16px rgba(0, 0, 0, 0.28); }
-.tm-card.sel { box-shadow: 0 0 0 3px var(--soft); }
-.tm-card.dragging { cursor: grabbing; opacity: 0.85; z-index: 3; }
-.tm-card.stacked { box-shadow: 4px 4px 0 -1.5px var(--paper), 4px 4px 0 0 var(--ink), 8px 8px 0 -1.5px var(--paper), 8px 8px 0 0 var(--ink); }
-.tm-card.stacked.sel { box-shadow: 0 0 0 3px var(--soft), 4px 4px 0 -1.5px var(--paper), 4px 4px 0 0 var(--ink); }
-.tm-card textarea { width: 100%; box-sizing: border-box; font: inherit; border: 0; resize: none; outline: none; }
-.tm-text { display: block; }
-.tm-src { display: block; font: 10px 'Geist Mono', 'IBM Plex Mono', monospace; color: var(--mid); margin-top: 2px; }
-.tm .tm-badge { position: absolute; bottom: -10px; right: -10px; padding: 0 7px; font: 600 11px/20px 'Geist Mono', 'IBM Plex Mono', monospace; background: var(--ink); color: var(--paper); }
-.tm-stacklist { position: absolute; left: 0; top: calc(100% + 10px); width: 100%; background: var(--paper); border: 1px solid var(--ink); border-radius: 8px; padding: 6px 8px; z-index: 4; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
-.tm-stacklist div { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
-.tm .tm-stacklist button { font-size: 11px; padding: 1px 8px; }
-.tm-handle { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--paper); border: 1.5px solid var(--ink); cursor: crosshair; opacity: 0; }
-.tm-handle.t { left: 50%; top: 0; } .tm-handle.r { left: 100%; top: 50%; } .tm-handle.b { left: 50%; top: 100%; } .tm-handle.l { left: 0; top: 50%; }
-.tm-card:hover .tm-handle, .tm-card.sel .tm-handle { opacity: 1; }
-.tm .tm-loop { position: absolute; transform: translate(-50%, -50%); background: var(--ink); color: var(--paper); font-size: 11px; padding: 2px 10px; z-index: 2; }
-.tm-pop { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); width: min(440px, 90vw); box-sizing: border-box; background: var(--paper); border: 1px solid var(--ink); border-radius: 10px; padding: 12px 14px; z-index: 5; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); font-size: 14px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
-.tm-pop p { margin: 0; }
-.tm-break { width: min(480px, 92vw); }
-.tm-field { display: flex; flex-direction: column; gap: 3px; flex: 1; font-size: 12px; color: var(--mid); align-self: stretch; }
-.tm-field input, .tm-field textarea { font: inherit; font-size: 14px; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; resize: none; }
-.tm-field input:focus, .tm-field textarea:focus { outline: none; border-color: var(--ink); }
-.tm-row { display: flex; gap: 10px; align-self: stretch; }
-.tm-board.ro .tm-card { cursor: default; }
-
-
-.tm-referral { position: fixed; left: 50%; top: 80px; transform: translateX(-50%); width: min(520px, 92vw); background: var(--paper); border: 2px solid var(--ink); border-radius: 14px; padding: 18px 22px; z-index: 10; }
-
-/* dev panel (dev builds only) */
-.tm-dev-head { cursor: move; touch-action: none; user-select: none;  display: flex; justify-content: space-between; align-items: center; }
-.tm .tm-dev-head button { padding: 0 10px; }
-.tm-dev-row { display: flex; flex-direction: column; gap: 4px; }
-.tm-dev select { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
-.tm-dev-btns { display: flex; flex-wrap: wrap; gap: 6px; }
-.tm .tm-dev-btns button { font-size: 12px; padding: 3px 10px; }
-.tm-dev-notes { display: flex; flex-direction: column; gap: 3px; font-size: 12px; line-height: 1.4; border-top: 1px solid var(--line); padding-top: 8px; }
-.tm-dev-note { margin: 0; font: 11px 'Geist Mono', 'IBM Plex Mono', monospace; color: var(--mid); }
-
-/* conversation beside the map, AI key, "Arrange for me" */
-.tm-needkey { position: fixed; left: 50%; top: 62px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; background: var(--paper); border: 1px solid var(--ink); border-radius: 10px; padding: 8px 10px 8px 14px; z-index: 8; font-size: 13px; }
-.tm-keypanel { position: fixed; left: 50%; top: 90px; transform: translateX(-50%); width: min(460px, 92vw); box-sizing: border-box; background: var(--paper); border: 1px solid var(--ink); border-radius: 12px; padding: 18px 20px; z-index: 9; display: flex; flex-direction: column; gap: 12px; }
-.tm-keypanel p { margin: 0; }
-.tm-keynotes { margin: 0; padding-left: 1.1em; color: var(--mid); font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
-.tm .tm-keybtn { border-color: var(--line); color: var(--mid); }
-.tm-area { position: absolute; display: flex; gap: 4px; align-items: center; font: 500 11px 'Geist Mono', 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.07em; color: var(--mid); }
-.tm .tm-area button { border: 0; padding: 0 4px; font-size: 12px; color: var(--soft); background: transparent; }
-.tm-edges > path.ai { stroke-dasharray: 2 5; stroke-linecap: round; }
-
-/* layout: chat phase = one full-width chat; map phase = grey conversation pane left + white canvas right */
-.tm-left { flex: 1; min-width: 0; min-height: 0; display: flex; background: var(--paper); }
-.tm:not(.solo) .tm-left { flex: none; width: 380px; position: relative; background: var(--paper); border-right: 1px solid var(--line); }
+/* ---- layout: chat phase = one full-width chat on the sky; map phase = glass conversation pane left + the sky canvas right ---- */
+.tm-left { flex: 1; min-width: 0; min-height: 0; display: flex; background: transparent; }
+.tm:not(.solo) .tm-left { flex: none; width: 380px; position: relative; background: var(--glass); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); border-right: 1px solid var(--glass-border); }
 .tm-resize { position: absolute; top: 0; right: -4px; bottom: 0; width: 8px; cursor: col-resize; z-index: 8; touch-action: none; }
-.tm-resize:hover, .tm-resize:active { background: linear-gradient(to right, transparent 3px, var(--soft) 3px, var(--soft) 5px, transparent 5px); }
+.tm-resize:hover, .tm-resize:active { background: linear-gradient(to right, transparent 3px, var(--accent) 3px, var(--accent) 5px, transparent 5px); }
 .tm:not(.solo) .tm-left.shut { display: none; }
 .tm-right { position: absolute; left: 0; right: 0; top: 0; bottom: 0; pointer-events: none; display: flex; flex-direction: column; }
-.tm:not(.solo) .tm-right { position: relative; flex: 1; min-width: 0; background: var(--paper); }
+.tm:not(.solo) .tm-right { position: relative; flex: 1; min-width: 0; background: transparent; }
 .tm:not(.solo) .tm-left:not(.shut) ~ .tm-right { position: relative; }
 .tm-top { position: absolute; z-index: 7; left: 12px; right: 12px; top: 10px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
 .tm-top > * { pointer-events: auto; }
 .tm-top > span:first-child:empty { pointer-events: none; }
 .tm-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.tm .tm-conv { display: inline-flex; align-items: center; gap: 6px; border-color: var(--line); }
 .tm-hold { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); margin: 0; pointer-events: none; }
-.tm .tm-q { position: absolute; right: 18px; bottom: 16px; width: 34px; height: 34px; padding: 0; border-radius: 50%; pointer-events: auto; z-index: 7; }
-.tm-help { position: absolute; right: 62px; bottom: 18px; margin: 0; max-width: min(520px, 60%); font-size: 12px; color: var(--mid); background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; pointer-events: auto; z-index: 7; }
-.tm-board { flex: 1; position: relative; overflow: hidden; touch-action: none; cursor: grab; pointer-events: auto; background-color: var(--paper); user-select: none; }
+.tm .tm-q { position: absolute; right: 18px; bottom: 16px; width: 32px; height: 32px; padding: 0; border-radius: 999px; pointer-events: auto; z-index: 7; }
+.tm-help { position: absolute; right: 18px; bottom: 62px; margin: 0; max-width: min(520px, 60%); font-size: 12px; color: var(--mid); border-radius: 12px; padding: 8px 14px; pointer-events: auto; z-index: 7; box-shadow: var(--sh-md); }
+.tm-board { flex: 1; position: relative; overflow: hidden; touch-action: none; cursor: grab; pointer-events: auto; background: transparent; user-select: none; }
+.tm-board.panning { cursor: grabbing; }
+.tm-board.ro .tm-card { cursor: default; }
+.tm-board input, .tm-board textarea { user-select: text; -webkit-user-select: text; }
 .tm-empty.board { position: absolute; left: 0; right: 0; }
 
-/* chat */
+/* ---- chat: both sides in glass bubbles so the text never sits on the bare sky ---- */
 .tm-chat { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 0 20px 20px; box-sizing: border-box; }
-.tm-msgs { flex: 1; overflow-y: auto; width: min(720px, 100%); display: flex; flex-direction: column; gap: 10px; padding: 56px 0 24px; }
-.tm:not(.solo) .tm-msgs { padding-top: 56px; }
-.tm-msg { margin: 0; padding: 8px 12px; border-radius: 12px; max-width: 85%; white-space: pre-wrap; }
-.tm-msg.you { align-self: flex-end; background: var(--fill); }
-.tm-msg.ai { align-self: flex-start; border: 1px solid var(--line); background: var(--paper); }
-.tm-msg.lit { outline: 2px solid var(--ink); outline-offset: 3px; background: var(--paper); }
+.tm-msgs { flex: 1; overflow-y: auto; width: min(720px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 56px 4px 24px; box-sizing: border-box; }
+.tm-msg { margin: 0; font-size: 16px; line-height: 24px; padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; box-shadow: var(--sh-sm); }
+.tm-msg.you { align-self: flex-end; max-width: 80%; background: #FFFFFF; border-bottom-right-radius: 4px; }
+.tm-msg.ai { align-self: flex-start; max-width: 75%; background: var(--glass); border: 1px solid var(--glass-border); border-bottom-left-radius: 4px; }
+.tm-msg.lit { background: #FFFFFF; box-shadow: 0 0 0 2px var(--accent), var(--sh-lg); }
 .tm-faded { color: var(--soft); }
 .tm-typing { color: var(--mid); }
-.tm-pill { align-self: flex-end; margin: 0; font-size: 13px; padding: 3px 12px; border: 1px solid var(--ink); border-radius: 999px; background: var(--paper); }
-.tm-propose { align-self: flex-start; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; border: 1px dashed var(--mid); border-radius: 12px; padding: 10px 14px; background: var(--paper); margin-top: 6px; max-width: 85%; }
-.tm .tm-quiet { border-color: var(--line); color: var(--mid); }
+.tm-pill { align-self: flex-end; margin: 0; font-size: 13px; padding: 3px 12px; border-radius: 999px; box-shadow: var(--sh-sm); }
+.tm-propose { align-self: flex-start; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; border-radius: 14px; padding: 10px 14px; margin-top: 6px; max-width: 85%; box-shadow: var(--sh-md); }
 .tm-naming { align-self: flex-start; display: flex; flex-direction: column; gap: 8px; width: min(420px, 100%); }
 .tm-chips { display: flex; gap: 8px; flex-wrap: wrap; }
-.tm .tm-chip { flex: 1 1 0; min-width: 96px; padding: 8px 12px; font-size: 14px; }
-.tm .tm-chip.on { background: var(--ink); color: var(--paper); }
+.tm .tm-chip { flex: 0 0 auto; min-width: 0; border-radius: 999px; padding: 4px 12px; font-weight: 400; font-size: 14px; color: var(--ink); box-shadow: 0 0 0 1px var(--line), var(--sh-sm); }
+.tm .tm-chip:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--ctl), var(--sh-md); }
+.tm .tm-chip.on { background: #E8F1FD; color: var(--ink); box-shadow: 0 0 0 1.5px var(--accent), var(--sh-md); }
 .tm-ownrow { display: flex; gap: 6px; }
-.tm-ownrow input { flex: 1; font: inherit; font-size: 14px; border: 1px solid var(--ink); border-radius: 999px; padding: 4px 12px; outline: none; }
-.tm-input { width: min(720px, 100%); box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: 16px; padding: 12px 12px 8px 16px; background: var(--paper); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08); }
-.tm-input textarea { border: 0; resize: none; font: inherit; background: transparent; outline: none; }
+.tm-ownrow input { flex: 1; font: inherit; font-size: 14px; border: 1px dashed var(--ctl); border-radius: 999px; padding: 4px 12px; outline: none; }
+/* composer: a white glass pill, white round mic, blue round send */
+.tm-input { width: min(720px, 100%); box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--glass-border); border-radius: 16px; padding: 12px 12px 8px 16px; box-shadow: var(--sh-md); }
+.tm-input:hover, .tm-input:focus-within { box-shadow: 0 0 0 1px var(--ctl), var(--sh-md); }
+.tm .tm-input textarea { border: 0; resize: none; font: inherit; background: transparent; outline: none; }
 .tm .tm-input textarea:focus-visible { outline: none; }
-.tm-input:focus-within { border-color: var(--ink); }
 .tm-inrow { display: flex; justify-content: space-between; align-items: center; }
-.tm .tm-mic, .tm .tm-send { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
-.tm .tm-early { margin-top: 8px; border-color: var(--line); color: var(--mid); font-size: 12px; }
-
-/* canvas details */
-.tm-card.k-NEXT { border-width: 3px; }
-.tm-card.k-DE { border-style: dashed; border-color: var(--mid); }
-.tm .tm-kind { display: inline-block; margin-top: 6px; font: 10px 'Geist Mono', 'IBM Plex Mono', monospace; padding: 1px 8px; border-color: var(--line); color: var(--mid); }
-.tm .tm-kind:disabled { opacity: 1; }
-.tm-kindmenu { position: absolute; z-index: 6; left: 0; top: calc(100% + 4px); display: flex; flex-direction: column; gap: 4px; background: var(--paper); border: 1px solid var(--ink); border-radius: 10px; padding: 6px; }
-.tm-names { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.tm-name { font-size: 12px; padding: 0 8px; border-radius: 999px; background: var(--fill); }
-.tm .tm-nameit { font-size: 11px; padding: 0 8px; border-color: var(--ink); }
-.tm-nameprompt { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; cursor: default; }
-.tm-nameprompt { min-width: 0; max-width: 100%; box-sizing: border-box; }
-.tm-nameprompt .tm-chips { flex-wrap: wrap; gap: 4px; }
-.tm-nameprompt .tm-chip { flex: 0 1 auto; min-width: 0; max-width: 100%; padding: 2px 10px; font-size: 12px; overflow-wrap: anywhere; }
-.tm-nameprompt .tm-ownrow { flex-direction: column; }
-.tm-nameprompt .tm-ownrow input { width: 100%; min-width: 0; box-sizing: border-box; font-size: 13px; }
-.tm-nameprompt .tm-ownrow button, .tm-nameprompt > button { align-self: flex-start; }
-.tm-linepop { position: absolute; z-index: 5; transform: translate(-50%, 10px); display: flex; gap: 4px; background: var(--paper); border: 1px solid var(--ink); border-radius: 999px; padding: 3px; }
-.tm-gap { position: absolute; z-index: 2; font-size: 12px; color: var(--mid); display: flex; gap: 6px; align-items: center; white-space: nowrap; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 2px 4px 2px 10px; pointer-events: auto; }
-.tm .tm-gap button { border: 0; background: transparent; padding: 0 4px; color: var(--soft); }
-.tm-guide { position: absolute; z-index: 5; width: 240px; display: flex; flex-direction: column; gap: 8px; background: var(--paper); border: 1px solid var(--ink); border-radius: 10px; padding: 10px 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); }
-.tm-center { top: 50%; bottom: auto; transform: translate(-50%, -50%); z-index: 12; }
-.tm-edges > path.ai { stroke-dasharray: 6 5; }
-
-/* summary: the map dims, the summary floats centred; once closed it is pinned small in a corner */
-.tm-dim { position: fixed; inset: 0; background: rgba(120, 120, 120, 0.3); z-index: 10; }
-.tm-summary { position: fixed; z-index: 11; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, 92vw); max-height: 88vh; overflow-y: auto; box-sizing: border-box; background: var(--paper); border: 1px solid var(--ink); border-radius: 14px; padding: 28px 30px; display: flex; flex-direction: column; gap: 8px; }
-.tm-summary p { margin: 0; }
-.tm-summary hr { width: 100%; border: 0; border-top: 1px solid var(--ink); margin: 14px 0 4px; }
-.tm-big { font-size: 28px; line-height: 1.2; font-weight: 600; }
-.tm-big2 { font-size: 20px; line-height: 1.35; font-weight: 600; }
-.tm-muted-t { color: var(--mid); font-size: 16px; font-weight: 400; }
-.tm-srow { display: flex; flex-direction: column; margin-top: 8px; }
-.tm-summary button { align-self: flex-end; margin-top: 16px; }
-.tm .tm-pinned { position: absolute; left: 16px; bottom: 16px; z-index: 6; border-radius: 10px; text-align: left; display: flex; flex-direction: column; gap: 2px; pointer-events: auto; }
-
-/* dev panel (dev builds only), bottom-left: the piles and the zoom controls live on the right */
-.tm .tm-dev-icon { position: fixed; touch-action: none; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; z-index: 20; }
-.tm-dev { position: fixed; width: 270px; max-height: calc(100vh - 20px); overflow-y: auto; z-index: 20; background: var(--paper); border: 1px solid var(--ink); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12); }
-
-/* popovers live in the canvas pane (bottom-left of it), clear of the open conversation pane; the missing-key notice stays out of the content */
-.tm .tm-pop { left: 16px; bottom: 16px; transform: none; }
-.tm.talk-open .tm-pop { left: 366px; }
-.tm .tm-pop.tm-center { left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); }
-.tm .tm-needkey { position: static; transform: none; align-self: center; margin-bottom: 8px; background: var(--paper); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08); }
-.tm:not(.solo) .tm-needkey, .tm.solo > .tm-needkey { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); margin: 0; z-index: 8; }
-.tm.talk-open > .tm-needkey { left: calc(50% + 175px); }
-
-/* eye button (selected card), zoom controls, demo tag, faint row labels */
-.tm .tm-eye { position: absolute; top: -13px; right: -13px; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 50%; z-index: 4; }
-.tm-zoom { position: absolute; right: 62px; bottom: 16px; z-index: 7; display: flex; gap: 4px; align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
-.tm .tm-zoom button { border: 0; padding: 3px 10px; }
-.tm .tm-zoom .pct { min-width: 52px; }
-.tm-area { color: var(--soft); }
-.tm .tm-help { bottom: 62px; right: 18px; }
-.tm-area { white-space: nowrap; }
-
-/* demo menu, stack hint banner inside the canvas pane (bottom centre, above the zoom controls), hint pills left of a pile, inputs stay typeable inside the board */
-.tm-demo { position: fixed; left: 10px; bottom: 8px; z-index: 30; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.tm .tm-demotag { font: 500 10px 'Geist Mono', 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--mid); border-color: var(--line); padding: 1px 10px; pointer-events: auto; }
-.tm-demomenu { display: flex; flex-direction: column; gap: 4px; background: var(--paper); border: 1px solid var(--ink); border-radius: 12px; padding: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); }
-.tm .tm-demomenu button { text-align: left; border-color: transparent; }
-.tm .tm-demomenu button:hover { border-color: var(--ink); }
-.tm-gap.left { transform: translateX(-100%); }
-.tm-board input, .tm-board textarea { user-select: text; -webkit-user-select: text; }
-
-.tm-droplabel { position: absolute; z-index: 6; font-size: 12px; background: var(--ink); color: var(--paper); border-radius: 999px; padding: 2px 10px; white-space: nowrap; pointer-events: none; }
-
-/* ---- design system layer (overrides the greyscale rules above) ---- */
-/* buttons: slim (28 px), no outlines; hover = one shadow step up, pressed = one step down */
-.tm button { font: 500 13px/20px Geist, Inter, system-ui, sans-serif; padding: 3px 10px; min-height: 28px; border: 0; border-radius: 999px; background: var(--paper); color: var(--ink); box-shadow: var(--sh-sm); transition: box-shadow 0.12s, background-color 0.12s; }
-.tm button:hover:not(:disabled) { box-shadow: var(--sh-md); }
-.tm button:active:not(:disabled) { box-shadow: var(--sh-sm); }
-.tm button.solid { background: var(--cream); color: var(--cream-ink); }
-.tm button.solid:hover:not(:disabled) { background: #fff; }
-.tm button:disabled { opacity: 1; background: var(--fill); color: var(--soft); box-shadow: none; }
-.tm .tm-quiet, .tm .tm-conv, .tm .tm-keybtn, .tm .tm-early, .tm .tm-demotag, .tm .tm-zoom button, .tm .tm-area button, .tm .tm-gap button, .tm .tm-demomenu button { background: transparent; box-shadow: none; border: 0; }
-.tm .tm-quiet:hover:not(:disabled), .tm .tm-conv:hover, .tm .tm-keybtn:hover, .tm .tm-early:hover, .tm .tm-demotag:hover, .tm .tm-zoom button:hover, .tm .tm-demomenu button:hover { background: var(--paper); box-shadow: var(--sh-sm); }
-.tm .tm-conv { padding-left: 8px; }
-.tm .tm-mic, .tm .tm-send, .tm .tm-q { width: 32px; height: 32px; border-radius: 999px; }
-.tm .tm-mic { background: var(--fill); box-shadow: none; }
-.tm .tm-send { background: var(--ink); color: var(--paper); box-shadow: none; }
+.tm .tm-mic, .tm .tm-send { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 999px; }
+.tm .tm-mic { background: #FFFFFF; color: var(--accent); }
+.tm .tm-send { background: var(--accent); color: #FFFFFF; box-shadow: none; }
+.tm .tm-send:disabled { background: var(--fill); color: var(--soft); }
 .tm .tm-send:hover:not(:disabled), .tm .tm-mic:hover { box-shadow: var(--sh-md); }
 
-/* inputs: hairline at rest, a soft shadow on hover and focus, never a black frame */
-.tm-field input, .tm-field textarea, .tm-ownrow input, .tm-dev select { border: 1px solid var(--line); transition: box-shadow 0.12s; }
-.tm-field input:hover, .tm-field textarea:hover, .tm-ownrow input:hover, .tm-field input:focus, .tm-field textarea:focus, .tm-ownrow input:focus { border-color: var(--line); box-shadow: var(--sh-md); outline: none; }
-.tm-input { border: 0; border-radius: 14px; box-shadow: var(--sh-sm); }
-.tm-input:hover, .tm-input:focus-within { border-color: transparent; box-shadow: var(--sh-md); }
-/* the next-step fields shrink to fit the popover (they used to run past its edge) */
-.tm-field { min-width: 0; }
-.tm-field input, .tm-field textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+/* ---- dialogs and panels ---- */
+.tm-pop { position: fixed; left: 16px; bottom: 16px; width: min(440px, 90vw); box-sizing: border-box; border-radius: 14px; padding: 12px 14px; z-index: 5; box-shadow: var(--sh-lg); font-size: 14px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.tm.talk-open .tm-pop { left: 366px; }
+.tm .tm-pop.tm-center, .tm-center { left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); z-index: 12; }
+.tm-pop p { margin: 0; }
+.tm-break { width: min(480px, 92vw); }
+.tm-field { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; font-size: 12px; color: var(--mid); align-self: stretch; }
+.tm-field input, .tm-field textarea { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; font-size: 14px; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; resize: none; transition: box-shadow 0.12s; }
+.tm-field input:hover, .tm-field textarea:hover, .tm-ownrow input:hover, .tm-field input:focus, .tm-field textarea:focus, .tm-ownrow input:focus { box-shadow: var(--sh-md); outline: none; }
+.tm-row { display: flex; gap: 10px; align-self: stretch; }
+.tm-referral { position: fixed; left: 50%; top: 80px; transform: translateX(-50%); width: min(520px, 92vw); border-radius: 14px; padding: 18px 22px; z-index: 10; box-shadow: 0 0 0 2px #C5221F, var(--sh-lg); }
+.tm-guide { position: absolute; z-index: 5; width: 240px; display: flex; flex-direction: column; gap: 8px; border-radius: 14px; padding: 10px 12px; box-shadow: var(--sh-lg); }
+.tm-needkey { display: flex; gap: 10px; align-items: center; border-radius: 12px; padding: 8px 10px 8px 14px; z-index: 8; font-size: 13px; box-shadow: var(--sh-md); align-self: center; margin-bottom: 8px; }
+.tm:not(.solo) .tm-needkey, .tm.solo > .tm-needkey { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); margin: 0; z-index: 8; }
+.tm.talk-open > .tm-needkey { left: calc(50% + 175px); }
+.tm-keypanel { position: fixed; left: 50%; top: 90px; transform: translateX(-50%); width: min(460px, 92vw); box-sizing: border-box; border-radius: 14px; padding: 18px 20px; z-index: 9; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--sh-lg); }
+.tm-keypanel p { margin: 0; }
+.tm-keynotes { margin: 0; padding-left: 1.1em; color: var(--mid); font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.tm-kindmenu { position: absolute; z-index: 6; left: 0; top: calc(100% + 4px); display: flex; flex-direction: column; gap: 4px; border-radius: 12px; padding: 6px; box-shadow: var(--sh-md); }
+.tm-linepop { position: absolute; z-index: 5; transform: translate(-50%, 10px); display: flex; gap: 4px; border-radius: 999px; padding: 3px; box-shadow: var(--sh-md); }
+.tm-gap { position: absolute; z-index: 2; font-size: 12px; color: var(--mid); display: flex; gap: 6px; align-items: center; white-space: nowrap; border-radius: 999px; padding: 2px 4px 2px 10px; pointer-events: auto; box-shadow: var(--sh-md); }
+.tm .tm-gap button { padding: 0 4px; color: var(--soft); }
+.tm-gap.left { transform: translateX(-100%); }
+.tm-stacklist { position: absolute; left: 0; top: calc(100% + 10px); width: 100%; box-sizing: border-box; border-radius: 12px; padding: 6px 8px; z-index: 4; font-size: 13px; display: flex; flex-direction: column; gap: 6px; box-shadow: var(--sh-md); }
+.tm-stacklist div { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+.tm .tm-stacklist button { font-size: 11px; padding: 1px 8px; }
+.tm-droplabel { position: absolute; z-index: 6; font-size: 12px; background: var(--accent); color: #FFFFFF; border-radius: 999px; padding: 2px 10px; white-space: nowrap; pointer-events: none; }
+.tm .tm-loop { position: absolute; transform: translate(-50%, -50%); background: var(--edge); color: #FFFFFF; font-size: 11px; padding: 2px 10px; z-index: 2; }
+.tm-area { position: absolute; display: flex; gap: 4px; align-items: center; white-space: nowrap; font: 500 11px 'Geist Mono', 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.07em; color: var(--soft); }
+.tm .tm-area button { padding: 0 4px; font-size: 12px; color: var(--soft); }
+.tm-zoom { position: absolute; right: 62px; bottom: 16px; z-index: 7; display: flex; gap: 4px; align-items: center; border-radius: 999px; padding: 3px; box-shadow: var(--sh-md); }
+.tm .tm-zoom button { padding: 3px 10px; }
+.tm .tm-zoom .pct { min-width: 52px; }
+.tm .tm-pinned { position: absolute; left: 16px; bottom: 16px; z-index: 6; border-radius: 12px; text-align: left; display: flex; flex-direction: column; gap: 2px; pointer-events: auto; color: var(--ink); }
 
-/* floating panels: no ink frames, a large shadow */
-.tm-pop, .tm-guide, .tm-summary, .tm-dev, .tm-referral, .tm-keypanel, .tm-demomenu { border: 0; border-radius: 14px; box-shadow: var(--sh-lg); }
-.tm-kindmenu, .tm-stacklist, .tm-linepop, .tm-needkey, .tm-zoom, .tm-help, .tm-gap { border: 0; border-radius: 10px; box-shadow: var(--sh-md); }
-.tm-linepop, .tm-zoom, .tm-gap { border-radius: 999px; }
-.tm-referral { box-shadow: 0 0 0 2px #b23a2e, var(--sh-lg); }
-.tm-summary hr { border-top-color: var(--line); }
-.tm-dim { background: rgba(27, 27, 25, 0.25); }
-
-/* chat: the person's words on the right as plain text, the AI's muted on the left (as in the Figma chat example) */
-.tm-msg { font-size: 16px; line-height: 24px; padding: 0; border-radius: 0; }
-.tm-msg.you { background: transparent; text-align: right; max-width: 80%; }
-.tm-msg.ai { border: 0; background: transparent; color: var(--mid); max-width: 75%; }
-.tm-msg.lit { outline: 0; background: var(--paper); box-shadow: 0 0 0 8px var(--paper), 0 0 0 9px var(--line), var(--sh-lg); border-radius: 4px; }
-.tm-pill { border: 0; background: var(--fill); }
-.tm-propose { border: 0; border-radius: 14px; box-shadow: var(--sh-md); }
-.tm:not(.solo) .tm-left { background: var(--bg); }
-.tm-board { background-color: var(--bg); }
-.tm .tm-chip { flex: 0 0 auto; min-width: 0; border-radius: 999px; padding: 4px 12px; font-weight: 400; font-size: 14px; box-shadow: 0 0 0 1px var(--ctl), var(--sh-sm); }
-.tm .tm-chip:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--ctl), var(--sh-md); }
-.tm .tm-chip.on { background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink), var(--sh-md); }
-.tm-ownrow input { border-style: dashed; border-color: var(--soft); border-radius: 999px; }
-
-/* thought cards: one shape per kind, drawn by ::before so the shadow (a filter) follows the shape */
-.tm-card { border: 0; border-radius: 0; background: transparent; padding: 10px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 14px; line-height: 20px;
-  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.1)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.06)); transition: filter 0.12s; }
-.tm-card::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--paper); border-radius: 6px; }
-.tm-card.k-B::before { border-radius: 14px / 11px; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 12px, 100% 100%, 0 100%); }
-.tm-card.k-C::before { border-radius: 14px / 11px; -webkit-mask: radial-gradient(circle 8px at 0 50%, #0000 96%, #000); mask: radial-gradient(circle 8px at 0 50%, #0000 96%, #000); }
-.tm-card.k-DE::before { border-radius: 14px / 11px; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 12px) 100%, 0 100%, 0 9px); }
-.tm-card.k-NEXT::before { border-radius: 14px / 11px; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%); }
-.tm-card.k-NEXT { padding-right: 30px; border-width: 0; }
-.tm-card.k-DE { border-style: none; }
-.tm-card.step { border-width: 0; }
-.tm-card:hover, .tm-card.sel { box-shadow: none; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.12)) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.12)); }
-.tm-card.dragging { opacity: 1; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.12)) drop-shadow(0 16px 24px rgba(0, 0, 0, 0.18)); }
-.tm-card.lit { box-shadow: none; filter: drop-shadow(0 0 2px var(--ink)) drop-shadow(0 8px 16px rgba(0, 0, 0, 0.2)); }
-.tm-card.stacked, .tm-card.stacked.sel { box-shadow: none; filter: drop-shadow(5px 5px 0 var(--line)) drop-shadow(0 0 1px rgba(0, 0, 0, 0.14)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.06)); }
-.tm-text { color: var(--ink); }
-.tm-card textarea { font-size: 14px; line-height: 20px; background: transparent; }
-/* the kind tag sits on top, coloured by kind (button, so the kind can still be changed) */
-.tm .tm-kind { order: -1; margin: 0; height: 22px; padding: 0 8px; border-radius: 999px; font: 500 11px/22px 'Geist Mono', 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.06em; box-shadow: none; background: var(--fill); color: var(--ink); white-space: nowrap; }
-.tm .tm-kind:hover:not(:disabled) { box-shadow: var(--sh-md); }
-.tm .tm-kind:disabled { background: var(--fill); color: var(--ink); }
-.tm .k-A .tm-kind, .tm .k-A .tm-kind:disabled { background: var(--ink); color: var(--paper); }
-.tm .k-B .tm-kind { background: var(--told); }
-.tm .k-C .tm-kind { background: transparent; box-shadow: inset 0 0 0 1px var(--ink); }
-.tm .k-DE .tm-kind { background: var(--another); }
-.tm .k-NEXT .tm-kind, .tm .k-NEXT .tm-kind:disabled { background: transparent; outline: 1px dashed var(--ink); outline-offset: -1px; }
-.tm .tm-names { margin-top: 0; }
-.tm-name { background: var(--fill); }
-.tm .tm-nameit { font-size: 12px; padding: 0 10px; height: 22px; line-height: 22px; border-radius: 999px; }
-.tm-handle { border: 1.5px solid var(--ctl); }
-.tm-handle:hover { box-shadow: var(--sh-md); }
-.tm .tm-eye { width: 26px; height: 26px; padding: 0; border-radius: 999px; }
-.tm .tm-badge { border-radius: 999px; }
-.tm-edges > path, .tm-edges > line { stroke-width: 1.2; }
-
-/* summary "Tonight's map" (Figma 5 · Summary): a sheet on the right, the map stays visible under a light dim */
-.tm-dim { background: rgba(27, 27, 25, 0.18); }
-.tm .tm-summary { left: auto; right: 32px; top: 96px; transform: none; width: min(440px, calc(100vw - 64px)); max-height: calc(100vh - 128px); padding: 24px; gap: 16px; border-radius: 14px; box-shadow: var(--sh-lg); }
-.tm-summary h2 { margin: 0; font: 500 28px/32px Geist, Inter, system-ui, sans-serif; letter-spacing: -0.03em; }
-.tm-sgroup { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.tm-sgroup p { margin: 0; font-size: 14px; line-height: 20px; }
-.tm-sgroup .tm-kind { display: inline-flex; align-items: center; }
-.tm .tm-summary > button { align-self: flex-start; margin-top: 0; padding: 3px 12px; }
-
-/* v3 · guided map, presenter's explanations, framing */
-.tm-edges > path.cut { stroke: var(--soft); stroke-dasharray: 3 7; stroke-width: 1.4; opacity: 0.6; }
+/* the guided walk's question, pinned beside a card */
+.tm-ask { position: absolute; z-index: 8; width: 320px; box-sizing: border-box; border-radius: 14px; box-shadow: var(--sh-lg); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.tm-ask p { margin: 0; line-height: 1.45; }
+.tm-ask.on-card::before { content: ''; position: absolute; left: 22px; top: -6px; width: 12px; height: 12px; background: var(--paper); transform: rotate(45deg); box-shadow: -1px -1px 0 rgba(255, 255, 255, 0.9); }
+.tm-ask .tm-tip { font-size: 12px; color: var(--mid); }
+.tm-ask .tm-how { display: flex; align-items: baseline; gap: 8px; font-weight: 500; }
+.tm-ask .tm-how::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.25); transform: translateY(-1px); }
+.tm-ask textarea { font: inherit; font-size: 14px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
 .tm-options { flex-direction: column; align-items: stretch; }
 .tm-options button { text-align: left; white-space: normal; }
 .tm-intro { max-width: 460px; margin-left: auto; margin-right: auto; display: flex; flex-direction: column; gap: 12px; }
@@ -295,169 +154,149 @@
 .tm-role { color: var(--mid); font-size: 12px; }
 .tm-takeaway { font-size: 14px; line-height: 1.5; padding-top: 12px; border-top: 1px solid var(--line); }
 .tm-method p { font-size: 13px; color: var(--mid); margin-top: 6px; }
-.tm-ask { position: absolute; z-index: 8; width: 320px; box-sizing: border-box; background: var(--paper); border-radius: 12px; box-shadow: var(--sh-lg); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
-.tm-ask p { margin: 0; line-height: 1.45; }
-.tm-ask.on-card::before { content: ''; position: absolute; left: 22px; top: -6px; width: 12px; height: 12px; background: var(--paper); transform: rotate(45deg); box-shadow: -2px -2px 3px rgba(0, 0, 0, 0.04); }
-.tm-card.ghost { border: 1.5px dashed rgba(179, 173, 166, 0.7); background: transparent; box-shadow: none; pointer-events: none; }
-.tm-card.ghost::before { display: none; }
-.tm-card.ghost > * { visibility: hidden; }
-/* closing the circle: the last card has an open line; the other cards can be tapped; at hint level 1 two of them light up */
-.tm-edges > path.open { stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 5 5; fill: none; }
-.tm-card.tail { filter: drop-shadow(0 0 1px var(--ink)) drop-shadow(0 0 1px var(--ink)) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.14)); }
-.tm-card.pickable { cursor: pointer; }
-/* the cards' shadows are filters that follow each card's shape (see "thought cards" above), so the glow is one too */
-/* level 0: every card that can be tapped glows softly, so it is clear the cards are the answer; level 1 narrows it to two (.cand) */
-.tm-card.tappable { animation: tm-glow 1.8s ease-in-out infinite; }
-@keyframes tm-glow {
-  0%, 100% { filter: drop-shadow(0 0 1px var(--cream)) drop-shadow(0 0 4px rgba(253, 246, 233, 0.55)); }
-  50% { filter: drop-shadow(0 0 1px var(--cream)) drop-shadow(0 0 10px rgba(253, 246, 233, 0.9)); }
-}
-.tm-card.cand { animation: tm-cand 1.6s ease-in-out infinite; }
-@keyframes tm-cand {
-  0%, 100% { filter: drop-shadow(0 0 1px var(--cream)) drop-shadow(0 0 1px var(--cream)) drop-shadow(0 0 1px var(--cream)) drop-shadow(0 0 9px rgba(253, 246, 233, 0.9)); }
-  50% { filter: drop-shadow(0 0 1px var(--cream)) drop-shadow(0 0 1px var(--cream)) drop-shadow(0 0 1px var(--cream)) drop-shadow(0 0 16px var(--cream)); }
-}
-.tm-card.pickable:hover { animation: none; filter: drop-shadow(0 0 1px var(--cream)) drop-shadow(0 0 1px var(--cream)) drop-shadow(0 0 1px var(--cream)) drop-shadow(0 0 12px var(--cream)); }
-.tm-ask .tm-tip { font-size: 12px; color: var(--mid); }
-/* how to answer, said as plainly as the question, with a dot in the colour the cards glow in */
-.tm-ask .tm-how { display: flex; align-items: baseline; gap: 8px; font-weight: 500; }
-.tm-ask .tm-how::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 3px rgba(253, 246, 233, 0.35); transform: translateY(-1px); }
-.tm-edges > path.open.reach { stroke: var(--cream); stroke-width: 2; }
-.tm-ask textarea { font: inherit; font-size: 14px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
 
-/* ---- the causal map (Figma: Thought card, node 83:7736) ----------------------------------------- */
-/* cards: 220 wide; the three thoughts are white with an outlined tag, the two ways out are coloured. The shapes are Figma's own
-   vectors (cards/*.svg, shadow included, made to stretch with the card); "happened" is a plain rounded rectangle. */
-.tm-card { padding: 12px 16px; gap: 8px; letter-spacing: -0.005em; filter: none; }
-.tm-card::before { background: var(--paper); border-radius: 6px; clip-path: none; -webkit-mask: none; mask: none; box-shadow: 0 0 0 1px rgba(27, 27, 25, 0.05), 0 4px 12px rgba(27, 27, 25, 0.06); }
-.tm-card.k-B::before, .tm-card.k-C::before, .tm-card.k-DE::before, .tm-card.k-NEXT::before { background: center / 100% 100% no-repeat; border-radius: 0; box-shadow: none; clip-path: none; -webkit-mask: none; mask: none; }
-.tm-card.k-B::before { background-image: url('./cards/told.svg'); inset: -10.81% -5.45% -21.62% -5.45%; }
-.tm-card.k-C::before { background-image: url('./cards/felt.svg'); inset: -10.81% -5.45% -21.62% -5.45%; }
-.tm-card.k-DE::before { background-image: url('./cards/another.svg'); inset: -11.49% -5.68% -22.3% -5.68%; }
-.tm-card.k-NEXT::before { background-image: url('./cards/next.svg'); inset: -11.49% -5.72% -22.3% -5.68%; }
-.tm-card.k-NEXT { padding-right: 32px; }
-.tm-card.ghost::before { display: none; }
-.tm-card:hover, .tm-card.sel { filter: drop-shadow(0 0 0.5px var(--ink)) drop-shadow(0 0 0.5px var(--ink)); }
-.tm-card.dragging { filter: drop-shadow(0 16px 24px rgba(27, 27, 25, 0.18)); }
-/* tags: happened = dashed ink outline; told, felt = ink outline; another = blue; next = orange (never white on blue or orange) */
-.tm .tm-kind, .tm .tm-kind:disabled { letter-spacing: 0.08em; color: var(--ink); }
-.tm .k-A .tm-kind, .tm .k-A .tm-kind:disabled, .tm .k-B .tm-kind, .tm .k-B .tm-kind:disabled, .tm .k-C .tm-kind, .tm .k-C .tm-kind:disabled { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); outline: 0; }
-/* happened: a dashed ink outline (Figma node 92:8049) */
-.tm .k-A .tm-kind, .tm .k-A .tm-kind:disabled { box-shadow: none; outline: 1px dashed var(--ink); outline-offset: -1px; }
-.tm .k-DE .tm-kind, .tm .k-DE .tm-kind:disabled { background: var(--another); box-shadow: none; outline: 0; }
-.tm .k-NEXT .tm-kind, .tm .k-NEXT .tm-kind:disabled { background: var(--told); box-shadow: none; outline: 0; }
+/* ---- summary "Tonight's map": a glass sheet on the right, the map stays visible under a light sky-tinted dim ---- */
+.tm-dim { position: fixed; inset: 0; background: rgba(230, 240, 252, 0.45); z-index: 10; }
+.tm .tm-summary { position: fixed; z-index: 11; left: auto; right: 32px; top: 96px; transform: none; width: min(440px, calc(100vw - 64px)); max-height: calc(100vh - 128px); overflow-y: auto; box-sizing: border-box; border-radius: 18px; border: 2px solid var(--glass-border); padding: 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: var(--sh-lg); }
+.tm-summary p { margin: 0; }
+.tm-summary hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 14px 0 4px; }
+.tm-summary h2 { margin: 0; font: 500 28px/32px Geist, Inter, system-ui, sans-serif; letter-spacing: -0.03em; }
+.tm-big { font-size: 28px; line-height: 1.2; font-weight: 600; }
+.tm-big2 { font-size: 20px; line-height: 1.35; font-weight: 600; }
+.tm-muted-t { color: var(--mid); font-size: 16px; font-weight: 400; }
+.tm-srow { display: flex; flex-direction: column; margin-top: 8px; }
+.tm-sgroup { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.tm-sgroup p { margin: 0; font-size: 14px; line-height: 20px; }
+.tm .tm-summary > button { align-self: flex-start; margin-top: 0; padding: 3px 12px; }
+.tm-sgroup .tm-kind { display: inline-flex; align-items: center; height: 22px; padding: 0 10px; border-radius: 999px; font: 500 11px/22px Geist, Inter, system-ui, sans-serif; color: var(--ink); background: #FFFFFF; box-shadow: 0 0 0 1px var(--line); }
+.tm-sgroup.k-DE .tm-kind { background: var(--band-another); box-shadow: none; }
+.tm-sgroup.k-NEXT .tm-kind { background: var(--band-next); box-shadow: none; }
 
-/* lines: three kinds (black arrow, coloured arrow, dotted-end line between cards on the same level), two states (solid, dashed) */
-.tm-edges > path, .tm-edges > path.loop, .tm-edges > path.cross { stroke: var(--ink); stroke-width: 1.4; opacity: 1; stroke-dasharray: none; }
-.tm-edges > path.de { stroke: var(--another); stroke-width: 1.8; }
-.tm-edges > path.next { stroke: var(--told); stroke-width: 1.8; }
-.tm-edges > path.dash, .tm-edges > path.open { stroke-dasharray: 6 5; }
-.tm-edges > path.hit { stroke: transparent; stroke-width: 18; }
-.tm-edges > path.hit:hover { stroke: var(--line); }
-.tm-edges .join line { stroke: var(--ink); stroke-width: 1.4; }
-.tm-edges .join circle { fill: var(--ink); }
-.tm-edges .join.de line { stroke: var(--another); stroke-width: 1.8; }
-.tm-edges .join.de circle { fill: var(--another); }
-.tm-edges .join.next line { stroke: var(--told); stroke-width: 1.8; }
-.tm-edges .join.next circle { fill: var(--told); }
+/* ---- demo menu, dev panel ---- */
+.tm-demo { position: fixed; left: 10px; bottom: 8px; z-index: 30; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.tm .tm-demotag { font: 500 10px 'Geist Mono', 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--mid); padding: 1px 10px; pointer-events: auto; background: var(--glass); }
+.tm-demomenu { display: flex; flex-direction: column; gap: 4px; border-radius: 14px; padding: 6px; box-shadow: var(--sh-lg); }
+.tm .tm-demomenu button { text-align: left; color: var(--ink); }
+.tm .tm-dev-icon { position: fixed; touch-action: none; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; z-index: 20; }
+.tm-dev { position: fixed; width: 270px; max-height: calc(100vh - 20px); overflow-y: auto; z-index: 20; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--sh-lg); }
+.tm-dev-head { cursor: move; touch-action: none; user-select: none; display: flex; justify-content: space-between; align-items: center; }
+.tm .tm-dev-head button { padding: 0 10px; }
+.tm-dev-row { display: flex; flex-direction: column; gap: 4px; }
+.tm-dev select { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; }
+.tm-dev-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.tm .tm-dev-btns button { font-size: 12px; padding: 3px 10px; }
+.tm-dev-notes { display: flex; flex-direction: column; gap: 3px; font-size: 12px; line-height: 1.4; border-top: 1px solid var(--line); padding-top: 8px; }
+.tm-dev-note { margin: 0; font: 11px 'Geist Mono', 'IBM Plex Mono', monospace; color: var(--mid); }
 
-/* the card being placed: its left and right points glow, a card can be added beside it */
-.tm .tm-side { position: absolute; z-index: 3; width: 14px; height: 14px; margin: -7px 0 0 -7px; padding: 0; border-radius: 50%; background: var(--paper); border: 1.5px solid var(--told); box-shadow: 0 0 0 4px rgba(255, 179, 80, 0.45); cursor: pointer; animation: tm-side 1.6s ease-in-out infinite; }
-@keyframes tm-side { 50% { box-shadow: 0 0 0 9px rgba(255, 179, 80, 0.18); } }
-.tm .tm-side:hover { background: var(--told); animation: none; }
-
-/* the map was laid out again (a card added, or the circle closed): the cards glide to their places, the lines come in after */
-.tm-layer.relaid .tm-card, .tm-layer.relaid .tm-side { transition: left 0.5s ease, top 0.5s ease; }
-.tm-layer.relaid .tm-edges { animation: tm-lines 0.6s ease; }
-@keyframes tm-lines { 0%, 55% { opacity: 0; } }
-
-/* ---- dark theme (the only theme): the tokens above are the dark values; this layer fixes what they cannot reach ---- */
-:where(.tm) :is(input, textarea, select) { background: var(--bg); color: var(--ink); }
-.tm ::placeholder { color: var(--soft); opacity: 1; }
-.tm button.solid:disabled { background: var(--fill); color: var(--soft); }
-.tm button:focus-visible, .tm textarea:focus-visible, .tm input:focus-visible { outline-color: var(--ring); }
-.tm-dim { background: rgba(0, 0, 0, 0.5); }
-.tm-referral { box-shadow: 0 0 0 2px #d4503f, var(--sh-lg); }
-.tm-toast { background: var(--cream); color: var(--cream-ink); }
-/* composer: dark pill, dark round mic, cream round send with a dark arrow */
-.tm-input { background: var(--paper); border: 1px solid var(--line); box-shadow: none; }
-.tm-input:hover, .tm-input:focus-within { border-color: var(--ctl); box-shadow: none; }
-.tm .tm-input textarea { background: transparent; }
-.tm .tm-mic { background: var(--bg); color: var(--ink); }
-.tm .tm-send { background: var(--cream); color: var(--cream-ink); }
-.tm .tm-send:disabled { background: var(--fill); color: var(--soft); }
-.tm .tm-conv[aria-pressed='true'] { background: var(--paper); }
-/* cards: A / B / C are cream with dark text; the tokens are re-scoped inside them so every child reads on cream */
-.tm-card.k-A, .tm-card.k-B, .tm-card.k-C { --ink: #0A0908; --mid: #5C564F; --soft: #7A746D; --line: #D9D2C5; --paper: var(--cream); --fill: #ECE4D4; }
-.tm-card::before { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 4px 12px rgba(0, 0, 0, 0.5); }
-.tm-card:hover, .tm-card.sel { filter: drop-shadow(0 0 0.5px var(--ring)) drop-shadow(0 0 0.5px var(--ring)); }
-.tm-card.dragging { filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.7)); }
-.tm-card.lit { filter: drop-shadow(0 0 2px var(--ring)) drop-shadow(0 8px 16px rgba(0, 0, 0, 0.6)); }
-.tm-card.tail { filter: drop-shadow(0 0 1px var(--ring)) drop-shadow(0 0 1px var(--ring)) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.6)); }
-.tm-card.stacked, .tm-card.stacked.sel { filter: drop-shadow(5px 5px 0 var(--ctl)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.1)); }
-.tm-card.k-A .tm-text, .tm-card.k-B .tm-text, .tm-card.k-C .tm-text { color: #0A0908; }
-.tm-card.k-DE .tm-text, .tm-card.k-NEXT .tm-text { color: var(--ink); }
-.tm .k-B .tm-kind, .tm .k-C .tm-kind, .tm .k-B .tm-kind:disabled, .tm .k-C .tm-kind:disabled { box-shadow: inset 0 0 0 1px #463F39; }
-.tm .k-A .tm-kind, .tm .k-A .tm-kind:disabled { outline-color: #463F39; }
-.tm .k-DE .tm-kind, .tm .k-DE .tm-kind:disabled, .tm .k-NEXT .tm-kind, .tm .k-NEXT .tm-kind:disabled { color: #0A0908; }
-.tm .tm-card .tm-name { background: #1B1714; color: #F3F0EB; } /* the cream cards re-scope --ink to dark, so the feeling chip names its light text itself */
-.tm-edges .join line { stroke: var(--ink); }
-.tm-edges .join circle { fill: var(--ink); }
-.tm-edges > path.hit:hover { stroke: rgba(255, 255, 255, 0.12); }
-.tm-card.tappable { animation-name: tm-glow; }
-@keyframes tm-glow {
-  0%, 100% { filter: drop-shadow(0 0 1px var(--cream)) drop-shadow(0 0 4px rgba(253, 246, 233, 0.55)); }
-  50% { filter: drop-shadow(0 0 1px var(--cream)) drop-shadow(0 0 10px rgba(253, 246, 233, 0.9)); }
-}
-.tm .tm-side { box-shadow: 0 0 0 4px rgba(253, 246, 233, 0.45); }
-@keyframes tm-side { 50% { box-shadow: 0 0 0 9px rgba(253, 246, 233, 0.18); } }
-.tm-ask .tm-how::before { box-shadow: 0 0 0 3px rgba(253, 246, 233, 0.35); }
-.tm-ask.on-card::before { box-shadow: -2px -2px 3px rgba(0, 0, 0, 0.3); }
-
-/* ---- explanation panel (demo mode, explanations on): fixed on the right, never a popup ---- */
-.tm.has-panel { padding-right: 392px; box-sizing: border-box; } /* 360 panel + 16 gap + 16 inset: the chat column and the map's fit-view stay clear of it */
-.tm-xp { position: fixed; z-index: 15; top: 16px; right: 16px; bottom: 16px; width: 360px; box-sizing: border-box; padding: 44px 22px 20px; display: flex; flex-direction: column; gap: 14px; border-radius: 20px; background: rgba(27, 23, 20, 0.82); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--sh-lg); overflow-y: auto; }
-.tm-xp-tab { position: absolute; left: 50%; top: 0; transform: translateX(-50%); padding: 6px 20px; border-radius: 0 0 12px 12px; background: var(--bg); color: var(--ink); font: 600 14px/20px Geist, Inter, system-ui, sans-serif; white-space: nowrap; }
+/* ---- explanation panel (demo mode): fixed on the right, glass ---- */
+.tm.has-panel { padding-right: 392px; box-sizing: border-box; } /* 360 panel + 16 gap + 16 inset */
+.tm-xp { position: fixed; z-index: 15; top: 16px; right: 16px; bottom: 16px; width: 360px; box-sizing: border-box; padding: 44px 22px 20px; display: flex; flex-direction: column; gap: 14px; border-radius: 20px; background: var(--glass); border: 2px solid var(--glass-border); box-shadow: var(--sh-lg); overflow-y: auto; }
+.tm-xp-tab { position: absolute; left: 50%; top: 0; transform: translateX(-50%); padding: 6px 20px; border-radius: 0 0 12px 12px; background: #FFFFFF; color: var(--ink); font: 600 14px/20px Geist, Inter, system-ui, sans-serif; white-space: nowrap; }
 .tm-xp-labels { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
 .tm-xp-labels li { font: 500 11px/20px 'Geist Mono', 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.06em; padding: 0 9px; border-radius: 999px; color: var(--soft); box-shadow: inset 0 0 0 1px var(--line); transition: background 0.3s, color 0.3s, box-shadow 0.3s; }
 .tm-xp-labels li b { font-weight: 600; margin-right: 3px; }
-.tm-xp-labels li.on { color: #0A0908; box-shadow: none; background: var(--cream); }
-.tm-xp-labels li.on.k-DE { background: var(--another); }
-.tm-xp-labels li.on.k-NEXT { background: var(--told); }
+.tm-xp-labels li.on { color: var(--ink); box-shadow: inset 0 0 0 1px #FFFFFF; background: #FFFFFF; }
+.tm-xp-labels li.on.k-B, .tm-xp-labels li.on.k-C { background: var(--band-thought); }
+.tm-xp-labels li.on.k-DE { background: var(--band-another); }
+.tm-xp-labels li.on.k-NEXT { background: var(--band-next); }
 .tm-xp-body { display: flex; flex-direction: column; gap: 4px; }
 .tm-xp-body p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; }
 .tm-xp-empty { color: var(--mid); font-size: 14px; margin: 0; }
 @media (max-width: 900px) { .tm.has-panel { padding-right: 0; } .tm-xp { display: none; } }
 
-/* ---- the lines (spine.ts curve): thin curves with a small arrowhead; the circle's lines are the strongest (Task 5 restyles these) ---- */
-.tm3-lines { position: absolute; left: -2000px; top: -2000px; pointer-events: none; overflow: visible; }
-.tm3-line { fill: none; stroke: var(--mid); stroke-width: 1.4; }
-.tm3-line.is-loop { stroke: var(--ink); stroke-width: 2; }
-.tm3-line.is-waiting { stroke-dasharray: 6 5; }
-.tm3-line.is-cut { opacity: 0.3; stroke-dasharray: 3 6; }
-.tm3-line.is-open { stroke: var(--cream); stroke-dasharray: 5 5; }
-.tm3-arrow path { stroke: var(--mid); }
-.tm3-arrow-loop path { stroke: var(--ink); }
-.tm3-hit { fill: none; stroke: transparent; stroke-width: 16; }
-.tm3-edge.can-click { pointer-events: stroke; cursor: pointer; }
-.tm3-edge.can-click .tm3-line, .tm3-edge.can-click .tm3-hit { pointer-events: stroke; }
-.tm3-edge.can-click:hover .tm3-line { stroke: var(--cream); stroke-width: 2.4; }
-.tm3-temp { stroke: var(--mid); stroke-dasharray: 4 4; }
-.tm-card { isolation: isolate; }
+/* ---- the map ---- */
+.tm-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.tm-layer.relaid .tm-card, .tm-layer.relaid .tm-side { transition: left 0.5s ease, top 0.5s ease; }
+.tm-layer.relaid .tm3-lines { animation: tm-lines 0.6s ease; }
+@keyframes tm-lines { 0%, 55% { opacity: 0; } }
 
-/* the waiting card: its side handles glow cream (not orange), and the placeholder box is clearly visible */
-.tm .tm-side { border-color: var(--cream); box-shadow: 0 0 0 4px rgba(253, 246, 233, 0.45); }
-@keyframes tm-side { 50% { box-shadow: 0 0 0 9px rgba(253, 246, 233, 0.18); } }
-.tm .tm-side:hover { background: var(--cream); }
-.tm-card.ghost { border-color: rgba(179, 173, 166, 0.7); }
-/* the dots on a card's sides are perfect circles: no minimum button height, no stretching */
+/* cards (Figma 310:4480 fact, 310:4562 Thought, 310:4483 Felt, 310:4482 Another way, 310:4484 Next step).
+   Geometry matches size.ts: 2px border + 22px padding = PAD 24 to the text; 58px bottom padding + 2px border = PAD 24 + TAG 36; LINE 22. */
+.tm-card { position: absolute; box-sizing: border-box; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  padding: 22px 22px 58px; border: 2px solid var(--glass-border); border-radius: var(--radius); color: var(--ink);
+  font: 500 15px/22px Geist, Inter, system-ui, sans-serif; letter-spacing: -0.005em;
+  background: var(--glass); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur));
+  box-shadow: 0 10px 20px rgba(193, 226, 253, 0.1), 0 2px 8px rgba(6, 74, 122, 0.06);
+  cursor: grab; touch-action: none; transition: box-shadow 0.15s; }
+/* what happened: plain pale glass, no edge, rounder */
+.tm-card.is-A { border-color: transparent; border-radius: var(--radius-fact); background: rgba(255, 255, 255, 0.4); box-shadow: 0 2px 10px rgba(6, 74, 122, 0.05); cursor: default; }
+/* Thought / Felt: a blue band rising from the bottom */
+.tm-card.is-B, .tm-card.is-C { background: linear-gradient(180deg, rgba(255, 255, 255, 0) 16.3%, rgba(236, 242, 247, 0.38) 50.5%, #CDE6FC 78.4%, var(--band-thought) 100%); }
+/* Another way: amber band */
+.tm-card.is-DE { background: linear-gradient(180deg, rgba(255, 255, 255, 0.02) 16.3%, rgba(244, 246, 241, 0.37) 50.5%, rgba(248, 239, 214, 0.55) 78.4%, var(--band-another) 100%); }
+/* Next step: green band */
+.tm-card.is-NEXT { background: linear-gradient(180deg, rgba(255, 255, 255, 0) 16.3%, rgba(241, 249, 235, 0.54) 50.5%, rgba(241, 249, 234, 0.82) 78.8%, rgba(196, 232, 143, 0.94) 100%);
+  box-shadow: 0 10px 20px rgba(193, 253, 201, 0.1), 0 2px 8px rgba(6, 74, 122, 0.06); }
+.tm-card.is-none { border-style: dashed; border-color: var(--ctl); }
+.tm-text { display: block; color: var(--ink); }
+.tm-src { display: block; font: 10px 'Geist Mono', 'IBM Plex Mono', monospace; color: var(--mid); margin-top: 2px; }
+.tm-card textarea { width: 100%; box-sizing: border-box; font: inherit; border: 0; resize: none; outline: none; background: transparent; color: var(--ink); }
+/* card states */
+.tm-card:hover, .tm-card.sel { box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.45), 0 10px 24px rgba(26, 115, 232, 0.16); }
+.tm-card.dragging { cursor: grabbing; z-index: 3; box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.45), 0 18px 32px rgba(26, 115, 232, 0.22); }
+.tm-card.lit { box-shadow: 0 0 0 3px var(--accent), 0 10px 24px rgba(26, 115, 232, 0.25); }
+.tm-card.tail { box-shadow: 0 0 0 2px var(--edge), 0 10px 24px rgba(26, 115, 232, 0.2); }
+.tm-card.stacked, .tm-card.stacked.sel { box-shadow: 6px 6px 0 -2px rgba(255, 255, 255, 0.55), 6px 6px 0 0 rgba(255, 255, 255, 0.95), 0 10px 20px rgba(193, 226, 253, 0.12); }
+.tm-card.pickable { cursor: pointer; }
+.tm-card.tappable { animation: tm-glow 1.8s ease-in-out infinite; }
+@keyframes tm-glow { 0%, 100% { box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.35), 0 0 8px rgba(26, 115, 232, 0.15); } 50% { box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.6), 0 0 18px rgba(26, 115, 232, 0.35); } }
+.tm-card.cand { animation: tm-cand 1.6s ease-in-out infinite; }
+@keyframes tm-cand { 0%, 100% { box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.7), 0 0 14px rgba(26, 115, 232, 0.35); } 50% { box-shadow: 0 0 0 3px var(--accent), 0 0 26px rgba(26, 115, 232, 0.55); } }
+.tm-card.pickable:hover { animation: none; box-shadow: 0 0 0 3px var(--accent), 0 0 20px rgba(26, 115, 232, 0.45); }
+.tm-card.ghost { border: 2px dashed rgba(6, 74, 122, 0.4); background: rgba(255, 255, 255, 0.18); box-shadow: none; pointer-events: none; animation: none; }
+.tm-card.ghost > * { visibility: hidden; }
+/* the tag: a small pill at the bottom left (Figma 310:4499); it is a button so the kind can still be changed */
+.tm .tm-card .tm-kind, .tm .tm-card .tm-kind:disabled { position: absolute; left: 16px; bottom: 14px; margin: 0; min-height: 0; height: 22px; padding: 0 10px; border-radius: 999px;
+  font: 500 11px/20px Geist, Inter, system-ui, sans-serif; letter-spacing: 0.01em; white-space: nowrap; color: var(--ink);
+  background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: 0 6px 14px rgba(182, 221, 253, 0.55); }
+.tm .tm-card .tm-kind:hover:not(:disabled) { background: #FFFFFF; box-shadow: 0 6px 14px rgba(182, 221, 253, 0.8); }
+.tm .tm-card.is-A .tm-kind, .tm .tm-card.is-A .tm-kind:disabled { text-transform: uppercase; letter-spacing: 0.06em; font-size: 10px; }
+.tm .tm-card .tm-kindmenu { top: calc(100% - 8px); }
+.tm .tm-card .tm-kindmenu button { color: var(--ink); }
+.tm .tm-card .tm-kindmenu button.solid { color: #FFFFFF; }
+/* feeling names on Felt cards */
+.tm-names { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 0; }
+.tm-name { font-size: 12px; line-height: 20px; padding: 0 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.75); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.tm .tm-nameit { font-size: 12px; padding: 0 10px; min-height: 0; height: 22px; line-height: 22px; border-radius: 999px; }
+.tm-nameprompt { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; cursor: default; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.tm-nameprompt .tm-chips { flex-wrap: wrap; gap: 4px; }
+.tm-nameprompt .tm-chip { flex: 0 1 auto; min-width: 0; max-width: 100%; padding: 2px 10px; font-size: 12px; overflow-wrap: anywhere; }
+.tm-nameprompt .tm-ownrow { flex-direction: column; }
+.tm-nameprompt .tm-ownrow input { width: 100%; min-width: 0; box-sizing: border-box; font-size: 13px; }
+.tm-nameprompt .tm-ownrow button, .tm-nameprompt > button { align-self: flex-start; }
+/* small round controls on a card */
+.tm .tm-eye { position: absolute; top: -13px; right: -13px; width: 26px; height: 26px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 999px; z-index: 4; }
+.tm .tm-badge { position: absolute; bottom: -10px; right: -10px; padding: 0 7px; min-height: 0; border-radius: 999px; font: 600 11px/20px 'Geist Mono', 'IBM Plex Mono', monospace; background: var(--edge); color: #FFFFFF; }
+.tm-handle { position: absolute; margin: -6px 0 0 -6px; background: #FFFFFF; border: 1.5px solid var(--edge); cursor: crosshair; opacity: 0; }
+.tm-handle.t { left: 50%; top: 0; } .tm-handle.r { left: 100%; top: 50%; } .tm-handle.b { left: 50%; top: 100%; } .tm-handle.l { left: 0; top: 50%; }
+.tm-card:hover .tm-handle, .tm-card.sel .tm-handle { opacity: 1; }
+.tm-handle:hover { box-shadow: var(--sh-md); }
+/* the card being placed: its side points glow blue, a card can be added beside it */
+.tm .tm-side { position: absolute; z-index: 3; margin: -7px 0 0 -7px; background: #FFFFFF; border: 1.5px solid var(--accent); box-shadow: 0 0 0 4px rgba(26, 115, 232, 0.3); cursor: pointer; animation: tm-side 1.6s ease-in-out infinite; }
+@keyframes tm-side { 50% { box-shadow: 0 0 0 9px rgba(26, 115, 232, 0.12); } }
+.tm .tm-side:hover { background: var(--accent); animation: none; }
 .tm .tm-side, .tm .tm-handle { box-sizing: border-box; min-width: 0; min-height: 0; padding: 0; aspect-ratio: 1 / 1; border-radius: 50%; }
 .tm .tm-side { width: 14px; height: 14px; }
 .tm .tm-handle { width: 12px; height: 12px; }
 
-/* thin dark scrollbars everywhere on /map (the conversation pane, panels, sheets) */
-.tm, .tm * { scrollbar-width: thin; scrollbar-color: #3A342F transparent; }
+/* ---- the lines (spine.ts curve): thin dark-blue curves with a small arrowhead (Figma 310:4610, #064A7A); the circle's lines are the strongest ---- */
+.tm3-lines { position: absolute; left: -2000px; top: -2000px; pointer-events: none; overflow: visible; }
+.tm3-line { fill: none; stroke: var(--edge); stroke-opacity: 0.75; stroke-width: 1.25; }
+.tm3-line.is-loop { stroke-opacity: 1; stroke-width: 2; }
+.tm3-line.is-waiting { stroke-dasharray: 4 6; stroke-opacity: 0.6; }
+.tm3-line.is-cut { opacity: 0.25; stroke-dasharray: 3 6; }
+.tm3-line.is-open { stroke: var(--accent); stroke-opacity: 1; stroke-width: 1.6; stroke-dasharray: 5 5; }
+.tm3-arrow path { stroke: var(--edge); stroke-opacity: 0.75; }
+.tm3-arrow-loop path { stroke: var(--edge); }
+.tm3-hit { fill: none; stroke: transparent; stroke-width: 16; }
+.tm3-edge.can-click { pointer-events: stroke; cursor: pointer; }
+.tm3-edge.can-click .tm3-line, .tm3-edge.can-click .tm3-hit { pointer-events: stroke; }
+.tm3-edge.can-click:hover .tm3-line { stroke: var(--accent); stroke-opacity: 1; stroke-width: 2.4; }
+.tm3-temp { stroke: var(--accent); stroke-dasharray: 4 4; }
+
+/* thin light scrollbars */
+.tm, .tm * { scrollbar-width: thin; scrollbar-color: rgba(6, 74, 122, 0.25) transparent; }
 .tm *::-webkit-scrollbar { width: 6px; height: 6px; background: transparent; }
 .tm *::-webkit-scrollbar-track { background: transparent; }
-.tm *::-webkit-scrollbar-thumb { background: #3A342F; border-radius: 3px; }
-.tm *::-webkit-scrollbar-thumb:hover { background: #5A524B; }
+.tm *::-webkit-scrollbar-thumb { background: rgba(6, 74, 122, 0.25); border-radius: 3px; }
+.tm *::-webkit-scrollbar-thumb:hover { background: rgba(6, 74, 122, 0.4); }

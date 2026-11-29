@@ -48,7 +48,7 @@ const logIt = (set: Set, e: Entry) => set((p) => ({ ...p, log: [...(p.log ?? [])
 // a card's width follows its text (size.ts); its height is measured once drawn
 const wOf = (c: { text: string; kind?: Kind }) => cardSize(c.text, c.kind).w
 // the short kind tag on a card (the design system's tags); LABEL stays the long name in menus and row labels
-const TAG: Record<Kind, string> = { A: 'What happened', B: 'Told myself', C: 'Felt', DE: 'Another way', NEXT: 'Next step' }
+const TAG: Record<Kind, string> = { A: 'What happened', B: 'Thought', C: 'Felt', DE: 'Another way', NEXT: 'Next step' }
 const uid = () => Math.random().toString(36).slice(2, 9)
 const fresh = (): State => ({ phase: 'chat', msgs: [], cards: [], edges: [], ended: false })
 // /map?demo opens the scripted story, fresh; the address is tidied after the first render so a reload keeps going from the saved state
@@ -1138,7 +1138,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
             key={c.id}
             data-card={c.id}
             ref={(el) => void (el ? refs.current.set(c.id, el) : refs.current.delete(c.id))}
-            className={`tm-card k-${c.kind ?? 'none'}${walk && ((walk.step < walk.plan.path.length && c.id === walk.plan.path[walk.step]) || (walk.step === walk.st.rest && c.kind === other)) ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}`}
+            className={`tm-card tm3-card is-${c.kind ?? 'none'}${walk && ((walk.step < walk.plan.path.length && c.id === walk.plan.path[walk.step]) || (walk.step === walk.st.rest && c.kind === other)) ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}`}
             style={{ left: c.x, top: c.y, width: wOf(c) }}
             onPointerDown={(e) => {
               if (editCard === c.id || (e.target as HTMLElement).closest('button,input')) return

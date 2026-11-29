@@ -4,7 +4,7 @@ import type { Why } from './walk.ts'
 
 const LABELS: { k: Kind; text: string; tag: string }[] = [
   { k: 'A', text: 'A', tag: 'What happened' },
-  { k: 'B', text: 'B', tag: 'Told myself' },
+  { k: 'B', text: 'B', tag: 'Thought' },
   { k: 'C', text: 'C', tag: 'Felt' },
   { k: 'DE', text: 'DE', tag: 'Another way' },
   { k: 'NEXT', text: 'Next step', tag: 'Next step' },
