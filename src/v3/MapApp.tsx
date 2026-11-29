@@ -215,11 +215,34 @@ export default function MapApp() {
       const step = st.cards.find((c) => c.id === id)
       if (!step) return st
       const card: Card = answerCard(step, ans, note, st.cards, now)
-      const next = laySpine({ ...st, cards: [...st.cards.map((c) => (c.id === id ? { ...c, check: { ...c.check!, answer: ans, note: note.trim(), done: now } } : c)), card], edges: [...st.edges, { id: uid(), from: id, to: card.id }] })
-      const boxes = next.cards.map((c) => ({ x: c.x, y: c.y, ...cardSize(c.text, c.kind) }))
-      return { ...next, view: { ...fitView(boxes, innerWidth - (talk ? paneW : 0), innerHeight - 60), n: now } }
+      // lay the spine with the cards' real heights (a fact row is centred on them, and its arrows only join cards on one line):
+      // the cards on the canvas are measured, the new one through an invisible copy with the same text and width
+      const layer = document.querySelector('.tm-layer')
+      const probe = Object.assign(document.createElement('div'), { className: 'tm-card tm3-card is-A' })
+      Object.assign(probe.style, { visibility: 'hidden', width: `${wOf(card)}px`, left: '-9999px', top: '0' })
+      probe.innerHTML = `<span class="tm-text"></span><button class="tm-kind">${TAG.A}</button>`
+      probe.firstElementChild!.textContent = card.text
+      layer?.append(probe)
+      const newH = layer ? probe.offsetHeight : undefined
+      probe.remove()
+      const real = (cid: string) => (cid === card.id ? newH : document.querySelector<HTMLElement>(`[data-card="${cid}"]`)?.offsetHeight) || cardSize(st.cards.find((c) => c.id === cid)?.text ?? card.text, st.cards.find((c) => c.id === cid)?.kind ?? 'A').h
+      const next = laySpine({ ...st, cards: [...st.cards.map((c) => (c.id === id ? { ...c, check: { ...c.check!, answer: ans, note: note.trim(), done: now } } : c)), card], edges: [...st.edges, { id: uid(), from: id, to: card.id }] }, real)
+      const boxes = next.cards.map((c) => ({ x: c.x, y: c.y, w: wOf(c), h: real(c.id) }))
+      const board = document.querySelector<HTMLElement>('.tm-board') // the canvas as it is now (the conversation pane and the demo panel take room)
+      return { ...next, view: { ...fitView(boxes, board?.clientWidth ?? innerWidth - (talk ? paneW : 0), board?.clientHeight ?? innerHeight - 60, 60, 1), n: now } }
     })
     setCheckin(null)
+  }
+  // demo: every next step comes due now, and the first one is asked about
+  const pretend = () => {
+    const now = Date.now()
+    const first = s.cards.find((c) => c.kind === 'NEXT' && !c.side?.draft)
+    if (!first) return
+    setS((st) => ({ ...st, cards: st.cards.map((c) => (c.kind !== 'NEXT' || c.side?.draft ? c : c.id === first.id ? markAsked({ ...c, check: { due: now - 1 } }, now) : { ...c, check: { due: now - 1 } })) }))
+    setSummary(false)
+    setComment(null)
+    setDemoMenu(false)
+    setCheckin({ id: first.id, step: 'ask' })
   }
   const later = (id: string, letGo: boolean) => {
     const now = Date.now()
@@ -238,6 +261,7 @@ export default function MapApp() {
       const m = s.msgs[i]
       return m?.role === 'ai' && m.why ? { key: `m${i}`, why: m.why } : null
     }
+    if (checkin) return { key: `ci${checkin.id}${checkin.step}`, why: { what: 'Three days later, the map asks how the step went.', mech: 'Did it happen? The answer becomes a new fact, so the story continues on the same line.', ai: 'Asked one question. Did not judge the outcome or add advice.' } }
     const draft = s.cards.findLast((c) => c.side?.draft)
     if (draft?.side) return { key: `side${draft.id}`, why: { what: `They invited a side comment from the ${PERSONAS[draft.side.persona].name.toLowerCase()}.`, mech: 'A second voice, clearly marked. The trap is named in plain words, never as a label.', ai: 'Wrote one card in that voice. It stays a draft until they keep it.' } }
     const w = plan && s.walk && walkWhy(plan, s.walk.step, s.cards, s.walk.hint)
@@ -431,6 +455,9 @@ export default function MapApp() {
                   {{ chat: 'Start chat', laid: 'Map — guided walk', summary: 'Summary' }[to]}
                 </button>
               ))}
+              <button role="menuitem" disabled={s.phase !== 'map' || !s.cards.some((c) => c.kind === 'NEXT' && !c.side?.draft)} onClick={pretend}>
+                Pretend 3 days passed
+              </button>
               <button role="menuitem" onClick={() => (setDemoMenu(false), setCrisis(true))}>
                 Show crisis card
               </button>
