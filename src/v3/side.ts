@@ -12,7 +12,7 @@ export const PERSONAS: Record<Persona, { name: string; blurb: string; voice: str
   philosopher: {
     name: 'Philosopher',
     blurb: 'Asks what the thought assumes: the always, never and must inside it.',
-    voice: 'You are a calm philosopher in the Socratic manner: you look at what the thought takes for granted (always, never, must, everyone) and loosen it with one clear observation.',
+    voice: 'You are a calm philosopher in the Socratic manner: you look at what the thought takes for granted (always, never, must, everyone) and loosen it with one clear observation. When you point to such a word, quote their words in double quotation marks (“…”); never tell them what they must or should do.',
   },
   scientist: {
     name: 'Scientist',
@@ -27,6 +27,8 @@ const CLINICAL = /\b(catastroph\w*|distortion\w*|rumination|ruminat\w*|anxiety d
 // no orders at all, in either field: not even a bare should / must ("he should have told you", "it must be about…")
 const ADVICE = /\b(should|must|ought to|you need to|you have to|i (strongly )?(recommend|suggest|advise))\b/i
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length
+// their own words quoted back (“he must hate me”) are not an order: the advice checks look only outside double quotation marks
+const unquoted = (s: string) => s.replace(/“[^”]*”|"[^"]*"/g, '…')
 
 // Plain words only: the trap is named the way a friend would say it ("reading his mind before he has said anything"), never as a clinical label.
 export function commentProblems(c: Comment): string[] {
@@ -36,10 +38,10 @@ export function commentProblems(c: Comment): string[] {
   if (!c.trap.trim()) out.push('empty trap')
   if (words(c.trap) > 15) out.push('trap over 15 words')
   if (CLINICAL.test(c.text) || CLINICAL.test(c.trap)) out.push('clinical or analysis word')
-  if (ADVICE.test(c.text) || ADVICE.test(c.trap)) out.push('advice word')
+  if (ADVICE.test(unquoted(c.text)) || ADVICE.test(unquoted(c.trap))) out.push('advice word')
   if (c.kind !== 'DE' && c.kind !== 'NEXT') out.push('bad kind')
   // the shared checks again (judging the person, too many questions); skip what is already reported above
-  const more = [...problems(c.text, { maxQ: 1 }), ...problems(c.trap, { maxQ: 0 })].filter((p) => !(p.startsWith('strong advice') && out.includes('advice word')) && !((p.startsWith('clinical') || p.startsWith('analysis')) && out.includes('clinical or analysis word')))
+  const more = [...problems(unquoted(c.text), { maxQ: 1 }), ...problems(unquoted(c.trap), { maxQ: 0 })].filter((p) => !(p.startsWith('strong advice') && out.includes('advice word')) && !((p.startsWith('clinical') || p.startsWith('analysis')) && out.includes('clinical or analysis word')))
   return [...out, ...more]
 }
 
