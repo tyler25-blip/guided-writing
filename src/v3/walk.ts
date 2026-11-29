@@ -1,30 +1,77 @@
-// The guided map (v3): the cards appear one at a time along the loop, the person confirms each line, sees the circle close,
+// The guided map (v3): the facts come out first, in story time along the spine, then the thoughts and feelings one at a time;
+// the person confirms each line, sees the circle close,
 // and picks where to break it. Plain code: the order, the questions and the options all come from the cards and lines.
 import { loops } from './graph.ts'
 import type { Kind } from './place.ts'
+import { storyOrder } from './spine.ts'
 
 // what the presenter's popup says: what just happened, which mechanism it is, what the AI did and did not do; got = the labels collected by now
 export type Why = { what: string; mech: string; ai: string; got?: Kind[] }
 
-type C = { id: string; text: string; kind?: Kind; names?: string[] }
+type C = { id: string; text: string; kind?: Kind; names?: string[]; from?: number; at?: number; beside?: string }
 type E = { id: string; from: string; to: string }
 export type Option = { edge: string; kind: 'DE' | 'NEXT'; label: string }
-// path: the cards in the order they appear; links[i]: the line into path[i] (links[0] unused); close: the line that closes the circle
-export type Plan = { path: string[]; links: string[]; close?: string; options: Option[] }
+// The walk brings out every fact first, along the spine in story time, then the thoughts and feelings (each on the line it came from),
+// then the rest of the circle, so the person can close it.
+//   path: the cards in the order they appear (a fact on the circle can come back once: the step that confirms the line into it);
+//   links[i]: the line into path[i] that step confirms ('' = none); also[i]: other lines that step confirms (both cards now out);
+//   facts: how many of the first steps are facts; circle / ring: the circle as it is told (the way in, then the ring from index `ring`);
+//   close: the line that closes the circle
+export type Plan = { path: string[]; links: string[]; also: string[][]; facts: number; circle: string[]; ring: number; close?: string; options: Option[] }
 
 export function walkPlan(cards: C[], edges: E[]): Plan {
+  const c = circlePlan(cards, edges)
+  const walkable = cards.filter((x) => x.kind !== 'DE' && x.kind !== 'NEXT' && (!x.beside || c.path.includes(x.id))) // a card added beside another comes out with it
+  const facts = storyOrder(walkable.filter((x) => x.kind === 'A'))
+  const path: string[] = []
+  const links: string[] = []
+  const placed = new Set<string>()
+  const used = new Set<string>()
+  const put = (id: string, link = edges.find((e) => e.to === id && placed.has(e.from))?.id ?? '') => {
+    path.push(id)
+    links.push(link)
+    placed.add(id)
+    if (link) used.add(link)
+  }
+  for (const f of facts) put(f.id)
+  // thoughts and feelings off the circle: under the fact they hang from, left to right
+  const factAt = (id: string) => Math.min(...edges.filter((e) => e.to === id && placed.has(e.from)).map((e) => path.indexOf(e.from)), Infinity)
+  const off = walkable.filter((x) => x.kind !== 'A' && !c.path.includes(x.id))
+  for (const x of off.map((x, i) => ({ x, i, k: factAt(x.id) })).sort((a, b) => a.k - b.k || a.i - b.i)) put(x.x.id)
+  // the circle as it is told; a fact already out comes back once, for the line into it
+  c.path.forEach((id, i) => {
+    const link = c.links[i]
+    const from = edges.find((e) => e.id === link)?.from
+    if (!placed.has(id)) put(id, link && from && placed.has(from) ? link : undefined)
+    else if (link && !used.has(link) && from && placed.has(from)) put(id, link)
+  })
+  for (const x of walkable) if (!placed.has(x.id)) put(x.id) // anything else left over
+  // the other lines between cards that are out: confirmed on the step that brings out their second card
+  const linked = new Set(links.filter(Boolean))
+  const done = new Set<string>()
+  const also = path.map((id, i) => {
+    const out = new Set(path.slice(0, i + 1))
+    const ids = edges.filter((e) => (e.from === id || e.to === id) && out.has(e.from) && out.has(e.to) && !linked.has(e.id) && e.id !== c.close && !done.has(e.id)).map((e) => e.id)
+    ids.forEach((x) => done.add(x))
+    return ids
+  })
+  return { path, links, also, facts: facts.length, circle: c.path, ring: c.ring, close: c.close, options: c.options }
+}
+
+// the circle and its way in (the order the circle is told in, and where it could break)
+function circlePlan(cards: C[], edges: E[]): { path: string[]; links: string[]; ring: number; close?: string; options: Option[] } {
   const by = new Map(cards.map((c) => [c.id, c]))
   const kind = (id: string) => by.get(id)?.kind
   const cyc = loops(edges)[0]
   if (!cyc) {
     // no circle: follow the lines from the first A (A → B → C …) as far as they go
-    const start = cards.find((c) => c.kind === 'A') ?? cards[0]
-    if (!start) return { path: [], links: [], options: [] }
+    const start = storyOrder(cards.filter((c) => c.kind === 'A'))[0] ?? cards[0]
+    if (!start) return { path: [], links: [], ring: 0, options: [] }
     const path = [start.id]
     const links = ['']
     const chain = (x: E) => ['A', 'B', 'C'].includes(kind(x.to) ?? '') // the walk only follows the circle's kinds, never into DE / Next step
     for (let e = edges.find((x) => x.from === start.id && chain(x)); e && !path.includes(e.to); e = edges.find((x) => x.from === path.at(-1) && chain(x))) path.push(e.to), links.push(e.id)
-    return { path, links, options: [] }
+    return { path, links, ring: 0, options: [] }
   }
   const ring = edges.filter((e) => cyc.includes(e.id))
   const onRing = new Set(ring.map((e) => e.from))
@@ -62,7 +109,7 @@ export function walkPlan(cards: C[], edges: E[]): Plan {
     const act = what && what.id !== path[0] ? what : null // the event it all started with happened to them: nothing to do differently there
     if (act && !used.has(act.id)) options.push({ edge: e.id, kind: 'NEXT', label: `Do something other than “${act.text}”` }), used.add(act.id)
   }
-  return { path, links, close, options: options.sort((x, y) => (x.kind === y.kind ? 0 : x.kind === 'DE' ? -1 : 1)) }
+  return { path, links, ring: lead.length, close, options: options.sort((x, y) => (x.kind === y.kind ? 0 : x.kind === 'DE' ? -1 : 1)) }
 }
 
 // the stages after the cards: the person closes the circle (the hint ladder below), picks where to start, sees the card go in,
@@ -71,8 +118,14 @@ export const stages = (p: Plan) => ({ close: p.path.length, pick: p.path.length 
 
 // the line on the card that has just appeared: said, not asked (the buttons do the checking), in their own words.
 // A thought "came" rather than "you told yourself": it turned up, nobody is blamed for it.
-export function ask(card: C, i: number): string {
+// With the facts first (p given): the first fact opens the story line, the others follow it; a fact that comes back is where a line leads.
+export function ask(card: C, i: number, p?: Pick<Plan, 'path' | 'facts'>): string {
   const q = `“${card.text}”`
+  if (p?.facts) {
+    if (i === 0) return `First, what happened, in order: ${q}`
+    if (i < p.facts) return `Then: ${q}`
+    if (p.path.indexOf(card.id) < i) return `And that leads to: ${q}`
+  }
   if (i === 0) return `It started here: ${q}`
   if (card.kind === 'B') return `Then a thought came: ${q}`
   if (card.kind === 'C') return card.names?.length ? `And it left you feeling ${card.names.join(' and ')}.` : `And it left you feeling: ${q}`
@@ -94,7 +147,7 @@ export const askVia = (via: C, after: C) => `For some people, “${via.text}” 
 export function candidates(p: Plan, edges: E[]): string[] {
   const guess = edges.find((e) => e.id === p.close)
   if (!guess) return []
-  return [...new Set([guess.to, p.path[0], p.path[1]])].filter((id) => id && id !== guess.from).slice(0, 2)
+  return [...new Set([guess.to, p.circle[0], p.circle[1]])].filter((id) => id && id !== guess.from).slice(0, 2)
 }
 type L = E & { by?: 'ai' }
 // they tapped another card than the guess: their line replaces it
@@ -118,7 +171,10 @@ export function walkWhy(p: Plan, step: number, cards: C[], hint: Hint = 0): Why 
   const st = stages(p)
   const card = cards.find((c) => c.id === p.path[step])
   const asks = 'Asks, does not decide. “Not quite” hands the map back to them.'
+  if (step === 0 && p.facts) return { what: 'The map starts with what happened, in the order it happened.', mech: 'A first: every fact on one line through the middle, ordered by when it happened, not by when it was said. Every card is cut from their words.', ai: 'Places the facts one at a time. The person only confirms.' }
   if (step === 0) return { what: 'The map starts with what happened, in their words.', mech: 'Every card is cut from what they said. The AI adds nothing.', ai: 'Places the cards one at a time. The person only confirms.' }
+  if (step < p.facts) return { what: 'Another thing that happened, in its place in time.', mech: 'A · the story line: what happened, before any thought about it. Earlier on the left, later on the right.', ai: asks }
+  if (step === p.facts && p.facts > 1 && card?.kind === 'B') return { what: 'All that happened is out. Now the thoughts, each on the fact it came from.', mech: 'Separating A from B: the event and the thought about it are not the same thing.', ai: asks }
   if (step < p.path.length && card?.kind === 'B') return { what: 'Confirming the line: what happened → what they told themselves.', mech: 'Separating A from B: the event and the thought about it are not the same thing.', ai: asks }
   if (step < p.path.length && card?.kind === 'C') return { what: 'Confirming the line: the thought → the feeling.', mech: 'B → C: the feeling follows the thought, not the event itself.', ai: asks }
   if (step < p.path.length) return { what: 'Confirming the line: the feeling → what they did.', mech: 'C → what they did. This is what keeps the circle turning.', ai: asks }

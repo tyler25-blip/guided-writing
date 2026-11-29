@@ -7,13 +7,15 @@ import { spine } from './spine.ts'
 const uid = () => Math.random().toString(36).slice(2, 9)
 
 // from = the person's message number (1 = first ordinary message); a feeling card gets the names the person chose after that message
-export function makeCards(msgs: Msg[], got: { text: string; kind: string; from: number }[]): Card[] {
+// at = a fact's place in story time (1 = earliest); anything else, or no sensible number, is left out and the spine falls back to the order said
+export function makeCards(msgs: Msg[], got: { text: string; kind: string; from: number; at?: number }[]): Card[] {
   const pi = personIdx(msgs)
   const now = Date.now()
   return got.map((c) => {
     const from = pi[c.from - 1]
     const names = c.kind === 'C' && from !== undefined ? namesFor(msgs, from) : []
-    return { id: uid(), text: c.text, src: 'you', kind: c.kind as Kind, from, names: names.length ? names : undefined, x: 0, y: 0, stack: [], t: now }
+    const at = c.kind === 'A' && typeof c.at === 'number' && Number.isFinite(c.at) && c.at > 0 ? c.at : undefined
+    return { id: uid(), text: c.text, src: 'you', kind: c.kind as Kind, from, at, names: names.length ? names : undefined, x: 0, y: 0, stack: [], t: now }
   })
 }
 

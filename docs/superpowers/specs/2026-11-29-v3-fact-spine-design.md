@@ -46,29 +46,30 @@ on), **2. side comments**, **3. three-day check-in**.
   others), height follows the wrapped lines. No fixed card size (`CARD_W` / `estH` in `place.ts` become per-card).
 - Chat phase, dialogs, composer, panel and buttons are restyled to the same light glass language (slim buttons stay).
 
-### Layout (replaces the ring and escape column in `flow.ts`)
-- The spine: all A cards in one row, centred vertically, left → right in the order they happened (the order they were
-  made). Facts cannot be dragged off the spine; they can only be reordered along it.
-- Each non-fact card hangs from one fact: the fact it is linked from, or failing that the nearest fact before it in the
-  conversation. Cards alternate above / below in the order they were made; several cards on the same side of one fact
-  stack outwards (Figma: Felt sits above Thought).
-- DE cards fan out from the fact or thought they answer with branching curves (Figma, right-hand fact).
-- Next step cards sit in a column at the right end of the spine (Figma, the green cards).
-- A loop (thought/feeling → a later fact) is a curve from the card back down/up to that fact; it is coloured slightly
-  stronger so the repetition is visible.
-- Non-fact cards stay draggable; the spine never moves.
+### Layout (replaces the ring and escape column in `flow.ts`) — revised 2026-11-29 after the designer's review
+The facts sit in one row through the middle in story time (`at`, 1 = earliest; else the order said), joined by straight
+arrows between neighbours (a line that says the same is drawn once, as that arrow). Every other card sits in the column of
+the fact it hangs from: thoughts and feelings above it, stacked in chain order so fact → thought → feeling reads bottom to
+top; Another way below it, side by side, branching from the fact's bottom edge; a Next step below that (in its fact's
+column, not at the right end: the line stays short). The loop's cards sit on one circle that rests on the loop's fact and
+bulges above the spine, and its lines are arcs of that circle (with no fact on the loop the circle floats above its fact;
+with two or more, no circle). Every other line takes the first simple shape that crosses no card, ends that share a card
+edge are spread along it, all lines are 1.5 wide with one size of arrowhead whose tip lands on the card edge, and the loop
+differs by colour only. During the guided walk the question box is docked (bottom, or right when choosing where to break
+the circle) and the view leaves room for it, so it never covers a card.
 
 ### Guided walk (`walk.ts`)
-- The walk keeps its order and questions (the story's order, as in v2); only where the cards land changes.
+- Facts first (revised 2026-11-29): the walk brings out every fact along the spine in story time, then the thoughts and
+  feelings (confirming each line), then the rest of the circle, then closing it, where to break it, and the summary.
 - "Where to break it": the person picks a line in the loop (as today); "see it another way" adds a DE under that
-  thought's fact, "do something different" adds a Next step at the right end. The ring-flip, road-exit and summary
+  thought's fact, "do something different" adds a Next step under its fact. The ring-flip, road-exit and summary
   light walk go away; Summary fits the whole map and opens the sheet (a simple fade is enough).
 - **Tell 林育靖 before merging:** v3 replaces his layout (`flow.ts`) and ring with the spine (his v2 code is not touched).
 
 ### Checks
-- New `spine.check.ts` (replacing `flow.check.ts` in v3): facts in one row in order; alternation above/below; DE under its fact; Next step column at
-  the right; loop curve exists when `loops()` finds one; no card overlaps another.
-- `walk.check.ts` stays as it is (the walk logic is unchanged).
+- New `spine.check.ts` (replacing `flow.check.ts` in v3): facts in one row in story order; B/C above in their fact's column, DE below;
+  Next step below its fact; the loop's cards on one circle and its lines arcs of it; no card overlaps another; no line's sampled points inside a card.
+- `walk.check.ts`: facts first in story time, then the rest; both break choices.
 - In `src/v3/` the ring/road code and its checks (`flow.ts`, `road.ts`, `Road.tsx`) are removed; `src/map/` keeps them.
 
 ## Part 2 — side comments (邊欄評論)

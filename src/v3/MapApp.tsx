@@ -10,14 +10,14 @@ import { ExplainPanel } from './ExplainPanel.tsx'
 import { ask, askClose, askOther, askVia, askWhere, candidates, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
 import { arrange, lay, makeCards } from './build.ts'
 import { cardSize } from './size.ts'
-import { curve, type Box } from './spine.ts'
+import { curve, routes, spine, type Box } from './spine.ts'
 import { ai, getKey, hasServer, NEED_KEY, setDemo, setKey } from './link.ts'
 import { describe, feels, fitView, freeSpot, freeSpotLinked, guessKind, LABEL, optionsFor, segments, summaryOf, tidyPiles, zoomAt, layered, type Kind, type Piles, type View } from './place.ts'
 import './map.css'
 
 type Src = 'you' | 'ai' // 'ai' only exists in older saved maps
 type Step = { when: string; will: string } // a Next step card: "When {when}, I will {will}."
-export type Card = { id: string; text: string; src: Src; x: number; y: number; stack: string[]; kind?: Kind; names?: string[]; from?: number; step?: Step; t?: number; pile?: Kind; beside?: string } // pile = the pile it still lies in; from = index into msgs of the message it came from; t = last edited; beside = the walk's card it was added beside (on a level with it)
+export type Card = { id: string; text: string; src: Src; x: number; y: number; stack: string[]; kind?: Kind; names?: string[]; from?: number; at?: number; step?: Step; t?: number; pile?: Kind; beside?: string } // pile = the pile it still lies in; from = index into msgs of the message it came from; at = story-time rank of a fact (1 = earliest, from the AI or the script); t = last edited; beside = the walk's card it was added beside (on a level with it)
 export type Edge = { id: string; from: string; to: string; label?: string; by?: 'ai'; t?: number; cut?: boolean; loop?: boolean } // cut: the line the person chose to break the circle at; loop: on the circle when the map was laid out; by: drawn by "Lay it out for me" until the person keeps it; label: older maps only
 // notes: the AI's private understanding after this reply (what material is there, the core, how they're stuck). Never shown in the chat.
 export type Notes = { have: Record<string, boolean>; named?: boolean; deAsked?: number; core: string; stuck: string; help: string; ready: boolean }
@@ -25,7 +25,7 @@ export type Msg = { role: Src; text: string; propose?: boolean; declined?: boole
 type Phase = 'chat' | 'layout' | 'map'
 // risk: something they wrote sounded like hopelessness or self-harm → no map, no summary; support numbers instead
 // log: every AI decision on this map, for the back office (/map/admin). Stays in this browser like the map.
-export type Made = { id: string; text: string; kind: string; from: number; why: string }
+export type Made = { id: string; text: string; kind: string; from: number; at?: number; why: string }
 export type Log =
   | { t: 'cards'; at: number; notes?: Notes; made: Made[]; skipped: { text: string; why: string }[]; fallback?: boolean; since?: number }
   | { t: 'arrange'; at: number; groups: { name: string; ids: string[] }[]; lines: { id: string; from: string; to: string; label: string }[] }
@@ -564,9 +564,9 @@ function Layout({ s, set, done }: { s: State; set: Set; done: () => void }) {
       const useScript = scripted.length >= 3 // the demo story, as far as the presenter followed it
       const r = s.demo ? null : await ai<{ you: Omit<Made, 'id'>[]; skipped: { text: string; why: string }[]; risk?: boolean }>('cards', { msgs, notes: lastNotes(s.msgs) })
       if (r?.risk) return set((p) => ({ ...p, phase: 'chat', risk: true }))
-      const got: { text: string; kind: string; from: number; why: string }[] = useScript ? scripted : (r?.you ?? stubCards(s.msgs))
+      const got: { text: string; kind: string; from: number; at?: number; why: string }[] = useScript ? scripted : (r?.you ?? stubCards(s.msgs))
       const cards = makeCards(s.msgs, got)
-      const made: Made[] = cards.map((c, i) => ({ id: c.id, text: c.text, kind: c.kind ?? '', from: got[i].from, why: got[i].why }))
+      const made: Made[] = cards.map((c, i) => ({ id: c.id, text: c.text, kind: c.kind ?? '', from: got[i].from, at: c.at, why: got[i].why }))
       const entry: Log = { t: 'cards', at: Date.now(), notes: lastNotes(s.msgs), made, skipped: r?.skipped ?? [], fallback: !r && !useScript }
       let lines: { from: string; to: string }[] | null = null
       if (s.mode === 'auto') {
@@ -637,7 +637,11 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
     return i > 0 ? i <= walk.step : e.id === walk.plan.close ? walk.step > walk.st.close || (walk.step === walk.st.close && walk.hint === 2 && !walk.via) : true // the guess stays hidden until it is offered (hint 2) or the person made the line
   }
   const walkTo = (w: State['walk'], f: (st: State) => State = (x) => x) => set((st) => f({ ...st, walk: w }))
-  const confirm = (edge?: string) => walkTo({ step: walk!.step + 1, pick: walk!.pick }, (st) => ({ ...st, edges: st.edges.map((e) => (e.id === edge ? { ...e, by: undefined } : e)) }))
+  // the line into the card turns solid, and so do the other lines this step brought out (walk.ts `also`)
+  const confirm = (edge?: string) => {
+    const also = walk!.step < walk!.plan.path.length ? walk!.plan.also[walk!.step] : []
+    walkTo({ step: walk!.step + 1, pick: walk!.pick }, (st) => ({ ...st, edges: st.edges.map((e) => (e.id === edge || also.includes(e.id) ? { ...e, by: undefined } : e)) }))
+  }
   const breakAt = (edge: string, pick: 'DE' | 'NEXT') => {
     // the line they chose is cut; the ways out keep their places on the spine
     walkTo({ step: walk!.st.placed, pick }, (st) => arrange({ ...st, edges: st.edges.map((e) => (e.id === edge ? { ...e, by: undefined, cut: true } : st.cards.find((c) => c.id === e.to)?.kind === pick ? { ...e, by: undefined } : e)) }, hLay))
@@ -688,7 +692,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
   }
   // on a level with `via`: the path card it was added beside, and the card that one leads on to (the program's guess for where via leads)
   const viaMain = via ? levelOf(via) : undefined
-  const viaAfter = viaMain ? walk!.plan.path[walk!.plan.path.indexOf(viaMain) + 1] : undefined
+  const viaAfter = viaMain && walk!.plan.circle.includes(viaMain) ? walk!.plan.circle[walk!.plan.circle.indexOf(viaMain) + 1] : undefined
   // two cards glow at level 0: the guess and where it started (from a side card: where its neighbour leads, and the neighbour)
   const lit = !guess || hint === 2 ? [] : via ? [viaAfter, viaMain].filter((x): x is string => !!x) : candidates(walk!.plan, s.edges)
   const canTap = (id: string) => !!guess && id !== tailId && (via ? id !== guess.from && walk!.plan.path.includes(id) : levelOf(id) !== guess.from)
@@ -746,7 +750,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
   useEffect(() => {
     if (!relaid) return
     const b = board.current!
-    setView(fitView(shown.map((c) => ({ x: c.x, y: c.y, w: wOf(c), h: h[c.id] ?? 110 })), b.clientWidth - (walk?.step === walk?.st.pick ? 380 : 0), b.clientHeight - (walk?.step === walk?.st.pick ? 0 : 200), 60, 1)) // room for the question box (beside the circle, or under the cards); never closer than life-size
+    setView(fitView(shown.map((c) => ({ x: c.x, y: c.y, w: wOf(c), h: h[c.id] ?? 110 })), b.clientWidth - (walk?.step === walk?.st.pick ? 380 : 0), b.clientHeight - (walk?.step === walk?.st.pick ? 0 : 240), 60, 1)) // room for the docked question box (right when picking, else at the bottom); never closer than life-size
     const t = setTimeout(() => setRelaid(0), 700)
     return () => clearTimeout(t)
   }, [relaid]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -904,18 +908,27 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
     return () => removeEventListener('keydown', key)
   })
 
-  // the arrowhead's outer point, in marker units: the chevron M 0 1 L 7 4 L 0 7 stroked 1.4 wide with a mitred join reaches 0.7 / sin(atan(3/7)) past its vertex (7, 4).
-  // That point (not the vertex) sits on the line's end, so the tip touches the card's edge: before, the vertex did, and the tip went under the card (and was clipped at the viewBox edge)
-  const ARROW_TIP = 7 + (0.7 * Math.sqrt(58)) / 3
+  // the arrowhead's outer point, in canvas units (markerUnits userSpaceOnUse: every head the same size, whatever the line): the chevron M 0 1 L 7 4 L 0 7
+  // stroked 1.5 wide with a mitred join reaches 0.75 / sin(atan(3/7)) past its vertex (7, 4). That point sits on the line's end, so the tip lands on the card's edge
+  const ARROW_TIP = 7 + (0.75 * Math.sqrt(58)) / 3
   // every line is a soft curve between the two cards as they lie now (spine.ts `curve`), worked out at each render
   const boxOf = (c: Card): Box => ({ x: c.x, y: c.y, w: wOf(c), h: hOf(c.id) })
-  const pathOf = (x: Edge) => curve(boxOf(card(x.from)), boxOf(card(x.to)))
-  // the middle of a line (t = 0.5 on its cubic curve), for the popovers and hints that sit on it
+  const live = s.edges.filter((x) => find(x.from) && find(x.to) && visible(x))
+  // how the lines run (spine.ts `routes`): straight arrows along the spine, the loop as arcs of its circle (known from every line, even one
+  // the walk has not shown yet), every other line around the cards; recomputed from where the cards lie now
+  const shownSet = new Set(shown.map((c) => c.id))
+  const R = routes(
+    shown.map((c) => ({ ...c, ...boxOf(c) })),
+    live,
+    { ringEdges: s.edges.filter((e) => shownSet.has(e.from) && shownSet.has(e.to)), anchor: spine(s.cards, s.edges, (c) => cardSize(c.text, c.kind)).anchor },
+  )
+  const pathOf = (x: Edge) => R.lines[x.id]?.d ?? curve(boxOf(card(x.from)), boxOf(card(x.to)))
+  // the middle of a line, for the popovers and hints that sit on it
   const mid = (x: Edge) => {
+    if (R.lines[x.id]) return R.lines[x.id].mid
     const n = pathOf(x).match(/-?[\d.]+(?:e-?\d+)?/g)!.map(Number)
     return { x: (n[0] + 3 * n[2] + 3 * n[4] + n[6]) / 8, y: (n[1] + 3 * n[3] + 3 * n[5] + n[7]) / 8 }
   }
-  const live = s.edges.filter((x) => find(x.from) && find(x.to) && visible(x))
   // the open line of the closing step: a dashed line that waits; over a card that can be tapped, it reaches for that card
   const openLines = ((): { key: string; d: string }[] => {
     if (!guess || !tailId || !find(tailId)) return []
@@ -1047,8 +1060,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
         <svg className="tm3-lines" width="6000" height="6000" viewBox="-2000 -2000 6000 6000">
           <defs>
             {(['', '-loop'] as const).map((k) => (
-              <marker key={k} id={`tm3-arrow${k}`} className={`tm3-arrow${k}`} viewBox="0 0 8 8" refX={ARROW_TIP} refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse" overflow="visible">
-                <path d="M 0 1 L 7 4 L 0 7" fill="none" strokeWidth="1.4" />
+              <marker key={k} id={`tm3-arrow${k}`} className={`tm3-arrow${k}`} viewBox="0 0 8 8" refX={ARROW_TIP} refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto" overflow="visible">
+                <path d="M 0 1 L 7 4 L 0 7" fill="none" strokeWidth="1.5" strokeLinejoin="miter" />
               </marker>
             ))}
           </defs>
@@ -1068,6 +1081,11 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
               </g>
             )
           })}
+          {R.spine
+            .filter((x) => !x.edge)
+            .map((x) => (
+              <path key={x.id} className="tm3-line is-spine" d={x.d} markerEnd="url(#tm3-arrow)" />
+            ))}
           {openLines.map((o) => (
             <path key={o.key} className="tm3-line is-open" d={o.d} markerEnd={o.key === 'via' ? 'url(#tm3-arrow)' : undefined} />
           ))}
@@ -1269,14 +1287,9 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
       )}
       {walk &&
         (() => {
-          // the question sits on the map: under the card that just appeared, on the line that closes the circle, or just below the circle
-          const cs = walk.plan.path.map((id) => find(id)).filter((c): c is Card => !!c)
-          const now = walk.step < walk.plan.path.length ? find(walk.plan.path[walk.step]) : walk.step === walk.st.rest && other ? s.cards.find((c) => c.kind === other) : undefined
-          const closing = walk.step === walk.st.close && live.find((x) => x.id === walk.plan.close)
-          const tail = choosing || via ? find(tailId!) : undefined
-          const p = now ? { x: now.x, y: now.y + hOf(now.id) + 14 } : tail ? { x: tail.x, y: tail.y + hOf(tail.id) + 62 } : closing ? { x: find(closing.from)!.x + wOf(find(closing.from)!) + 36, y: find(closing.from)!.y - 24 } : walk.step === walk.st.pick && walk.plan.close ? { x: Math.max(...shown.map((c) => c.x + wOf(c))) + 40, y: Math.min(...cs.map((c) => c.y)) } : { x: Math.min(...cs.map((c) => c.x)), y: Math.max(...shown.map((c) => c.y + hOf(c.id))) + (walk.plan.close ? 64 : 24) } // where to break the circle: beside it, so the whole circle stays in view
-          const b = board.current
-          const at = { left: Math.max(8, Math.min(view.x + p.x * view.z, (b?.clientWidth ?? 900) - 340)), top: Math.max(8, Math.min(view.y + p.y * view.z, (b?.clientHeight ?? 600) - (walk.step === walk.st.pick ? 150 + 62 * (walk.plan.options.length + 1) : 240))) } // the box where to break the circle is taller: one row per option
+          // the question box never covers a card: it is docked at the bottom of the canvas (beside it on the right when choosing where to break
+          // the circle), and the view fits the cards into the room left above it / beside it (the walk's fit, `fit` and the relaid effect reserve that room)
+          const at: React.CSSProperties = walk.step === walk.st.pick && walk.plan.close ? { right: 16, top: '50%', transform: 'translateY(-50%)', width: 340, maxHeight: 'calc(100% - 32px)' } : { left: '50%', bottom: 16, transform: 'translateX(-50%)' }
           return <WalkStep key={`${walk.step}-${hint}-${via ?? ''}`} s={s} walk={walk} at={at} hint={hint} viaAfter={viaAfter} takeVia={takeVia} moreHelp={moreHelp} takeGuess={takeGuess} addNew={addNew} beside={beside} setBeside={setBeside} addSide={addSide} confirm={confirm} confirmOther={confirmOther} fixCard={fixCard} dropClose={dropClose} breakAt={breakAt} leave={leave} finish={finishWalk} />
         })()}
       {!s.cards.length && <p className="tm-empty board">Double-click anywhere to add a card.</p>}
@@ -1298,7 +1311,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
 
 // the guided walk's question box: one stage at a time (see walk.ts for the order)
 type Walking = { step: number; pick?: 'DE' | 'NEXT'; added?: boolean; via?: string; plan: Plan; st: ReturnType<typeof stages> }
-function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, addNew, beside, setBeside, addSide, confirm, confirmOther, fixCard, dropClose, breakAt, leave, finish }: { s: State; walk: Walking; at: { left: number; top: number }; hint: Hint; viaAfter?: string; takeVia: () => void; moreHelp: () => void; takeGuess: () => void; addNew: (text: string) => void; beside: { id: string; side: 'l' | 'r' } | null; setBeside: (b: { id: string; side: 'l' | 'r' } | null) => void; addSide: (id: string, side: 'l' | 'r', text: string) => void; confirm: (edge?: string) => void; confirmOther: () => void; fixCard: (id: string, text: string, edge?: string) => void; dropClose: () => void; breakAt: (edge: string, pick: 'DE' | 'NEXT') => void; leave: () => void; finish: () => void }) {
+function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, addNew, beside, setBeside, addSide, confirm, confirmOther, fixCard, dropClose, breakAt, leave, finish }: { s: State; walk: Walking; at: React.CSSProperties; hint: Hint; viaAfter?: string; takeVia: () => void; moreHelp: () => void; takeGuess: () => void; addNew: (text: string) => void; beside: { id: string; side: 'l' | 'r' } | null; setBeside: (b: { id: string; side: 'l' | 'r' } | null) => void; addSide: (id: string, side: 'l' | 'r', text: string) => void; confirm: (edge?: string) => void; confirmOther: () => void; fixCard: (id: string, text: string, edge?: string) => void; dropClose: () => void; breakAt: (edge: string, pick: 'DE' | 'NEXT') => void; leave: () => void; finish: () => void }) {
   const { step, plan, st } = walk
   const card = (id?: string) => s.cards.find((c) => c.id === id)
   const back = card(s.edges.find((e) => e.id === plan.close)?.to)
@@ -1354,7 +1367,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
   } else if (step < plan.path.length)
     body = (
       <>
-        <p>{ask(card(plan.path[step])!, step)}</p>
+        <p>{ask(card(plan.path[step])!, step, plan)}</p>
         <span className="tm-actions">
           <button className="solid" onClick={() => confirm(plan.links[step] || undefined)}>
             That’s it
@@ -1457,7 +1470,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
     else body = end(step >= st.done ? 'That’s the whole map: what happened, what you told yourself, how it felt, where the circle breaks, and what you’ll do.' : said)
   }
   return (
-    <div className={`tm-ask${step < plan.path.length || step === st.rest ? ' on-card' : ''}`} style={at} role="dialog" aria-label="Building the map together">
+    <div className="tm-ask docked" style={at} role="dialog" aria-label="Building the map together">
       {body}
     </div>
   )
@@ -1642,7 +1655,7 @@ function Summary({ s, close }: { s: State; close: () => void }) {
   const p = walkPlan(s.cards, s.edges)
   const card = (id?: string) => s.cards.find((c) => c.id === id)
   const say = (c: Card) => (c.kind === 'C' && c.names?.length ? c.names.join(' and ') : `“${c.text}”`)
-  const path = p.path.map((id) => card(id)!).filter(Boolean)
+  const path = p.circle.map((id) => card(id)!).filter(Boolean) // the circle as it is told: the way in, then round
   const back = card(s.edges.find((e) => e.id === p.close)?.to)
   const de = s.cards.filter((c) => c.kind === 'DE')
   const next = s.cards.filter((c) => c.kind === 'NEXT')
@@ -1659,7 +1672,7 @@ function Summary({ s, close }: { s: State; close: () => void }) {
               {path.map((c, i) => (
                 <span key={c.id}>
                   {i > 0 && ' → '}
-                  {say(c)} <span className="tm-role">({i > 0 && c.kind === 'A' ? 'what you did' : ROLE[c.kind ?? 'A']})</span>
+                  {say(c)} <span className="tm-role">({i > p.ring && c.kind === 'A' ? 'what you did' : ROLE[c.kind ?? 'A']})</span>
                 </span>
               ))}
               {back ? <> → and back to “{back.text}”.</> : '.'}

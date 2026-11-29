@@ -40,7 +40,8 @@ const SAFETY = `The person may be at risk: something they wrote suggests hopeles
 const CARDS = `You turn a chat into cards for a thought map; they go straight onto the map. Cards come only from the PERSON's messages (never the AI's), at most 10, each tagged A (what happened), B (what they told themselves), C (what they felt: feelings and body sensations only; a behaviour like "stayed up all night" is A), DE (what they said when the AI invited them to see it another way), or NEXT (a small concrete thing they said they could or will do, e.g. "maybe I could text her tonight").
 Each card is ONE thought and is delete-only: copy their words in order, and only delete fillers (um, like, you know, I mean, kind of as filler), repeats, and clauses unrelated to this card. Never add, reorder or substitute a word. Never delete: hedges (maybe, might, kind of, probably, I guess, sort of, perhaps), negations (not, no, never, n't, nothing, nobody), intensity words (so, totally, really, very, always, every, completely, extremely, keep) or first person (I, me, my, mine, myself). Under 24 words, in the order they said them, each making sense on its own.
 Messages marked as putting a word to the feeling are not material; ignore them.
-For each card give: from = the number of their message it comes from (1 = their first), why = one short plain sentence for the researcher on why it earns a card.
+For each card give: from = the number of their message it comes from (1 = their first), why = one short plain sentence for the researcher on why it earns a card,
+at = for an A card, the event's place in time among the A cards (1 = the earliest thing that happened, 2 = the next…), judged from what they said ("in March", "two weeks ago", "last week", "tonight", "right after that"…), NOT from the order they mentioned it; when two events have no clue between them, keep the order they said them. Every card that is not A gets at = 0.
 skipped: up to 6 things they said that you did NOT turn into a card, each with a short why.
 ${NEVER}`
 
@@ -137,7 +138,7 @@ export async function mapRoute(client: Anthropic, model: string, path: string, b
       if (isCrisis(msgs.filter((m) => m.role === 'you').map((m) => m.text).join(' '))) return { you: [], risk: true } // never turn a risk disclosure into a card
       const n = b.notes as Notes | undefined
       const notes = n ? `\n\nThe AI's private notes — core: ${n.core}; stuck: ${n.stuck}; what would help: ${n.help}` : ''
-      type Made = { text: string; kind: Kind | 'NEXT'; from: number; why: string }
+      type Made = { text: string; kind: Kind | 'NEXT'; from: number; at?: number; why: string }
       const long = (t: string) => t.split(/\s+/).length > 24
       const bad = (c: Made) => trimmed(c.text, mine[c.from - 1] ?? mine.join(' '))
       const o = await ask<{ you: Made[]; skipped: { text: string; why: string }[] }>(
@@ -145,14 +146,18 @@ export async function mapRoute(client: Anthropic, model: string, path: string, b
         model,
         CARDS,
         `Chat (their messages are numbered):\n\n${transcriptNumbered(msgs)}${notes}`,
-        S({ you: { type: 'array', items: S({ text: str, kind: { type: 'string', enum: [...KINDS, 'NEXT'] }, from: { type: 'integer' }, why: str }) }, skipped: { type: 'array', items: S({ text: str, why: str }) } }),
+        S({ you: { type: 'array', items: S({ text: str, kind: { type: 'string', enum: [...KINDS, 'NEXT'] }, from: { type: 'integer' }, at: { type: 'integer' }, why: str }) }, skipped: { type: 'array', items: S({ text: str, why: str }) } }),
         (o) => o.you.flatMap((c) => [...(long(c.text) ? [`card too long, trim it to one thought under 24 words: "${c.text.slice(0, 60)}…"`] : []), ...bad(c).map((r) => `card "${c.text.slice(0, 60)}" ${r}`)]),
         true,
       )
       if (!o) return null
       // drop, don't rewrite: a card that isn't a delete-only trim of their words just doesn't appear (the back office shows it as dropped)
       const why = (c: Made) => (isCrisis(c.text) ? 'program: risk words' : long(c.text) ? 'program: too long for one card' : bad(c).length ? `program: not a delete-only trim (${bad(c).join('; ')})` : '')
-      const you = o.you.filter((c) => !why(c)).slice(0, 10)
+      // story time is lenient: a missing, odd or non-A `at` is simply dropped and the spine falls back to the order they said it
+      const you = o.you
+        .filter((c) => !why(c))
+        .slice(0, 10)
+        .map(({ at, ...c }) => (c.kind === 'A' && Number.isInteger(at) && at! > 0 ? { ...c, at } : c))
       const dropped = o.you.filter((c) => why(c)).map((c) => ({ text: c.text, why: why(c) }))
       return you.length >= 3 ? { you, skipped: [...o.skipped.slice(0, 6), ...dropped] } : null
     }

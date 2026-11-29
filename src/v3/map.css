@@ -138,6 +138,7 @@
 /* the guided walk's question, pinned beside a card */
 .tm-ask { position: absolute; z-index: 8; width: 320px; box-sizing: border-box; border-radius: 14px; box-shadow: var(--sh-lg); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
 .tm-ask p { margin: 0; line-height: 1.45; }
+.tm-ask.docked { width: min(460px, calc(100% - 32px)); max-height: 220px; overflow: auto; }
 .tm-ask.on-card::before { content: ''; position: absolute; left: 22px; top: -6px; width: 12px; height: 12px; background: var(--paper); transform: rotate(45deg); box-shadow: -1px -1px 0 rgba(255, 255, 255, 0.9); }
 .tm-ask .tm-tip { font-size: 12px; color: var(--mid); }
 .tm-ask .tm-how { display: flex; align-items: baseline; gap: 8px; font-weight: 500; }
@@ -280,19 +281,20 @@
 .tm .tm-side { width: 14px; height: 14px; }
 .tm .tm-handle { width: 12px; height: 12px; }
 
-/* ---- the lines (spine.ts curve): thin dark-blue curves with a small arrowhead (Figma 310:4610, #064A7A); the circle's lines are the strongest ---- */
+/* ---- the lines (spine.ts routes): thin dark-blue curves, all 1.5 wide, with one size of arrowhead (Figma 310:4610, #064A7A).
+   The loop's lines differ by colour only: full strength, the others lighter ---- */
 .tm3-lines { position: absolute; left: -2000px; top: -2000px; pointer-events: none; overflow: visible; }
-.tm3-line { fill: none; stroke: var(--edge); stroke-opacity: 0.75; stroke-width: 1.25; }
-.tm3-line.is-loop { stroke-opacity: 1; stroke-width: 2; }
+.tm3-line { fill: none; stroke: var(--edge); stroke-opacity: 0.55; stroke-width: 1.5; }
+.tm3-line.is-loop { stroke-opacity: 1; }
 .tm3-line.is-waiting { stroke-dasharray: 4 6; stroke-opacity: 0.6; }
 .tm3-line.is-cut { opacity: 0.25; stroke-dasharray: 3 6; }
-.tm3-line.is-open { stroke: var(--accent); stroke-opacity: 1; stroke-width: 1.6; stroke-dasharray: 5 5; }
-.tm3-arrow path { stroke: var(--edge); stroke-opacity: 0.75; }
+.tm3-line.is-open { stroke: var(--accent); stroke-opacity: 1; stroke-dasharray: 5 5; }
+.tm3-arrow path { stroke: var(--edge); stroke-opacity: 0.55; }
 .tm3-arrow-loop path { stroke: var(--edge); }
 .tm3-hit { fill: none; stroke: transparent; stroke-width: 16; }
 .tm3-edge.can-click { pointer-events: stroke; cursor: pointer; }
 .tm3-edge.can-click .tm3-line, .tm3-edge.can-click .tm3-hit { pointer-events: stroke; }
-.tm3-edge.can-click:hover .tm3-line { stroke: var(--accent); stroke-opacity: 1; stroke-width: 2.4; }
+.tm3-edge.can-click:hover .tm3-line { stroke: var(--accent); stroke-opacity: 1; }
 .tm3-temp { stroke: var(--accent); stroke-dasharray: 4 4; }
 
 /* thin light scrollbars */
