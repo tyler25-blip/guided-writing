@@ -9,7 +9,8 @@ import { commentProblems, PERSONAS, type Comment, type Persona } from './side.ts
 type Msg = { role: 'you' | 'ai'; text: string; declined?: boolean; naming?: boolean }
 // The AI's private understanding, updated every turn. Never shown in the chat.
 // have: which of A what happened / B what they tell themselves / C what they feel / DE another way to see it have appeared; named: they put a word to the feeling; deAsked: how many of the three invitations to see it another way (evidence, logic, a new belief) were made.
-export type Notes = { have: Record<Kind, boolean>; named: boolean; deAsked: number; core: string; stuck: Stuck; help: string; ready: boolean }
+// heard: what the AI picked out of their LATEST message (short quotes, tagged); asked_because: why this reply asks what it asks (or invites a word / offers the map). Both for the researcher's AI report (/v3/report).
+export type Notes = { have: Record<Kind, boolean>; named: boolean; deAsked: number; core: string; stuck: Stuck; help: string; ready: boolean; heard: { kind: Kind | 'NEXT'; text: string }[]; asked_because: string }
 type Kind = 'A' | 'B' | 'C' | 'DE'
 type Stuck = 'unclear' | 'deciding' | 'starting' | 'replaying' | 'what-if' | 'other'
 const KINDS: Kind[] = ['A', 'B', 'C', 'DE']
@@ -31,6 +32,7 @@ B6 Another way to see it (dispute, then a new belief). Once they have named a fe
 B9 One small step. Once they have answered at least one B6 invitation, use your one question to invite ONE small, concrete thing they could do, in their hands, soon: "What's one small thing you could do about this, and when?" (or "…in the next day or two?"). Never suggest the step yourself and never judge it. When they give one, say it back plainly as their plan, in their words, with its when. If it is still vague ("talk to him"), you may ask once what exactly and when. Invite a second small step at most once (e.g. one for tonight, one for the day itself). At most two B6 invitations if they still need a step: the step matters more than the third invitation.
 B7 Pull back drift. If they wander to something unrelated to what's weighing on them, acknowledge it in a few words and gently bring it back.
 B8 Private notes, never mentioned: have — which of A, B, C, DE have appeared at least once; named — they put a word to the feeling; deAsked — how many of the three B6 invitations you have made so far (0–3); core — one sentence, your best guess at what they are really stuck on (not a diagnosis); stuck — unclear, deciding, starting, replaying, what-if or other; help — a short phrase for what would help next; ready.
+   heard — what you picked out of THEIR LATEST message only: each piece as {kind, text}, kind A (what happened), B (what they tell themselves), C (what they feel), DE (another way to see it) or NEXT (a small step), text a short quote in their words (under 15 words); [] if nothing new. asked_because — one plain sentence for the researcher: which missing piece your question is trying to fill and why that one now (or why you invite them to put a word to it, or why you offer the map now, naming what is in).
    propose=true as soon as A, B and C have each appeared at least once (naming and DE are not required). The page then offers to spread it out as a map: your reply should lead into that naturally and must not ask a question. If a message says they chose to keep talking, go on, and propose again only after a couple more of their messages.
 
 risk: true if anything they wrote suggests hopelessness, feeling like a burden, wanting to disappear, not wake up, die or hurt themselves — even indirectly. Otherwise false.
@@ -129,7 +131,7 @@ export async function mapRoute(client: Anthropic, model: string, path: string, b
       const prev = msgs.findLast((m) => m.role === 'ai')?.text
       const turns = msgs.filter((m) => m.role === 'you' && !m.naming).length
       const last = turns >= MAX_TURNS && !msgs.at(-2)?.declined ? `\n\nThis is their ${turns}th message: set propose=true now even if some material is missing.` : ''
-      const NOTES = S({ have: S(Object.fromEntries(KINDS.map((k) => [k, { type: 'boolean' }]))), named: { type: 'boolean' }, deAsked: { type: 'integer' }, core: str, stuck: { type: 'string', enum: ['unclear', 'deciding', 'starting', 'replaying', 'what-if', 'other'] }, help: str, ready: { type: 'boolean' } })
+      const NOTES = S({ have: S(Object.fromEntries(KINDS.map((k) => [k, { type: 'boolean' }]))), named: { type: 'boolean' }, deAsked: { type: 'integer' }, core: str, stuck: { type: 'string', enum: ['unclear', 'deciding', 'starting', 'replaying', 'what-if', 'other'] }, help: str, ready: { type: 'boolean' }, heard: { type: 'array', items: S({ kind: { type: 'string', enum: [...KINDS, 'NEXT'] }, text: str }) }, asked_because: str })
       const o = await ask<{ reply: string; options: string[]; propose: boolean; risk: boolean; notes: Notes }>(
         client,
         model,

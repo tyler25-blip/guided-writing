@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { isCrisis } from '../triggers.ts'
 import { DevPanel } from './dev.tsx'
 import { loops } from './graph.ts'
-import { afterNaming, demoBreak, demoComment, DEMO_OUTCOME, demoNewKind, demoSide, demoState, demoLines, demoMade, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
+import { afterNaming, demoBreak, demoComment, DEMO_OUTCOME, demoNewKind, demoSide, demoState, demoLines, demoMade, demoNotes, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
 import { ExplainPanel } from './ExplainPanel.tsx'
 import { ask, askClose, askOther, askVia, askWhere, candidates, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
 import { arrange, lay, makeCards } from './build.ts'
@@ -23,7 +23,7 @@ type Step = { when: string; will: string } // a Next step card: "When {when}, I 
 export type Card = { id: string; text: string; src: Src; x: number; y: number; stack: string[]; kind?: Kind; names?: string[]; from?: number; at?: number; step?: Step; t?: number; pile?: Kind; beside?: string; side?: SideMeta; check?: Check } // check = a next step's three-day check-in (Part 3); side = a side comment from an AI persona (draft until kept); pile = the pile it still lies in; from = index into msgs of the message it came from; at = story-time rank of a fact (1 = earliest, from the AI or the script); t = last edited; beside = the walk's card it was added beside (on a level with it)
 export type Edge = { id: string; from: string; to: string; label?: string; by?: 'ai'; t?: number; cut?: boolean; loop?: boolean } // cut: the line the person chose to break the circle at; loop: on the circle when the map was laid out; by: drawn by "Lay it out for me" until the person keeps it; label: older maps only
 // notes: the AI's private understanding after this reply (what material is there, the core, how they're stuck). Never shown in the chat.
-export type Notes = { have: Record<string, boolean>; named?: boolean; deAsked?: number; core: string; stuck: string; help: string; ready: boolean }
+export type Notes = { have: Record<string, boolean>; named?: boolean; deAsked?: number; core: string; stuck: string; help: string; ready: boolean; heard?: { kind: string; text: string }[]; asked_because?: string } // heard / asked_because: for the AI report (/v3/report); older saves lack them
 export type Msg = { role: 'you' | 'ai'; text: string; propose?: boolean; declined?: boolean; notes?: Notes; options?: string[]; naming?: boolean; why?: Why } // why: the demo presenter's popup for this reply; propose: the AI offers a map; options: two words offered for the feeling; naming: the person's chosen words
 type Phase = 'chat' | 'layout' | 'map'
 // inviting a side comment: choose a persona, then pick a thought/feeling card (on) and a fact (fact) on the map
@@ -477,6 +477,9 @@ export default function MapApp() {
               <button role="menuitem" onClick={() => (setDemoMenu(false), setCrisis(true))}>
                 Show crisis card
               </button>
+              <a role="menuitem" className="tm-menulink" href={`${import.meta.env.BASE_URL}v3/report`} target="_blank" rel="noopener" onClick={() => setDemoMenu(false)}>
+                AI report ↗
+              </a>
               <button role="menuitem" onClick={leaveDemo} title="Start an empty map that talks to the real AI (your key, or this computer's server)">
                 Leave demo
               </button>
@@ -535,7 +538,7 @@ function Chat({ s, set, risky, onRisk, say, ro, focus, notice }: { s: State; set
     const msgs: Msg[] = [...s.msgs, { role: 'you', text }]
     set((p) => ({ ...p, msgs }))
     const hit = step && norm(text) === norm(step.p) ? step : undefined // the scripted line was sent as it is
-    await reply(msgs, risk, text, hit && { msg: { role: 'ai', text: hit.ai, options: hit.options, propose: hit.propose, why: hit.why }, next: cur + 1 })
+    await reply(msgs, risk, text, hit && { msg: { role: 'ai', text: hit.ai, options: hit.options, propose: hit.propose, why: hit.why, notes: demoNotes(cur) }, next: cur + 1 })
   }
   // the person chose a word (or two) for the feeling: it goes in as their message, and the AI answers without any typed text
   const name = (words: string[]) => {
@@ -543,7 +546,7 @@ function Chat({ s, set, risky, onRisk, say, ro, focus, notice }: { s: State; set
     const msgs: Msg[] = [...s.msgs, { role: 'you', text: words.join(', '), naming: true }]
     set((p) => ({ ...p, msgs }))
     const an = s.demo ? afterNaming(last?.text ?? '', words) : null
-    void reply(msgs, !!s.risk, words.join(', '), an ? { msg: { role: 'ai', text: an.text, why: an.why }, next: an.next } : undefined)
+    void reply(msgs, !!s.risk, words.join(', '), an ? { msg: { role: 'ai', text: an.text, why: an.why, notes: an.notes }, next: an.next } : undefined)
   }
   // "Talk a bit more" (in the demo the AI answers from the script)
   const decline = () => {
@@ -1823,6 +1826,9 @@ function KeyPanel({ close }: { close: () => void }) {
           <li>Use a key with a monthly spending limit. On a shared computer, press “Forget my key” when you are done.</li>
           <li>Get a key at console.anthropic.com → API keys.</li>
         </ul>
+        <a className="tm-menulink" href={`${import.meta.env.BASE_URL}v3/report`} target="_blank" rel="noopener">
+          Open the AI report ↗ <small>(for researchers: what the AI heard and why it asked, round by round)</small>
+        </a>
         <span className="tm-actions">
           <button className="solid" disabled={!v.trim().startsWith('sk-')} onClick={() => (setKey(v.trim()), setHas(true), setV(''), close())}>
             Save key

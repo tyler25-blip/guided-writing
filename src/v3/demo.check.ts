@@ -71,3 +71,11 @@ for (const p of Object.keys(DEMO_COMMENTS)) assert.deepEqual(commentProblems(DEM
 // the check-in's scripted answer: his words, short enough for one card
 assert.ok(DEMO_OUTCOME.note.split(/\s+/).length <= 40)
 console.log('demo ok')
+
+// the AI report: every scripted reply carries the AI's private notes (what it heard, why it asked)
+const ais = demoMsgs().filter((m) => m.role === 'ai')
+assert.ok(ais.every((m) => m.notes?.asked_because && m.notes.core))
+assert.deepEqual(ais[0].notes!.heard, [{ kind: 'A', text: CARDS[0].text }])
+assert.deepEqual(ais.find((m, i) => i > 0 && ais[i - 1].options)!.notes!.heard, [{ kind: 'C', text: 'dread' }])
+assert.deepEqual(ais.at(-1)!.notes!.have, { A: true, B: true, C: true, DE: true })
+assert.equal(ais.findIndex((m) => m.propose), ais.length - 1)

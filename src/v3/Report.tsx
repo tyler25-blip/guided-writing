@@ -1,0 +1,214 @@
+// The AI report (/v3/report), for researchers and designers: round by round, what the AI heard in the person's words,
+// why it asked what it asked, its guess at the core, and when and why it offered the map; then how the chat became cards.
+// Sources: the v3 map saved in this browser (live) and any exported JSON files. Each source is { id, label, state },
+// so a later cloud source (sessions uploaded by participants) only adds entries to the picker.
+import { useEffect, useState } from 'react'
+import { KEY, type Msg, type State } from './MapApp.tsx'
+import { cardsLog, offeredAt, rounds, type Round } from './report.ts'
+import './report.css'
+
+type Source = { id: string; label: string; state: State | null }
+const KIND: Record<string, string> = { A: 'What happened', B: 'Thought', C: 'Felt', DE: 'Another way', NEXT: 'Next step' }
+const HAVE = ['A', 'B', 'C', 'DE'] as const
+const STUCK: Record<string, string> = {
+  unclear: 'can’t tell what it is',
+  deciding: 'stuck between options',
+  starting: 'can’t begin',
+  replaying: 'an event keeps replaying',
+  'what-if': 'fear of something not yet happened',
+  other: 'other',
+}
+const readLive = (): State | null => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? 'null')
+  } catch {
+    return null
+  }
+}
+const when = (s: State | null) => {
+  const t = s?.log?.[0]?.at ?? s?.cards?.find((c) => c.t)?.t
+  return t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
+}
+
+export default function Report() {
+  const [live, setLive] = useState<State | null>(readLive)
+  const [files, setFiles] = useState<Source[]>([])
+  const [pick, setPick] = useState('live')
+  useEffect(() => {
+    const on = (e: StorageEvent) => e.key === KEY && setLive(readLive())
+    addEventListener('storage', on)
+    return () => removeEventListener('storage', on)
+  }, [])
+  const sources: Source[] = [{ id: 'live', label: 'This browser (live)', state: live }, ...files]
+  const cur = sources.find((x) => x.id === pick) ?? sources[0]
+  const openFiles = async (list: FileList | null) => {
+    const added: Source[] = []
+    for (const f of Array.from(list ?? [])) {
+      try {
+        const st = JSON.parse(await f.text()) as State
+        if (!Array.isArray(st?.msgs)) throw new Error('no msgs')
+        added.push({ id: `${f.name}-${f.lastModified}`, label: f.name.replace(/\.json$/, ''), state: st })
+      } catch {
+        alert(`${f.name} is not a v3 thought-map export.`)
+      }
+    }
+    if (!added.length) return
+    setFiles((p) => [...p.filter((x) => !added.some((a) => a.id === x.id)), ...added])
+    setPick(added[0].id)
+  }
+  const save = () => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(cur.state, null, 2)], { type: 'application/json' }))
+    a.download = `thought-map-v3-${new Date().toISOString().slice(0, 16).replace(':', '')}.json`
+    a.click()
+  }
+
+  return (
+    <div className="rp">
+      <header className="rp-bar">
+        <span className="rp-title">Thought map v3 · AI report</span>
+        <span className="rp-note">For researchers and designers. Nothing here is shown to the person.</span>
+        <span className="rp-actions">
+          <label className="rp-btn">
+            Open JSON…
+            <input type="file" accept="application/json,.json" multiple hidden onChange={(e) => (void openFiles(e.target.files), (e.target.value = ''))} />
+          </label>
+          <button disabled={!cur.state} onClick={save}>
+            Export JSON
+          </button>
+        </span>
+      </header>
+      <div className="rp-body">
+        <nav className="rp-list" aria-label="Sessions">
+          <span className="rp-tag">Sessions</span>
+          {sources.map((x) => (
+            <button key={x.id} className={x.id === cur.id ? 'on' : ''} aria-current={x.id === cur.id} onClick={() => setPick(x.id)}>
+              <b>{x.label}</b>
+              <small>
+                {x.state ? `${rounds(x.state).length} rounds${x.state.demo ? ' · demo' : ''}${when(x.state) ? ` · ${when(x.state)}` : ''}` : 'nothing saved yet'}
+              </small>
+            </button>
+          ))}
+        </nav>
+        <main className="rp-main">{cur.state ? <Session s={cur.state} /> : <p className="rp-empty">No v3 chat saved in this browser yet. Open /v3 (or /v3?demo), talk for a few turns, and this page fills in as you go.</p>}</main>
+      </div>
+    </div>
+  )
+}
+
+function Session({ s }: { s: State }) {
+  const r = rounds(s)
+  const off = offeredAt(r)
+  const cut = cardsLog(s)
+  if (!r.length) return <p className="rp-empty">The chat has no AI reply yet.</p>
+  return (
+    <>
+      <section className="rp-top" aria-label="When it offered the map">
+        <span className="rp-tag">Enough to spread it out?</span>
+        {off ? (
+          <p>
+            Offered the map in <a href={`#r${off.n}`}>round {off.n}</a>
+            {off.notes ? (
+              <>
+                , with {HAVE.filter((k) => off.notes!.have?.[k]).map((k) => KIND[k].toLowerCase()).join(', ') || 'nothing tagged'} in.
+                {off.notes.asked_because && <> Its reason: “{off.notes.asked_because}”</>}
+              </>
+            ) : (
+              ' (a program reply: no AI notes).'
+            )}
+            {off.declined && ' They chose to keep talking.'}
+          </p>
+        ) : (
+          <p>Not offered yet.</p>
+        )}
+        {s.risk && <p className="rp-risk">Risk was flagged in this chat: the map and summary were withheld.</p>}
+      </section>
+      <ol className="rp-rounds">
+        {r.map((x) => (
+          <RoundView key={x.n} x={x} first={off === x} />
+        ))}
+      </ol>
+      {cut && (
+        <section className="rp-cards" aria-label="How the chat became cards">
+          <h2>How the chat became cards{cut.fallback ? ' (program fallback, no AI)' : ''}</h2>
+          <ul>
+            {cut.made.map((c) => (
+              <li key={c.id}>
+                <span className={`rp-chip k-${c.kind}`}>{KIND[c.kind] ?? c.kind}</span> “{c.text}” <small>from their message {c.from}</small>
+                <p>{c.why}</p>
+              </li>
+            ))}
+          </ul>
+          {!!cut.skipped.length && (
+            <>
+              <h3>Left out</h3>
+              <ul>
+                {cut.skipped.map((c, i) => (
+                  <li key={i}>
+                    “{c.text}”<p>{c.why}</p>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
+    </>
+  )
+}
+
+const said = (m: Msg) => (m.naming ? <i>put a word to it: {m.text}</i> : m.text)
+
+function RoundView({ x, first }: { x: Round; first: boolean }) {
+  const n = x.notes
+  return (
+    <li id={`r${x.n}`} className={`rp-round${first ? ' offered' : ''}`}>
+      <span className="rp-n">Round {x.n}</span>
+      <div className="rp-you">
+        <span className="rp-tag">They wrote</span>
+        {x.you.length ? x.you.map((m, i) => <p key={i}>{said(m)}</p>) : <p className="rp-soft">(nothing: they chose to keep talking)</p>}
+      </div>
+      {n ? (
+        <dl className="rp-notes">
+          <dt>Heard</dt>
+          <dd>
+            {n.heard?.length ? (
+              n.heard.map((h, i) => (
+                <span key={i} className="rp-heard">
+                  <span className={`rp-chip k-${h.kind}`}>{KIND[h.kind] ?? h.kind}</span> “{h.text}”
+                </span>
+              ))
+            ) : (
+              <span className="rp-soft">{n.heard ? 'nothing new' : '(not recorded in this save)'}</span>
+            )}
+          </dd>
+          <dt>Why this question</dt>
+          <dd>{n.asked_because || <span className="rp-soft">(not recorded in this save)</span>}</dd>
+          <dt>Its guess at the core</dt>
+          <dd>{n.core}</dd>
+          <dt>How they’re stuck</dt>
+          <dd>{STUCK[n.stuck] ?? n.stuck}</dd>
+          <dt>What would help next</dt>
+          <dd>{n.help}</dd>
+          <dt>Collected so far</dt>
+          <dd className="rp-have">
+            {HAVE.map((k) => (
+              <span key={k} className={n.have?.[k] ? 'on' : ''}>
+                {KIND[k]}
+              </span>
+            ))}
+            <span className={n.named ? 'on' : ''}>feeling named</span>
+            <span className={n.deAsked ? 'on' : ''}>another-way invitations: {n.deAsked ?? 0}/3</span>
+          </dd>
+        </dl>
+      ) : (
+        <p className="rp-soft rp-nonotes">No AI notes for this round: a program reply (no key, AI unavailable, or the safety message).</p>
+      )}
+      <div className="rp-ai">
+        <span className="rp-tag">AI replied{x.offered ? ' · offered the map' : ''}{x.declined ? ' · they chose to keep talking' : ''}</span>
+        <p>{x.ai.text}</p>
+        {x.ai.options && <p className="rp-soft">Words offered: {x.ai.options.join(' / ')}</p>}
+      </div>
+    </li>
+  )
+}
