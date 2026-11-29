@@ -140,7 +140,7 @@ export const DEMO_COMMENTS: Record<Persona, Comment> = {
   friend: { kind: 'DE', text: 'Of course your chest is tight; you have been carrying two jobs. “We need to talk” after that could just as easily be about the extra work.', trap: 'filling the silence with the worst ending' },
   philosopher: { kind: 'DE', text: '“I’m next” treats one sentence as a verdict. A talk is a question that has not been asked yet.', trap: 'turning “we need to talk” into “you’re fired”' },
   scientist: { kind: 'NEXT', text: 'You could test it: write down what you know for sure about the talk, and ask him the topic first thing.', trap: 'treating a guess about his reasons as a fact' },
-  cat: { kind: 'DE', text: 'Tonight you came home, you fed me, the room is warm. Nothing here has changed. The talk lives in tomorrow, and you are carrying it around tonight.', trap: 'living tomorrow’s talk before it comes' },
+  cat: { kind: 'DE', text: 'You humans. He makes one noise on his way out and you forget dinner. I don’t speak boss. I know you: when Anna left, you stayed.', trap: 'hearing one sentence and filling in the whole ending' },
   kid: { kind: 'DE', text: 'But he didn’t say it was bad. My teacher says “we need to talk” when she wants help with something. Why is yours a scary one?', trap: 'deciding what he meant before he says it' },
   // "your own voice": the scripted answer comes from the voice the demo offers (DEMO_CUSTOM)
   custom: { kind: 'NEXT', text: 'Love, you have carried two people’s work since Anna left. You could walk in with that list and ask him plainly what it’s about.', trap: 'waiting for a verdict instead of asking for the facts' },
