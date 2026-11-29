@@ -3,7 +3,7 @@
 // Sources: the v3 map saved in this browser (live) and any exported JSON files. Each source is { id, label, state },
 // so a later cloud source (sessions uploaded by participants) only adds entries to the picker.
 import { useEffect, useState } from 'react'
-import { KEY, type Msg, type State } from './MapApp.tsx'
+import { KEY, type Log, type Msg, type State } from './MapApp.tsx'
 import { CLOUD, getCloud, listCloud, type CloudRow } from './cloud.ts'
 import { cardsLog, offeredAt, rounds, type Round } from './report.ts'
 import './report.css'
@@ -140,6 +140,7 @@ function Session({ s }: { s: State }) {
   const r = rounds(s)
   const off = offeredAt(r)
   const cut = cardsLog(s)
+  const comments = (s.log ?? []).filter((l): l is Extract<Log, { t: 'comment' }> => l.t === 'comment')
   if (!r.length) return <p className="rp-empty">The chat has no AI reply yet.</p>
   return (
     <>
@@ -168,6 +169,19 @@ function Session({ s }: { s: State }) {
           <RoundView key={x.n} x={x} first={off === x} />
         ))}
       </ol>
+      {!!comments.length && (
+        <section className="rp-cards" aria-label="Side comments">
+          <h2>Side comments</h2>
+          <ul>
+            {comments.map((c, i) => (
+              <li key={i}>
+                <span className="rp-chip">{c.persona}</span> on “{c.on}” + “{c.fact}”
+                {c.failed ? <p className="rp-risk">Not shown: {c.failed.join('; ')}{c.text ? ` — it wrote: “${c.text}”` : ''}</p> : <p>“{c.text}” · trap: {c.trap}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {cut && (
         <section className="rp-cards" aria-label="How the chat became cards">
           <h2>How the chat became cards{cut.fallback ? ' (program fallback, no AI)' : ''}</h2>

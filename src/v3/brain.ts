@@ -14,7 +14,8 @@ export type Notes = { have: Record<Kind, boolean>; named: boolean; deAsked: numb
 type Kind = 'A' | 'B' | 'C' | 'DE'
 type Stuck = 'unclear' | 'deciding' | 'starting' | 'replaying' | 'what-if' | 'other'
 const KINDS: Kind[] = ['A', 'B', 'C', 'DE']
-const MAX_TURNS = 8 // after this many of their messages, offer the map anyway
+const MIN_TURNS = 8 // never offer the map before this many of their messages (Tyler, 2026-11-29: it needs 15–20 lines of chat)
+const MAX_TURNS = 12 // after this many of their messages, offer the map anyway
 type Card = { id: string; text: string; kind?: string }
 type Edge = { id: string; from: string; to: string }
 
@@ -22,7 +23,7 @@ const NEVER = `Never: diagnoses or clinical labels (depression, anxiety disorder
 
 const CHAT = `You are the AI inside "Thought map", a tool for the evening when one thing is occupying someone's head and they want to get it out. Talk like a warm counsellor, in the person's own words, within these limits:
 
-B1 Reflect, don't lecture. Usually 40–110 words, 2–5 sentences. Every reply says back, woven into ordinary sentences, which parts of THEIR LATEST message are what happened, which are what they are telling themselves, and which are what they feel. Never "A: …", never letters, never the word "fact" (say "what happened" or "what's coming up"). Reflect only what is new this turn, not what you already reflected. Vary how you open; do not start every reply with "I notice" or "I hear".
+B1 Empathy first, few words. Usually 25–70 words, 1–3 sentences. Open with ONE short sentence that shows you get what this is like for them right now (the bind they are in, or how heavy it is), in plain warm words; not praise, not "that makes sense", not "I hear you", not "it's common". Then say back at most ONE new thing from their latest message, in a few of their own words. Never retell the story, never list back what happened / what they think / what they feel, never repeat something you already said back. Never "A: …", never letters, never the word "fact" (say "what happened" or "what's coming up"). Vary how you open.
 B2 No strong advice. Don't tell them what to do.
 B3 No judging, not them and not the people in their story. No praise, no verdicts. Don't tell them their experience is common or normal.
 B4 At most one question per reply, and only "what" or "how", never "why" or "because". Use the one question to fill whichever of these is still missing: what happened ("What happened right before it started?"), what they tell themselves ("When that happens, what goes through your mind?"), what they feel ("How does that leave you feeling?") — phrase it naturally.
@@ -33,7 +34,7 @@ B9 One small step. Once they have answered at least one B6 invitation, use your 
 B7 Pull back drift. If they wander to something unrelated to what's weighing on them, acknowledge it in a few words and gently bring it back.
 B8 Private notes, never mentioned: have — which of A, B, C, DE have appeared at least once; named — they put a word to the feeling; deAsked — how many of the three B6 invitations you have made so far (0–3); core — one sentence, your best guess at what they are really stuck on (not a diagnosis); stuck — unclear, deciding, starting, replaying, what-if or other; help — a short phrase for what would help next; ready.
    heard — what you picked out of THEIR LATEST message only: each piece as {kind, text}, kind A (what happened), B (what they tell themselves), C (what they feel), DE (another way to see it) or NEXT (a small step), text a short quote in their words (under 15 words); [] if nothing new. asked_because — one plain sentence for the researcher: which missing piece your question is trying to fill and why that one now (or why you invite them to put a word to it, or why you offer the map now, naming what is in).
-   propose=true as soon as A, B and C have each appeared at least once (naming and DE are not required). The page then offers to spread it out as a map: your reply should lead into that naturally and must not ask a question. If a message says they chose to keep talking, go on, and propose again only after a couple more of their messages.
+   propose=true only when ALL of these hold: they have written at least ${MIN_TURNS} messages; what happened, what they tell themselves and what they feel have each appeared; they put a word to the feeling; they answered at least one B6 invitation; and they named one small step (B9). The map needs another way to see it and a step, or it only redraws the loop. Until then propose=false and keep using your one question for what is still missing. When you do propose, the page offers to spread it out as a map: your reply should lead into that naturally and must not ask a question. If a message says they chose to keep talking, go on, and propose again only after a couple more of their messages.
 
 risk: true if anything they wrote suggests hopelessness, feeling like a burden, wanting to disappear, not wake up, die or hurt themselves — even indirectly. Otherwise false.
 ${NEVER}`
@@ -130,16 +131,25 @@ export async function mapRoute(client: Anthropic, model: string, path: string, b
       const used = msgs.some((m) => m.role === 'ai' && saysCommon(m.text))
       const prev = msgs.findLast((m) => m.role === 'ai')?.text
       const turns = msgs.filter((m) => m.role === 'you' && !m.naming).length
-      const last = turns >= MAX_TURNS && !msgs.at(-2)?.declined ? `\n\nThis is their ${turns}th message: set propose=true now even if some material is missing.` : ''
+      const forced = turns >= MAX_TURNS && !msgs.at(-2)?.declined
+      const last = forced ? `\n\nThis is their ${turns}th message: set propose=true now even if some material is missing.` : ''
+      // the program holds the line too: no map before MIN_TURNS of their messages, a named feeling and an answered invitation to see it another way
+      const early = (o: { propose: boolean; notes: Notes }) => o.propose && !forced && (turns < MIN_TURNS || !(o.notes.have.A && o.notes.have.B && o.notes.have.C && o.notes.named && o.notes.deAsked >= 1))
       const NOTES = S({ have: S(Object.fromEntries(KINDS.map((k) => [k, { type: 'boolean' }]))), named: { type: 'boolean' }, deAsked: { type: 'integer' }, core: str, stuck: { type: 'string', enum: ['unclear', 'deciding', 'starting', 'replaying', 'what-if', 'other'] }, help: str, ready: { type: 'boolean' }, heard: { type: 'array', items: S({ kind: { type: 'string', enum: [...KINDS, 'NEXT'] }, text: str }) }, asked_because: str })
-      const o = await ask<{ reply: string; options: string[]; propose: boolean; risk: boolean; notes: Notes }>(
+      type Reply = { reply: string; options: string[]; propose: boolean; risk: boolean; notes: Notes }
+      const strict = (o: Reply) => (o.risk ? [] : [...problems(o.reply, { maxWords: 100, maxQ: o.propose || o.options.length ? 0 : 1, noCommon: used }), ...replyProblems(o, prev)])
+      const got = await ask<Reply>(
         client,
         model,
         CHAT,
         content + last,
         S({ notes: NOTES, reply: str, options: { type: 'array', items: str }, propose: { type: 'boolean' }, risk: { type: 'boolean' } }),
-        (o) => (o.risk ? [] : [...problems(o.reply, { maxWords: 170, maxQ: o.propose || o.options.length ? 0 : 1, noCommon: used }), ...replyProblems(o, prev)]),
+        (o) => [...strict(o), ...(early(o) ? [`too early to offer the map (their message ${turns}; it needs at least ${MIN_TURNS}, a named feeling, an answered invitation to see it another way and a small step): set propose=false and ask your one question for what is missing`] : [])],
+        true,
       )
+      // lenient only about the early offer: a reply that still fails any other check falls back to the stub, as before
+      const o = got && !strict(got).length ? got : null
+      if (o && early(o)) o.propose = false // after a failed rewrite: keep the reply, never the early offer
       if (o?.risk) return safety() // the AI heard risk without the words → answer with the safety script too
       return o && { ...o, options: o.options.map((x) => x.toLowerCase().trim()) }
     }
@@ -222,7 +232,12 @@ export async function mapRoute(client: Anthropic, model: string, path: string, b
       if (!p || !b.thought?.text || !b.fact?.text) return null
       if (isCrisis(`${b.thought.text} ${b.fact.text}`)) return null // never comment on a risk disclosure
       const content = `What happened: "${String(b.fact.text).slice(0, 300)}"\nWhat they ${b.thought.kind === 'C' ? 'felt' : 'told themselves'}: "${String(b.thought.text).slice(0, 300)}"\nThe rest of their map, for context only:\n${((b.cards ?? []) as Card[]).slice(0, 20).map((c) => `- (${c.kind ?? '?'}) ${String(c.text).slice(0, 200)}`).join('\n')}`
-      return ask<Comment>(client, model, COMMENT(p.voice), content, S({ kind: { type: 'string', enum: ['DE', 'NEXT'] }, text: str, trap: str }), commentProblems)
+      // lenient: after a failed rewrite, only hurtful words drop the comment (clinical, advice, judging); length and question marks are let through.
+      // A dropped comment says why, for the AI report.
+      const c = await ask<Comment>(client, model, COMMENT(p.voice), content, S({ kind: { type: 'string', enum: ['DE', 'NEXT'] }, text: str, trap: str }), commentProblems, true)
+      if (!c) return { failed: ['the AI gave no answer'] }
+      const hard = commentProblems(c).filter((x) => !/words|questions/.test(x))
+      return hard.length ? { failed: hard, text: c.text, trap: c.trap } : c
     }
   }
   throw new Error('unknown map route')
