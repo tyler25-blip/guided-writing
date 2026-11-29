@@ -125,6 +125,26 @@ the circle) and the view leaves room for it, so it never covers a card.
 - Only on this browser: the map lives in localStorage, so the check-in shows where the map was made. Said in one line on
   the sheet.
 
+### As built (2026-11-29)
+
+- Lives at `/v3` (localStorage `thought-map-v3`), logic in `src/v3/checkin.ts`. Every Next step card gets
+  `check: { due }` = made + 3 days (older saved maps get one on load). Side-comment drafts are never asked about.
+- **Add to calendar** shows on a Next step card while it is selected, and beside each step under "Your next step" in the
+  summary. It downloads `did-it-happen.ics` (one event, 19:00–19:15 floating local time on the due day, lines folded at
+  75 octets) and says "Reminder saved for <weekday> 7 pm" for two seconds.
+- The sheet (centred white glass, the map dimmed and blurred behind it): small label **Three days ago you planned**, the
+  step on a green band, **Did it happen?**, buttons **Yes / Partly / Not yet**, footer "Only on this browser — your map is
+  saved here, not online." with **Later**.
+  - Yes / Partly → "What happened?" (placeholder "e.g. I asked him in the morning, and…") → **Add to my map**. Their words
+    become a fact at the right end of the spine, the step links to it, the map is laid out again with the cards' real
+    heights and fitted. Empty note → "Did it: “<step>” — yes".
+  - Not yet → "That’s okay. Want me to ask again in three days?" → **Ask again in 3 days** (due moves three days on) or
+    **Let it go** (answered as not-yet, never asked again).
+  - Later → closes; the step was already marked as asked today.
+- Demo: **Pretend 3 days passed** in the Demo menu (only once the map has a Next step) makes every step due and opens the
+  sheet; the note is prefilled with the story's real ending (`DEMO_OUTCOME`): "I asked him first thing. He said it’s been a
+  hard year, but he wants to keep me long term, and he’s giving me a raise."
+
 ## Out of scope
 Dark mode, the road and its motions, email / push reminders, accounts or sync, more than three personas, the
 "spread out the collected DE / Next cards" idea.
