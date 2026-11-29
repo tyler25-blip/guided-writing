@@ -27,4 +27,10 @@ const long = 'Of course you are tired after explaining yourself again and again 
 assert.equal(((await mapRoute(fake({ kind: 'DE', text: long, trap: 'reading his silence as a no' }), 'm', 'comment', ask)) as { text: string }).text, long)
 const no = (await mapRoute(fake({ kind: 'NEXT', text: 'You must tell him how tired you are.', trap: 'taking his silence as an answer' }), 'm', 'comment', ask)) as { failed: string[] }
 assert.ok(no.failed.some((x) => /advice/.test(x)))
+// the new voices: a cat, a schoolkid, and one the person describes (a name is needed; an unknown persona gets nothing)
+const fine = { kind: 'DE', text: 'Nothing in this room has changed tonight.', trap: 'living tomorrow before it comes' }
+for (const persona of ['cat', 'kid']) assert.equal(((await mapRoute(fake(fine), 'm', 'comment', { ...ask, persona })) as { text: string }).text, fine.text, persona)
+assert.equal(((await mapRoute(fake(fine), 'm', 'comment', { ...ask, persona: 'custom', custom: { name: 'My grandma', about: 'kind' } })) as { text: string }).text, fine.text)
+assert.equal(await mapRoute(fake(fine), 'm', 'comment', { ...ask, persona: 'custom', custom: { name: ' ', about: 'kind' } }), null)
+assert.equal(await mapRoute(fake(fine), 'm', 'comment', { ...ask, persona: 'toString' }), null)
 console.log('pacing ok')

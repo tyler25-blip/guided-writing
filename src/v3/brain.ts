@@ -4,7 +4,7 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { problems, replyProblems, saysCommon, trimmed } from './mapchecks.ts'
 import { isCrisis } from '../triggers.ts'
-import { commentProblems, PERSONAS, type Comment, type Persona } from './side.ts'
+import { cleanCustom, commentProblems, customVoice, PERSONAS, type Comment, type Preset } from './side.ts'
 
 type Msg = { role: 'you' | 'ai'; text: string; declined?: boolean; naming?: boolean }
 // The AI's private understanding, updated every turn. Never shown in the chat.
@@ -228,13 +228,15 @@ export async function mapRoute(client: Anthropic, model: string, path: string, b
       )
     }
     case 'comment': {
-      const p = PERSONAS[b.persona as Persona]
-      if (!p || !b.thought?.text || !b.fact?.text) return null
-      if (isCrisis(`${b.thought.text} ${b.fact.text}`)) return null // never comment on a risk disclosure
+      // a ready-made voice, or one the person described (name + a line about it, cut to length)
+      const custom = b.persona === 'custom' ? cleanCustom(b.custom) : null
+      const voice = custom ? customVoice(custom) : Object.keys(PERSONAS).includes(b.persona) ? PERSONAS[b.persona as Preset].voice : null
+      if (!voice || !b.thought?.text || !b.fact?.text) return null
+      if (isCrisis(`${b.thought.text} ${b.fact.text} ${custom ? `${custom.name} ${custom.about}` : ''}`)) return null // never comment on a risk disclosure
       const content = `What happened: "${String(b.fact.text).slice(0, 300)}"\nWhat they ${b.thought.kind === 'C' ? 'felt' : 'told themselves'}: "${String(b.thought.text).slice(0, 300)}"\nThe rest of their map, for context only:\n${((b.cards ?? []) as Card[]).slice(0, 20).map((c) => `- (${c.kind ?? '?'}) ${String(c.text).slice(0, 200)}`).join('\n')}`
       // lenient: after a failed rewrite, only hurtful words drop the comment (clinical, advice, judging); length and question marks are let through.
       // A dropped comment says why, for the AI report.
-      const c = await ask<Comment>(client, model, COMMENT(p.voice), content, S({ kind: { type: 'string', enum: ['DE', 'NEXT'] }, text: str, trap: str }), commentProblems, true)
+      const c = await ask<Comment>(client, model, COMMENT(voice), content, S({ kind: { type: 'string', enum: ['DE', 'NEXT'] }, text: str, trap: str }), commentProblems, true)
       if (!c) return { failed: ['the AI gave no answer'] }
       const hard = commentProblems(c).filter((x) => !/words|questions/.test(x))
       return hard.length ? { failed: hard, text: c.text, trap: c.trap } : c

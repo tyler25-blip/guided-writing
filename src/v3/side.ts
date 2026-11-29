@@ -2,8 +2,11 @@
 // The answer becomes a draft card (another way to see it, or a small next step) that is always marked as not the person's own words.
 import { problems } from './mapchecks.ts'
 
-export type Persona = 'friend' | 'philosopher' | 'scientist'
-export const PERSONAS: Record<Persona, { name: string; blurb: string; voice: string }> = {
+// the ready-made voices, plus 'custom': a voice the person describes themselves (a name and, optionally, a line about it)
+export type Preset = 'friend' | 'philosopher' | 'scientist' | 'cat' | 'kid'
+export type Persona = Preset | 'custom'
+export type Custom = { name: string; about: string }
+export const PERSONAS: Record<Preset, { name: string; blurb: string; voice: string }> = {
   friend: {
     name: 'Good friend',
     blurb: 'Warm and on your side. Names what is hard, then offers a gentler reading.',
@@ -19,8 +22,30 @@ export const PERSONAS: Record<Persona, { name: string; blurb: string; voice: str
     blurb: 'A calm detective: looks at the evidence and at other explanations.',
     voice: 'You are a calm scientist, like a detective: you weigh what is actually known against what is guessed, and point to one other explanation the facts also fit.',
   },
+  cat: {
+    name: 'A cat',
+    blurb: 'Unhurried, from the windowsill. Sees what is in the room tonight, not what might happen.',
+    voice: 'You are a cat who lives with them, watching from the windowsill: unhurried, curious, a little aloof, but fond of them. You only care about what is here now (the room, the warmth, dinner, who came home), so you gently notice how much of the worry lives in a future that has not happened. Speak plainly as the cat, without meowing or cat puns.',
+  },
+  kid: {
+    name: 'A schoolkid',
+    blurb: 'Eight years old and honest. Asks the simple thing grown-ups skip.',
+    voice: 'You are a curious eight-year-old in primary school: short sentences, everyday words a child knows, no big words. You kindly point at the one part of the thought that does not make sense to you, the plain question grown-ups forget to ask.',
+  },
 }
-export const sideLabel = (p: Persona) => `Side comment · ${PERSONAS[p].name}`
+export const MAX_NAME = 40
+export const MAX_ABOUT = 160
+// the person's own words, tidied: one line each, cut to length; no name → not a usable voice
+export function cleanCustom(c: Partial<Custom> | undefined | null): Custom | null {
+  const tidy = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n).trim() : '')
+  const name = tidy(c?.name, MAX_NAME)
+  return name ? { name, about: tidy(c?.about, MAX_ABOUT) } : null
+}
+// the voice line for the AI: the person chose this voice, so it keeps their words, but the usual rules (kind, no orders, plain words) still hold
+export const customVoice = (c: Custom) =>
+  `You are speaking as "${c.name}", a voice the person chose for this comment.${c.about ? ` They describe this voice as: "${c.about}".` : ''} See their map the way this voice would and keep its manner of speaking, while staying kind and on their side. If the voice would be harsh, mocking or would give orders, keep only its point of view and drop the harshness.`
+export const personaName = (p: Persona, custom?: Custom | null) => (p === 'custom' ? custom?.name || 'Your own voice' : PERSONAS[p].name)
+export const sideLabel = (p: Persona, custom?: Custom | null) => `Side comment · ${personaName(p, custom)}`
 
 export type Comment = { kind: 'DE' | 'NEXT'; text: string; trap: string }
 const CLINICAL = /\b(catastroph\w*|distortion\w*|rumination|ruminat\w*|anxiety disorder|depress\w*|trauma\w*|symptom\w*|black[- ]and[- ]white thinking|all[- ]or[- ]nothing( thinking)?|mind[- ]reading|fortune[- ]telling|emotional reasoning|cognitive (bias|distortion)\w*|labell?ing|overgeneraliz\w*|personaliz\w*|overthinking)\b/i
@@ -45,7 +70,7 @@ export function commentProblems(c: Comment): string[] {
   return [...out, ...more]
 }
 
-export type SideMeta = { persona: Persona; on: string; fact: string; trap: string; draft?: boolean }
+export type SideMeta = { persona: Persona; custom?: Custom; on: string; fact: string; trap: string; draft?: boolean } // custom = the voice the person described (persona 'custom')
 export type DraftCard = { id: string; text: string; kind: 'DE' | 'NEXT'; src: 'side'; side: SideMeta; x: number; y: number; stack: string[]; t: number }
 const uid = () => Math.random().toString(36).slice(2, 9)
 

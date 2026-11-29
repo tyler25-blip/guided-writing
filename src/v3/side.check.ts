@@ -1,8 +1,8 @@
 // node src/v3/side.check.ts
 import assert from 'node:assert/strict'
-import { commentProblems, draftCard, keepCard, PERSONAS, sideLabel } from './side.ts'
+import { cleanCustom, commentProblems, customVoice, draftCard, keepCard, MAX_ABOUT, MAX_NAME, PERSONAS, personaName, sideLabel } from './side.ts'
 
-assert.deepEqual(Object.keys(PERSONAS), ['friend', 'philosopher', 'scientist'])
+assert.deepEqual(Object.keys(PERSONAS), ['friend', 'philosopher', 'scientist', 'cat', 'kid'])
 assert.equal(sideLabel('philosopher'), 'Side comment · Philosopher')
 
 const ok = { kind: 'DE' as const, text: 'A talk tomorrow is a question, not an answer yet.', trap: 'reading his mind before he has said anything' }
@@ -29,4 +29,18 @@ assert.ok(commentProblems({ ...ok, text: 'He should have told you what it was ab
 assert.deepEqual(commentProblems({ ...ok, text: '“He must be done with me” treats one blank face as the whole answer.', trap: 'hearing “we have to talk” as “it’s over”' }), [])
 assert.deepEqual(commentProblems({ ...ok, text: 'The "should" in "I should have known" asks for a future you could not see.' }), [])
 assert.ok(commentProblems({ ...ok, text: '“I’m tired” is honest, so you must tell him.' }).length) // the order outside the quote still counts
+
+// your own voice: a name is needed, both fields are tidied to one line and cut to length; it is labelled with its name
+assert.equal(cleanCustom({ name: '  ', about: 'kind' }), null)
+assert.equal(cleanCustom(null), null)
+assert.deepEqual(cleanCustom({ name: ' My\n grandma ', about: undefined }), { name: 'My grandma', about: '' })
+const big = cleanCustom({ name: 'n'.repeat(99), about: 'a '.repeat(200) })!
+assert.ok(big.name.length <= MAX_NAME && big.about.length <= MAX_ABOUT)
+const gran = { name: 'My grandma', about: 'says it straight' }
+assert.equal(sideLabel('custom', gran), 'Side comment · My grandma')
+assert.equal(personaName('cat'), 'A cat')
+assert.ok(customVoice(gran).includes('"My grandma"') && customVoice(gran).includes('says it straight'))
+assert.ok(!customVoice({ name: 'Yoda', about: '' }).includes('describe this voice'))
+const own = keepCard(draftCard(ok, { persona: 'custom', custom: gran, on: 'b1', fact: 'a1' }, { x: 0, y: 0 }))
+assert.deepEqual(own.side?.custom, gran) // a kept card still says whose voice it was
 console.log('side ok')
