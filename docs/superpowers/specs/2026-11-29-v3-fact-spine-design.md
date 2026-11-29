@@ -92,6 +92,25 @@ the circle) and the view leaves room for it, so it never covers a card.
   a short "Couldn't comment right now" message, nothing added.
 - Demo (`/map?demo`): a scripted comment per persona for the demo cards; the explanation panel says what happened.
 
+### As built (2026-11-29)
+
+- Button **Side comment** in the top bar, on the map only, never during the guided walk or in the risk state, and only when
+  the map has at least one fact and one blue card. It also works after the summary (the map is otherwise read-only then).
+- Sheet, docked at the bottom like the walk's question box; the map is fitted into the room above it, so it never covers a card.
+  Step 1 title **Invite a side comment**, line "A second voice on your map. It is always marked, and stays a draft until you
+  keep it." and the three personas with their blurbs (`src/v3/side.ts` `PERSONAS`, wording as in the list above).
+  Step 2 "Tap a blue card and a fact on the map." with two slots, *Thought or feeling* and *What happened*; only facts and
+  blue cards can be tapped (the others fade to 40 %), tapping again clears a slot. **Comment** → *Thinking…*; on failure
+  "Couldn't comment right now." and **Try again**. × closes, Back returns to the personas.
+- Draft card: placed in the first free spot next to the thought (below, right, left, above, stepping outward, 24 px clear of
+  every card); dashed blue border, a pill tag **Side comment · <persona>** on its top edge, the text, then a muted line
+  **Noticed: <trap>**, then **Keep** / **Discard**. The line from the thought waits (dashed) until Keep. Kept cards keep the
+  tag and the Noticed line; their kind button is locked.
+- Data: `src: 'side'`, `side: { persona, on, fact, trap, draft? }` (`draft` dropped on Keep). The route lives in
+  `src/v3/brain.ts` (`comment`), not `src/map/`; the local server answers it at `/api/v3/`.
+- Summary: kept side comments get their own section **Side comments**, each line starting with the persona's name; drafts
+  never appear in the summary, and side cards are not counted as "the other way you found" or "your next step".
+
 ## Part 3 — three-day check-in ("Did it happen?", after Mezame)
 
 - Every Next step card records when it was made (`t` already exists) and gets **Add to calendar**: downloads a `.ics`
