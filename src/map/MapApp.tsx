@@ -257,6 +257,13 @@ export default function MapApp() {
     setAsking(false)
     setDemoMenu(false)
   }
+  // the demo is remembered with the map; this is the way out: an empty map with the real AI
+  const leaveDemo = () => {
+    restart()
+    setS(fresh())
+    setDemoMenu(false)
+    if (!getKey()) void hasServer().then((on) => on || setKeyOpen(true)) // no key and no local server: ask for a key right away
+  }
   const finish = () => (s.risk || s.cards.some((c) => c.kind === 'NEXT') ? end() : setAsking(true))
   return (
     <div className={`tm${s.phase === 'map' ? (talk ? ' talk-open' : '') : ' solo'}${panel ? ' has-panel' : ''}`}>
@@ -353,6 +360,9 @@ export default function MapApp() {
               ))}
               <button role="menuitem" onClick={() => (setDemoMenu(false), setCrisis(true))}>
                 Show crisis card
+              </button>
+              <button role="menuitem" onClick={leaveDemo} title="Start an empty map that talks to the real AI (your key, or this computer's server)">
+                Leave demo
               </button>
             </div>
           )}
