@@ -453,7 +453,7 @@ export default function MapApp() {
           </span>
         </div>
         {s.phase === 'layout' && <Layout s={s} set={set} done={() => setTalk(false)} />}
-        {s.phase === 'map' && <MapCanvas key={JSON.stringify(s.view)} s={s} set={set} risky={risky} onOpen={openSource} onPick={(c) => talk && openSource(c)} plan={plan} onFinish={(cards) => end(cards)} fitAll={fitAll} comment={comment} setComment={setComment} />}
+        {s.phase === 'map' && <MapCanvas key={JSON.stringify(s.view)} s={s} set={set} risky={risky} onOpen={openSource} onPick={(c) => talk && openSource(c)} plan={plan} onFinish={(cards) => (s.risk || cards.some((c) => c.kind === 'NEXT' && !c.side) ? end(cards) : setAsking(true))} fitAll={fitAll} comment={comment} setComment={setComment} />}
         {s.phase === 'map' && s.ended && !summary && (
           <button className="tm-pinned" onClick={openSummary} title="Open the summary">
             <span className="tm-tag">Tonight’s summary</span>
@@ -786,12 +786,14 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   const moved = useRef(false)
   const start = useRef({ x: 0, y: 0 })
   const added = useRef(new Set<string>()) // cards just created on the canvas, still to be sorted into a kind
-  const ro = s.ended // read-only after the summary
+  const ro = s.ended && !!s.risk // the map stays editable after the summary (Tyler, 2026-11-29); only a risk map stays locked
 
   // the guided walk: only the cards reached so far are on the map; the line into the newest card is dashed until the person confirms it
   const walk = !ro && plan && s.walk ? { ...s.walk, plan, st: stages(plan) } : null
   const other = walk && otherKind(walk.pick)
-  const shownIds = walk ? new Set([...plan!.path.slice(0, walk.step + 1), ...s.cards.filter((c) => (walk.pick && c.kind === walk.pick) || (other && walk.step >= walk.st.rest && c.kind === other)).map((c) => c.id)]) : null
+  // ending without a break (no circle, "Not quite" on the closing line, or "I'm not sure yet"): the ways out from the chat come out anyway
+  const noPick = !!walk && !walk.pick && walk.step >= plan!.path.length && (!plan!.close || walk.step > walk.st.pick)
+  const shownIds = walk ? new Set([...plan!.path.slice(0, walk.step + 1), ...s.cards.filter((c) => (walk.pick && c.kind === walk.pick) || (other && walk.step >= walk.st.rest && c.kind === other) || (noPick && (c.kind === 'DE' || c.kind === 'NEXT') && !c.side)).map((c) => c.id)]) : null
   if (shownIds)
     for (let grew = true; grew; ) {
       grew = false
@@ -1644,6 +1646,10 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
       </span>
     </>
   )
+  // no break chosen: point to the ways out they found in the chat (now on the map); with no step yet, the summary first asks for one
+  const ways = s.cards.filter((c) => (c.kind === 'DE' || c.kind === 'NEXT') && !c.side)
+  const wayOut = (text: string) =>
+    `${text} ${ways.some((c) => c.kind === 'DE') ? 'The other way you found in the chat is on the map too.' : ''}${ways.some((c) => c.kind === 'NEXT') ? ' So is your small step.' : ' Before the summary: one small thing you could do.'}`.replace(/\s+/g, ' ').trim()
   const [fix, setFix] = useState(false)
   const [fresh, setFresh] = useState(false) // writing "somewhere new"
   let body: React.ReactNode
@@ -1694,7 +1700,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
         </span>
       </>
     )
-  else if (!plan.close) body = end('That’s the map of tonight, in your own words.')
+  else if (!plan.close) body = end(wayOut('That’s the map of tonight, in your own words.'))
   else if (step === st.close && fresh) {
     const save = (t: string) => t.trim() && addNew(t.trim())
     body = (
@@ -1761,7 +1767,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
     const other = otherKind(walk.pick)
     const more = other && s.cards.find((c) => c.kind === other)
     const said = walk.pick === 'DE' ? 'Here’s the other way you found yourself. The circle is still there, but this line is broken.' : 'Here’s the small step you came up with. The circle is still there, but this line is broken.'
-    if (!walk.pick) body = end('That’s okay. Seeing the circle is already a step.')
+    if (!walk.pick) body = end(wayOut('That’s okay. Seeing the circle is already a step.'))
     else if (step === st.placed && more)
       body = (
         <>
