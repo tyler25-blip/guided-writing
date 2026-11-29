@@ -21,4 +21,8 @@ assert.equal(d.kind, 'DE')
 const k = keepCard(d)
 assert.equal(k.side?.draft, undefined) // kept: no longer a draft…
 assert.equal(k.side?.persona, 'scientist') // …but still marked as a side comment
+// the trap is held to the same rules as the text: plain words, no orders, no textbook labels
+for (const trap of ['you should not guess', 'overthinking', 'all-or-nothing thinking', 'fortune telling', 'emotional reasoning'])
+  assert.ok(commentProblems({ ...ok, trap }).length, trap)
+assert.ok(commentProblems({ ...ok, text: 'He should have told you what it was about.' }).length) // a bare should
 console.log('side ok')

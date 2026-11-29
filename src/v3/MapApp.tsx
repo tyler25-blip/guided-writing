@@ -200,7 +200,7 @@ export default function MapApp() {
   // the three-day check-in: one next step whose day has come, asked once a day (Part 3)
   const [checkin, setCheckin] = useState<null | { id: string; step: 'ask' | 'note' | 'notyet'; answer?: 'yes' | 'partly' }>(null)
   useEffect(() => {
-    if (s.phase !== 'map' || s.risk) return
+    if (s.phase !== 'map' || s.risk || s.walk) return
     const now = Date.now()
     const due = dueSteps(s.cards.filter((c) => !c.side?.draft), now)[0]
     if (!due) return
@@ -323,7 +323,7 @@ export default function MapApp() {
   }
   // end the map: log what the summary shows (for the back office), then show it
   const end = (cards: Card[] = s.cards) => {
-    const sum = summaryOf(cards, s.edges)
+    const sum = summaryOf(cards.filter((c) => !c.side), s.edges) // side comments are not the person's words: not in their summary
     set((p) => ({ ...p, ended: true, cards, walk: undefined }))
     logIt(set, { t: 'summary', restate: s.risk ? 'risk state: support text shown instead of a summary' : describe(sum), stuck: '', step: sum.next.join(' / ') })
     setAsking(false)
@@ -355,7 +355,7 @@ export default function MapApp() {
     setDemoMenu(false)
     setComment(null)
   }
-  const finish = () => (s.risk || s.cards.some((c) => c.kind === 'NEXT') ? end() : setAsking(true))
+  const finish = () => (s.risk || s.cards.some((c) => c.kind === 'NEXT' && !c.side) ? end() : setAsking(true))
   return (
     <div className={`tm${s.phase === 'map' ? (talk ? ' talk-open' : '') : ' solo'}${panel ? ' has-panel' : ''}`}>
       <aside className={`tm-left${talk || s.phase !== 'map' ? '' : ' shut'}`} aria-label="Conversation" style={s.phase === 'map' ? { width: paneW } : undefined}>
@@ -413,7 +413,7 @@ export default function MapApp() {
         {s.phase === 'map' && s.ended && !summary && (
           <button className="tm-pinned" onClick={openSummary} title="Open the summary">
             <span className="tm-tag">Tonight’s summary</span>
-            {s.risk ? '…' : summaryOf(s.cards, s.edges).names.join(' · ') || 'Open'}
+            {s.risk ? '…' : summaryOf(s.cards.filter((c) => !c.side), s.edges).names.join(' · ') || 'Open'}
           </button>
         )}
         {s.phase === 'map' && (
@@ -455,7 +455,7 @@ export default function MapApp() {
                   {{ chat: 'Start chat', laid: 'Map — guided walk', summary: 'Summary' }[to]}
                 </button>
               ))}
-              <button role="menuitem" disabled={s.phase !== 'map' || !s.cards.some((c) => c.kind === 'NEXT' && !c.side?.draft)} onClick={pretend}>
+              <button role="menuitem" disabled={s.phase !== 'map' || !!s.walk || !s.cards.some((c) => c.kind === 'NEXT' && !c.side?.draft)} onClick={pretend}>
                 Pretend 3 days passed
               </button>
               <button role="menuitem" onClick={() => (setDemoMenu(false), setCrisis(true))}>
@@ -753,7 +753,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   const breakAt = (edge: string, pick: 'DE' | 'NEXT') => {
     // the line they chose is cut; the ways out keep their places on the spine
     walkTo({ step: walk!.st.placed, pick }, (st) => arrange({ ...st, edges: st.edges.map((e) => (e.id === edge ? { ...e, by: undefined, cut: true } : st.cards.find((c) => c.id === e.to)?.kind === pick ? { ...e, by: undefined } : e)) }, hLay))
-    if (pick === 'NEXT' && !s.cards.some((c) => c.kind === 'NEXT')) setBreaking(edge) // no step from the chat yet: write one now
+    if (pick === 'NEXT' && !s.cards.some((c) => c.kind === 'NEXT' && !c.side)) setBreaking(edge) // no step from the chat yet: write one now
   }
   const leave = () => walkTo(undefined) // the free map: every card, every tool
   // the summary right after the walk: only the cards the walk brought out stay on the map
@@ -1139,7 +1139,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   const picking = !!comment && comment.step !== 'persona' // the map is in picking mode: cards are chosen, not moved or edited
   const canPick = (c: Card) => !c.side && (c.kind === 'A' || c.kind === 'B' || c.kind === 'C')
   const pickCard = (c: Card) => {
-    if (comment?.step !== 'pick' || !canPick(c)) return
+    if ((comment?.step !== 'pick' && comment?.step !== 'error') || !canPick(c)) return
     setComment(c.kind === 'A' ? { ...comment, fact: comment.fact === c.id ? undefined : c.id } : { ...comment, on: comment.on === c.id ? undefined : c.id })
   }
   // as the panel opens, the cards are fitted into the room above it (the panel never covers a card)
@@ -1161,13 +1161,19 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     }
     return { x: o.x, y: Math.max(...others.map((b) => b.y + b.h)) + 60 }
   }
+  const asking = useRef(0)
+  useEffect(() => {
+    if (!comment) asking.current++ // the panel was closed
+  }, [comment])
   const runComment = async () => {
     const on = comment?.on ? find(comment.on) : undefined
     const fact = comment?.fact ? find(comment.fact) : undefined
     if (!comment?.persona || !on || !fact) return
     const persona = comment.persona
+    const ticket = ++asking.current // a panel closed (or a new request) while the AI thinks: its answer is dropped
     setComment({ ...comment, step: 'thinking' })
     const c = s.demo ? demoComment(persona) : await ai<Comment>('comment', { persona, thought: { text: on.text, kind: on.kind }, fact: { text: fact.text }, cards: s.cards.filter((x) => !x.side?.draft).map((x) => ({ text: x.text, kind: x.kind })) })
+    if (ticket !== asking.current) return
     if (!c) return setComment({ ...comment, step: 'error' })
     const w = wOf({ text: c.text, kind: c.kind })
     const dh = cardSize(c.text, c.kind).h + 70 // the tag, the "Noticed" line and Keep / Discard
@@ -1182,7 +1188,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     const [x1, y1] = [x0 + b.clientWidth / view.z, y0 + b.clientHeight / view.z]
     if (d.x < x0 || d.y < y0 || d.x + w > x1 || d.y + dh > y1) setView(fitView([...shown.map(boxOf), { x: d.x, y: d.y, w, h: dh }], b.clientWidth, b.clientHeight, 60, 1))
   }
-  const keepSide = (id: string) => set((st) => ({ ...st, cards: st.cards.map((c) => (c.id === id ? { ...keepCard(c), t: Date.now() } : c)), edges: st.edges.map((e) => (e.to === id ? { ...e, by: undefined } : e)) }))
+  const keepSide = (id: string) => set((st) => ({ ...st, cards: st.cards.map((c) => (c.id === id ? { ...keepCard(c), t: Date.now(), check: c.kind === 'NEXT' ? checkFor(Date.now()) : undefined } : c)), edges: st.edges.map((e) => (e.to === id ? { ...e, by: undefined } : e)) }))
 
   // one gap hint at a time, from the program: a feeling nothing leads into; a line straight from what happened to a feeling
   // the hint about the newest card or line comes first; a card that lies in a pile gets its hint to the left of the pile, clear of the pile label
@@ -1319,7 +1325,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             key={c.id}
             data-card={c.id}
             ref={(el) => void (el ? refs.current.set(c.id, el) : refs.current.delete(c.id))}
-            className={`tm-card tm3-card is-${c.kind ?? 'none'}${walk && ((walk.step < walk.plan.path.length && c.id === walk.plan.path[walk.step]) || (walk.step === walk.st.rest && c.kind === other)) ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && comment!.step === 'pick' ? ' is-pickable' : ' is-unpickable') : ''}${picking && (comment!.on === c.id || comment!.fact === c.id) ? ' is-picked' : ''}`}
+            className={`tm-card tm3-card is-${c.kind ?? 'none'}${walk && ((walk.step < walk.plan.path.length && c.id === walk.plan.path[walk.step]) || (walk.step === walk.st.rest && c.kind === other)) ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${picking && (comment!.on === c.id || comment!.fact === c.id) ? ' is-picked' : ''}`}
             style={{ left: c.x, top: c.y, width: wOf(c) }}
             onPointerDown={(e) => {
               if (editCard === c.id || (e.target as HTMLElement).closest('button,input')) return
@@ -1370,7 +1376,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
                 )}
               </>
             )}
-            {sel === c.id && c.kind === 'NEXT' && !c.side?.draft && editCard !== c.id && <CalButton card={c} />}
+            {sel === c.id && c.kind === 'NEXT' && !c.side?.draft && !c.check?.done && editCard !== c.id && <CalButton card={c} />}
             {c.kind === 'C' && (
               <span className="tm-names">
                 {(c.names ?? []).map((n) => (
@@ -1494,8 +1500,9 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
 // inviting a side comment: the persona first, then a thought or feeling and a fact on the map
 function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State; set: (c: Commenting | null) => void; run: () => void; at: React.CSSProperties }) {
   const text = (id?: string) => s.cards.find((c) => c.id === id)?.text
+  const busy = comment.step === 'thinking'
   const close = (
-    <button className="tm-quiet tm3-close" aria-label="Close" onClick={() => set(null)}>
+    <button className="tm-quiet tm3-close" aria-label="Close" disabled={busy} onClick={() => set(null)}>
       ×
     </button>
   )
@@ -1540,7 +1547,7 @@ function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State
             {comment.step === 'thinking' ? 'Thinking…' : comment.step === 'error' ? 'Try again' : 'Comment'}
           </button>
         )}
-        <button className="tm-quiet" onClick={() => set({ step: 'persona' })}>
+        <button className="tm-quiet" disabled={busy} onClick={() => set({ step: 'persona' })}>
           Back
         </button>
       </span>
@@ -1931,7 +1938,7 @@ function Summary({ s, close }: { s: State; close: () => void }) {
                 {next.map((c) => (
                   <span key={c.id} className="tm3-nextrow">
                     <p>{c.text}</p>
-                    <CalButton card={c} />
+                    {!c.check?.done && <CalButton card={c} />}
                   </span>
                 ))}
               </section>

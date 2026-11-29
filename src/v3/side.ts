@@ -23,8 +23,9 @@ export const PERSONAS: Record<Persona, { name: string; blurb: string; voice: str
 export const sideLabel = (p: Persona) => `Side comment · ${PERSONAS[p].name}`
 
 export type Comment = { kind: 'DE' | 'NEXT'; text: string; trap: string }
-const CLINICAL = /\b(catastroph\w*|distortion\w*|rumination|ruminat\w*|anxiety disorder|depress\w*|trauma\w*|symptom\w*|black[- ]and[- ]white thinking|mind[- ]reading|overgeneraliz\w*|personaliz\w*)\b/i
-const ADVICE = /\b(you should|you must|you need to|i recommend|you have to)\b/i
+const CLINICAL = /\b(catastroph\w*|distortion\w*|rumination|ruminat\w*|anxiety disorder|depress\w*|trauma\w*|symptom\w*|black[- ]and[- ]white thinking|all[- ]or[- ]nothing( thinking)?|mind[- ]reading|fortune[- ]telling|emotional reasoning|cognitive (bias|distortion)\w*|labell?ing|overgeneraliz\w*|personaliz\w*|overthinking)\b/i
+// no orders at all, in either field: not even a bare should / must ("he should have told you", "it must be about…")
+const ADVICE = /\b(should|must|ought to|you need to|you have to|i (strongly )?(recommend|suggest|advise))\b/i
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length
 
 // Plain words only: the trap is named the way a friend would say it ("reading his mind before he has said anything"), never as a clinical label.
@@ -35,10 +36,10 @@ export function commentProblems(c: Comment): string[] {
   if (!c.trap.trim()) out.push('empty trap')
   if (words(c.trap) > 15) out.push('trap over 15 words')
   if (CLINICAL.test(c.text) || CLINICAL.test(c.trap)) out.push('clinical or analysis word')
-  if (ADVICE.test(c.text)) out.push('advice word')
+  if (ADVICE.test(c.text) || ADVICE.test(c.trap)) out.push('advice word')
   if (c.kind !== 'DE' && c.kind !== 'NEXT') out.push('bad kind')
   // the shared checks again (judging the person, too many questions); skip what is already reported above
-  const more = problems(c.text, { maxQ: 1 }).filter((p) => !(p.startsWith('strong advice') && out.includes('advice word')) && !((p.startsWith('clinical') || p.startsWith('analysis')) && out.includes('clinical or analysis word')))
+  const more = [...problems(c.text, { maxQ: 1 }), ...problems(c.trap, { maxQ: 0 })].filter((p) => !(p.startsWith('strong advice') && out.includes('advice word')) && !((p.startsWith('clinical') || p.startsWith('analysis')) && out.includes('clinical or analysis word')))
   return [...out, ...more]
 }
 
