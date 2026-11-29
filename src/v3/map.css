@@ -223,7 +223,8 @@
 /* Thought / Felt: a blue band rising from the bottom */
 .tm-card.is-B, .tm-card.is-C { background: linear-gradient(180deg, rgba(255, 255, 255, 0) 16.3%, rgba(236, 242, 247, 0.38) 50.5%, #CDE6FC 78.4%, var(--band-thought) 100%); }
 /* Another way: amber band */
-.tm-card.is-DE { background: linear-gradient(180deg, rgba(255, 255, 255, 0.02) 16.3%, rgba(244, 246, 241, 0.37) 50.5%, rgba(248, 239, 214, 0.55) 78.4%, var(--band-another) 100%); }
+/* (Figma's stops, rgba(244,246,241,.37) / rgba(248,239,214,.55) over #FAD990, let the blue sky through the pale yellow and it read green: the middle is a near-opaque cream, then a warm amber) */
+.tm-card.is-DE { background: linear-gradient(180deg, rgba(255, 255, 255, 0.02) 16.3%, rgba(255, 244, 228, 0.68) 50.5%, rgba(251, 221, 165, 0.88) 78.4%, #F8CB7A 100%); }
 /* Next step: green band */
 .tm-card.is-NEXT { background: linear-gradient(180deg, rgba(255, 255, 255, 0) 16.3%, rgba(241, 249, 235, 0.54) 50.5%, rgba(241, 249, 234, 0.82) 78.8%, rgba(196, 232, 143, 0.94) 100%);
   box-shadow: 0 10px 20px rgba(193, 253, 201, 0.1), 0 2px 8px rgba(6, 74, 122, 0.06); }

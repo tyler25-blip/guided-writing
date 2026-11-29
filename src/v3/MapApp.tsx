@@ -904,6 +904,9 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
     return () => removeEventListener('keydown', key)
   })
 
+  // the arrowhead's outer point, in marker units: the chevron M 0 1 L 7 4 L 0 7 stroked 1.4 wide with a mitred join reaches 0.7 / sin(atan(3/7)) past its vertex (7, 4).
+  // That point (not the vertex) sits on the line's end, so the tip touches the card's edge: before, the vertex did, and the tip went under the card (and was clipped at the viewBox edge)
+  const ARROW_TIP = 7 + (0.7 * Math.sqrt(58)) / 3
   // every line is a soft curve between the two cards as they lie now (spine.ts `curve`), worked out at each render
   const boxOf = (c: Card): Box => ({ x: c.x, y: c.y, w: wOf(c), h: hOf(c.id) })
   const pathOf = (x: Edge) => curve(boxOf(card(x.from)), boxOf(card(x.to)))
@@ -1044,7 +1047,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
         <svg className="tm3-lines" width="6000" height="6000" viewBox="-2000 -2000 6000 6000">
           <defs>
             {(['', '-loop'] as const).map((k) => (
-              <marker key={k} id={`tm3-arrow${k}`} className={`tm3-arrow${k}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <marker key={k} id={`tm3-arrow${k}`} className={`tm3-arrow${k}`} viewBox="0 0 8 8" refX={ARROW_TIP} refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse" overflow="visible">
                 <path d="M 0 1 L 7 4 L 0 7" fill="none" strokeWidth="1.4" />
               </marker>
             ))}
