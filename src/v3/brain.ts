@@ -4,6 +4,7 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { problems, replyProblems, saysCommon, trimmed } from './mapchecks.ts'
 import { isCrisis } from '../triggers.ts'
+import { commentProblems, PERSONAS, type Comment, type Persona } from './side.ts'
 
 type Msg = { role: 'you' | 'ai'; text: string; declined?: boolean; naming?: boolean }
 // The AI's private understanding, updated every turn. Never shown in the chat.
@@ -57,6 +58,14 @@ question: ONE short guiding question (under 30 words) that names this link in th
 when_example: a short example for the "When" field (under 10 words, a moment, e.g. "it's 11 pm and I'm still replaying it"), shown greyed as a placeholder.
 will_example: a short example for the "I will" field (under 12 words, first person, e.g. "write the one open item on a card and close the laptop"). Both must fit their situation.
 No advice beyond that, no "should".
+${NEVER}`
+
+const COMMENT = (voice: string) => `${voice}
+The person invited you to leave ONE side comment on their thought map. They chose one thing they told themselves or felt, and one thing that happened. Comment only on those, in your voice, in at most 30 words, speaking to them as "you".
+Return:
+kind: "DE" if your comment is another way to see the thought; "NEXT" if it is one small, concrete thing they could do soon (in their hands, phrased as an option, never an order).
+text: the comment itself.
+trap: in plain everyday words (at most 15 words), the thinking trap you noticed between what happened and what they told themselves, e.g. "reading his mind before he has said anything", "turning one time into always". Never a clinical or textbook label.
 ${NEVER}`
 
 const S = (props: Record<string, unknown>) => ({ type: 'object', additionalProperties: false, required: Object.keys(props), properties: props })
@@ -205,6 +214,13 @@ export async function mapRoute(client: Anthropic, model: string, path: string, b
         S({ question: str, when_example: str, will_example: str }),
         (o) => [...problems(o.question, { maxWords: 35, maxQ: 1, noCommon: true }), ...problems(o.when_example, { maxWords: 12, maxQ: 0 }), ...problems(o.will_example, { maxWords: 14, maxQ: 0 })],
       )
+    }
+    case 'comment': {
+      const p = PERSONAS[b.persona as Persona]
+      if (!p || !b.thought?.text || !b.fact?.text) return null
+      if (isCrisis(`${b.thought.text} ${b.fact.text}`)) return null // never comment on a risk disclosure
+      const content = `What happened: "${String(b.fact.text).slice(0, 300)}"\nWhat they ${b.thought.kind === 'C' ? 'felt' : 'told themselves'}: "${String(b.thought.text).slice(0, 300)}"\nThe rest of their map, for context only:\n${((b.cards ?? []) as Card[]).slice(0, 20).map((c) => `- (${c.kind ?? '?'}) ${String(c.text).slice(0, 200)}`).join('\n')}`
+      return ask<Comment>(client, model, COMMENT(p.voice), content, S({ kind: { type: 'string', enum: ['DE', 'NEXT'] }, text: str, trap: str }), commentProblems)
     }
   }
   throw new Error('unknown map route')
