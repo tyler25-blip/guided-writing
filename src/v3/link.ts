@@ -47,7 +47,7 @@ export async function ai<T>(path: string, body: unknown): Promise<T | null> {
       return (await mapRoute(client, MODEL, path, body)) as T
     }
     if (await hasServer()) {
-      const r = await fetch(`${import.meta.env.BASE_URL}api/map/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      const r = await fetch(`${import.meta.env.BASE_URL}api/v3/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
       return r.ok ? ((await r.json()) as T) : null
     }
     dispatchEvent(new Event(NEED_KEY))
