@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { cleanCustom, commentProblems, customVoice, draftCard, keepCard, MAX_ABOUT, MAX_NAME, PERSONAS, personaName, sideLabel } from './side.ts'
 
-assert.deepEqual(Object.keys(PERSONAS), ['friend', 'philosopher', 'scientist', 'cat', 'kid'])
+assert.deepEqual(Object.keys(PERSONAS), ['friend', 'philosopher', 'cat', 'kid'])
 assert.equal(sideLabel('philosopher'), 'Side comment · Philosopher')
 
 const ok = { kind: 'DE' as const, text: 'A talk tomorrow is a question, not an answer yet.', trap: 'reading his mind before he has said anything' }
@@ -43,4 +43,5 @@ assert.ok(customVoice(gran).includes('"My grandma"') && customVoice(gran).includ
 assert.ok(!customVoice({ name: 'Yoda', about: '' }).includes('describe this voice'))
 const own = keepCard(draftCard(ok, { persona: 'custom', custom: gran, on: 'b1', fact: 'a1' }, { x: 0, y: 0 }))
 assert.deepEqual(own.side?.custom, gran) // a kept card still says whose voice it was
+assert.equal(personaName('scientist' as never), 'Scientist') // a retired voice on an older saved map still has a name
 console.log('side ok')
