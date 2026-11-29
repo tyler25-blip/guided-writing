@@ -4,8 +4,12 @@ Date: 2026-11-29 · Branch: `feat/v3-fact-spine` · Scope: `/map` only.
 Design source: Figma "Thought-Map-Design", frame `310:4587` (file `gOyP1yjBR6fme0R6a9GuCB`), plus two reference images
 (a light health app with a blue sky gradient; a `#1A73E8` glass swatch at 11% / 57% / 100% opacity).
 
-Feel: professional, clean, trustworthy — a calm clinic, not a night sky. This **replaces** the 2026-11-15 dark mode and
-road map (`2026-11-15-dark-road-panel-design.md`); that spec stays as history.
+Feel: professional, clean, trustworthy — a calm clinic, not a night sky.
+
+**v2 is kept, v3 stands on its own.** The current dark road map stays exactly as it is at `/map` (tagged `v2-dark-road`).
+v3 is a separate copy at `/v3` (code in `src/v3/`, its own localStorage key `thought-map-v3`), starting from the same
+demo story (the dinner nobody invited them to) and the same chat; only the look and the map change. Nothing in
+`src/map/` is edited. Which one the public site opens on is decided when v3 is done.
 
 Three parts, built in this order (each one its own plan → PR): **1. look + fact spine** (the ground the other two stand
 on), **2. side comments**, **3. three-day check-in**.
@@ -16,7 +20,7 @@ on), **2. side comments**, **3. three-day check-in**.
 | --- | --- |
 | Theme | Light only. Dark mode and the dark tokens are removed from `/map`. |
 | Map structure | Facts (A, "What happened") form one fixed horizontal line through the middle, in the order they happened. Every other card grows above or below it. |
-| Above or below | Not by kind: cards alternate above / below in the order they were made, to keep the map balanced (designer's choice). A card sits over the fact it hangs from. |
+| Above or below | Thought / Felt cards alternate above / below in the order they were made, to keep the map balanced (designer's choice); each sits over the fact it hangs from. Another way cards always fan out below (Figma); Next steps sit in a column at the right end. |
 | Loops | No ring. A loop is a thought/feeling that leads back to a later fact; it is drawn as a curved line between the cards (still detected by `loops()` in `graph.ts`). |
 | Road | Removed: no thick gradient road, no current, no entry/exit. Lines are thin dark-blue curves with a small arrowhead (Figma). |
 | "Blue cards" | Thought (B) and Felt (C): both are blue-gradient glass cards in Figma. |
@@ -55,17 +59,17 @@ on), **2. side comments**, **3. three-day check-in**.
 - Non-fact cards stay draggable; the spine never moves.
 
 ### Guided walk (`walk.ts`)
-- The walk follows the spine left to right, showing each fact and then the cards that hang from it.
+- The walk keeps its order and questions (the story's order, as in v2); only where the cards land changes.
 - "Where to break it": the person picks a line in the loop (as today); "see it another way" adds a DE under that
   thought's fact, "do something different" adds a Next step at the right end. The ring-flip, road-exit and summary
   light walk go away; Summary fits the whole map and opens the sheet (a simple fade is enough).
-- **Tell 林育靖 before merging:** this rewrites his layout (`flow.ts`, `place.ts`) and the "close the loop" step.
+- **Tell 林育靖 before merging:** v3 replaces his layout (`flow.ts`) and ring with the spine (his v2 code is not touched).
 
 ### Checks
-- New `flow.check.ts` cases: facts in one row in order; alternation above/below; DE under its fact; Next step column at
+- New `spine.check.ts` (replacing `flow.check.ts` in v3): facts in one row in order; alternation above/below; DE under its fact; Next step column at
   the right; loop curve exists when `loops()` finds one; no card overlaps another.
-- `walk.check.ts`: walk order along the spine; both break choices.
-- Old ring/road checks (`road.check.ts`, ring parts of `flow.check.ts`) are removed with the code they test.
+- `walk.check.ts` stays as it is (the walk logic is unchanged).
+- In `src/v3/` the ring/road code and its checks (`flow.ts`, `road.ts`, `Road.tsx`) are removed; `src/map/` keeps them.
 
 ## Part 2 — side comments (邊欄評論)
 
