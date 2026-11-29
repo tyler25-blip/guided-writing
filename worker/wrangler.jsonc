@@ -1,0 +1,9 @@
+// Thought map v3 study backend: participants' maps (with consent) → D1; researchers read them with one password.
+// Deploy: npx wrangler@4.169.1 deploy (after `d1 create`, `d1 execute --remote --file schema.sql`, `secret put RESEARCH_PASSWORD`).
+{
+  "name": "thought-map-study",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "thought-map-study", "database_id": "REPLACE_AFTER_D1_CREATE" }],
+  "observability": { "enabled": true }
+}

@@ -4,10 +4,12 @@
 // so a later cloud source (sessions uploaded by participants) only adds entries to the picker.
 import { useEffect, useState } from 'react'
 import { KEY, type Msg, type State } from './MapApp.tsx'
+import { CLOUD, getCloud, listCloud, type CloudRow } from './cloud.ts'
 import { cardsLog, offeredAt, rounds, type Round } from './report.ts'
 import './report.css'
 
-type Source = { id: string; label: string; state: State | null }
+type Source = { id: string; label: string; state: State | null; cloud?: CloudRow }
+const PW = 'thought-map-v3-research-pw' // sessionStorage only: gone when the tab closes
 const KIND: Record<string, string> = { A: 'What happened', B: 'Thought', C: 'Felt', DE: 'Another way', NEXT: 'Next step' }
 const HAVE = ['A', 'B', 'C', 'DE'] as const
 const STUCK: Record<string, string> = {
@@ -34,12 +36,38 @@ export default function Report() {
   const [live, setLive] = useState<State | null>(readLive)
   const [files, setFiles] = useState<Source[]>([])
   const [pick, setPick] = useState('live')
+  // the study cloud: every participant who agreed, listed after the researcher password
+  const [pw, setPw] = useState(() => sessionStorage.getItem(PW) ?? '')
+  const [rows, setRows] = useState<CloudRow[] | null>(null)
+  const [cloudMsg, setCloudMsg] = useState('')
+  const [loaded, setLoaded] = useState<Record<string, State>>({})
+  const connect = async (p = pw) => {
+    setCloudMsg('Connecting…')
+    const r = await listCloud(p)
+    if (r === 'password') return (setRows(null), setCloudMsg('Wrong password.'))
+    if (r === 'offline') return (setRows(null), setCloudMsg(CLOUD ? 'Could not reach the study server.' : 'No study server is set up yet.'))
+    sessionStorage.setItem(PW, p)
+    setRows(r)
+    setCloudMsg(`${r.length} shared ${r.length === 1 ? 'map' : 'maps'}`)
+  }
+  useEffect(() => {
+    if (sessionStorage.getItem(PW)) void connect(sessionStorage.getItem(PW)!)
+  }, [])
+  const choose = async (x: Source) => {
+    setPick(x.id)
+    if (x.cloud && !loaded[x.id]) {
+      const st = await getCloud(pw, x.cloud.id)
+      if (st) setLoaded((p) => ({ ...p, [x.id]: st }))
+      else setCloudMsg('Could not load that map.')
+    }
+  }
   useEffect(() => {
     const on = (e: StorageEvent) => e.key === KEY && setLive(readLive())
     addEventListener('storage', on)
     return () => removeEventListener('storage', on)
   }, [])
-  const sources: Source[] = [{ id: 'live', label: 'This browser (live)', state: live }, ...files]
+  const cloudSources: Source[] = (rows ?? []).map((r) => ({ id: `cloud-${r.id}`, label: `${r.name} · ${new Date(r.updated).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`, state: loaded[`cloud-${r.id}`] ?? null, cloud: r }))
+  const sources: Source[] = [{ id: 'live', label: 'This browser (live)', state: live }, ...files, ...cloudSources]
   const cur = sources.find((x) => x.id === pick) ?? sources[0]
   const openFiles = async (list: FileList | null) => {
     const added: Source[] = []
@@ -80,17 +108,23 @@ export default function Report() {
       </header>
       <div className="rp-body">
         <nav className="rp-list" aria-label="Sessions">
+          <form className="rp-cloud" onSubmit={(e) => (e.preventDefault(), void connect())}>
+            <span className="rp-tag">Study participants</span>
+            <input type="password" autoComplete="current-password" placeholder="Researcher password" aria-label="Researcher password" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <button disabled={!pw}>{rows ? 'Refresh' : 'Connect'}</button>
+            {cloudMsg && <small>{cloudMsg}</small>}
+          </form>
           <span className="rp-tag">Sessions</span>
           {sources.map((x) => (
-            <button key={x.id} className={x.id === cur.id ? 'on' : ''} aria-current={x.id === cur.id} onClick={() => setPick(x.id)}>
+            <button key={x.id} className={x.id === cur.id ? 'on' : ''} aria-current={x.id === cur.id} onClick={() => void choose(x)}>
               <b>{x.label}</b>
               <small>
-                {x.state ? `${rounds(x.state).length} rounds${x.state.demo ? ' · demo' : ''}${when(x.state) ? ` · ${when(x.state)}` : ''}` : 'nothing saved yet'}
+                {x.cloud && !x.state ? 'shared map · click to load' : x.state ? `${rounds(x.state).length} rounds${x.state.demo ? ' · demo' : ''}${when(x.state) ? ` · ${when(x.state)}` : ''}` : 'nothing saved yet'}
               </small>
             </button>
           ))}
         </nav>
-        <main className="rp-main">{cur.state ? <Session s={cur.state} /> : <p className="rp-empty">No v3 chat saved in this browser yet. Open /v3 (or /v3?demo), talk for a few turns, and this page fills in as you go.</p>}</main>
+        <main className="rp-main">{cur.state ? <Session s={cur.state} /> : cur.cloud ? <p className="rp-empty">Loading {cur.cloud.name}’s map…</p> : <p className="rp-empty">No v3 chat saved in this browser yet. Open /v3 (or /v3?demo), talk for a few turns, and this page fills in as you go.</p>}</main>
       </div>
     </div>
   )

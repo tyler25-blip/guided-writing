@@ -16,6 +16,9 @@ import { answerCard, checkFor, DAY, dueSteps, icsFor, markAsked, snooze, type Ch
 import { draftCard, keepCard, PERSONAS, sideLabel, type Comment, type Persona, type SideMeta } from './side.ts'
 import { ai, getKey, hasServer, NEED_KEY, setDemo, setKey } from './link.ts'
 import { describe, feels, fitView, freeSpot, freeSpotLinked, guessKind, LABEL, optionsFor, segments, summaryOf, tidyPiles, zoomAt, layered, type Kind, type Piles, type View } from './place.ts'
+import { getConsent, newSid, saveConsent, upload, type Consent } from './cloud.ts'
+import { file as fileMap, open as openOld, readHistory, writeHistory } from './history.ts'
+import { ConsentModal, HistoryPanel, SharePanel } from './Study.tsx'
 import './map.css'
 
 type Src = 'you' | 'ai' | 'side' // 'ai' only exists in older saved maps; 'side' = a side comment the person invited (Part 2), never their own words
@@ -44,7 +47,7 @@ export type Log =
 // spreadAt: how many messages had been sent when the cards were made; areas: column titles; mode: how the person chose to arrange
 // demo: the scripted story (/map?demo), demoStep: the next script line; piles: where the piles lie (manual layout); view: pan and zoom
 // walk: the guided map is running (step = its stage, see walk.ts); pick = where the person chose to break the circle; hint = how much help closing the circle has taken so far; added = they already wrote "somewhere new" once (one is the limit, so this step always ends); via = a card they added beside another and then tapped: the open line now starts from it
-export type State = { phase: Phase; msgs: Msg[]; cards: Card[]; edges: Edge[]; ended: boolean; mode?: 'auto' | 'manual'; risk?: boolean; log?: Log[]; spreadAt?: number; areas?: { name: string; x: number; y: number }[]; demo?: boolean; demoStep?: number; piles?: Piles; view?: View; walk?: { step: number; pick?: 'DE' | 'NEXT'; hint?: Hint; added?: boolean; via?: string } }
+export type State = { sid?: string; phase: Phase; msgs: Msg[]; cards: Card[]; edges: Edge[]; ended: boolean; mode?: 'auto' | 'manual'; risk?: boolean; log?: Log[]; spreadAt?: number; areas?: { name: string; x: number; y: number }[]; demo?: boolean; demoStep?: number; piles?: Piles; view?: View; walk?: { step: number; pick?: 'DE' | 'NEXT'; hint?: Hint; added?: boolean; via?: string } }
 export const KEY = 'thought-map-v3'
 type Set = (f: (s: State) => State) => void
 type Entry = Log extends infer L ? (L extends Log ? Omit<L, 'at'> : never) : never
@@ -58,14 +61,14 @@ const PICK_H = 300
 // the short kind tag on a card (the design system's tags); LABEL stays the long name in menus and row labels
 const TAG: Record<Kind, string> = { A: 'What happened', B: 'Thought', C: 'Felt', DE: 'Another way', NEXT: 'Next step' }
 const uid = () => Math.random().toString(36).slice(2, 9)
-const fresh = (): State => ({ phase: 'chat', msgs: [], cards: [], edges: [], ended: false })
+const fresh = (): State => ({ sid: newSid(), phase: 'chat', msgs: [], cards: [], edges: [], ended: false }) // sid: this map's id in the study cloud and the history
 // /map?demo opens the scripted story, fresh; the address is tidied after the first render so a reload keeps going from the saved state
 const ENTER_DEMO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo')
 const load = (): State => {
   if (ENTER_DEMO) return { ...fresh(), demo: true, demoStep: 0 }
   try {
     const st: State = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
-    return { ...st, cards: dated(st.cards) }
+    return { ...st, sid: st.sid ?? newSid(), cards: dated(st.cards) }
   } catch {
     return fresh()
   }
@@ -181,6 +184,17 @@ export default function MapApp() {
   useEffect(() => {
     localStorage.setItem(KEY, JSON.stringify(s))
   }, [s])
+  // the study: consent on first visit; with it, the map is uploaded about 2 s after each change (never the demo)
+  const [consent, setConsent] = useState<Consent | null>(getConsent)
+  const keepConsent = (c: Consent) => (saveConsent(c), setConsent(c))
+  const [sharePop, setSharePop] = useState(false)
+  const [hist, setHist] = useState(false)
+  useEffect(() => {
+    if (!consent?.share || s.demo || !s.sid || !s.msgs.length) return
+    const sid = s.sid
+    const t = setTimeout(() => void upload(sid, consent.name, s).then((ok) => ok && !consent.sids.includes(sid) && keepConsent({ ...consent, sids: [...consent.sids, sid] })), 2000)
+    return () => clearTimeout(t)
+  }, [s, consent])
   // a next step made anywhere (the chat's cards, the walk, a loop line, a kept side comment) gets its check-in date
   if (undated(s.cards)) setS((p) => ({ ...p, cards: dated(p.cards) })) // adjusting state while rendering, before anything is drawn
   useEffect(() => {
@@ -313,7 +327,20 @@ export default function MapApp() {
     return () => removeEventListener(NEED_KEY, on)
   }, [])
   const say = (t: string) => (setToast(t), setTimeout(() => setToast(''), 2200))
-  const restart = () => (setComment(null), setS(s.demo ? demoState('chat') : fresh()), setSummary(false), setFocus(null), setTalk(true), setAsking(false), setUndo(null))
+  const reset = () => (setComment(null), setSummary(false), setFocus(null), setTalk(true), setAsking(false), setUndo(null), setHist(false))
+  // "New map": the current map goes into the history (bottom left) first
+  const restart = () => {
+    if (!s.demo) writeHistory(fileMap(readHistory(), s, Date.now()))
+    reset()
+    setS(s.demo ? demoState('chat') : fresh())
+  }
+  const openEarlier = (sid: string) => {
+    const o = openOld(readHistory(), sid, s, Date.now())
+    if (!o) return
+    writeHistory(o.list)
+    reset()
+    setS(o.state)
+  }
   // any text the person writes
   const risky = (t: string, where = 'chat') => isCrisis(t) && (set((p) => ({ ...p, risk: true })), logIt(set, { t: 'risk', where: `${where} (risk words)`, text: t }), setCrisis(true), true)
   const openSource = (c: Card) => {
@@ -418,7 +445,7 @@ export default function MapApp() {
               </button>
             )}
             {s.phase === 'map' && s.ended && <button onClick={openSummary}>Summary</button>}
-            {(s.ended || s.phase !== 'chat') && <button onClick={restart}>New map</button>}
+            {(s.ended || s.phase !== 'chat' || s.msgs.length > 0) && <button onClick={restart}>New map</button>}
             <button className="tm-keybtn" onClick={() => setKeyOpen(true)} title="Your Anthropic API key">
               AI key
             </button>
@@ -459,6 +486,19 @@ export default function MapApp() {
       {summary && <Summary s={s} close={() => setSummary(false)} />}
       {checkin && s.cards.some((c) => c.id === checkin.id) && <CheckIn s={s} at={checkin} set={setCheckin} answer={answer} later={later} />}
       {crisis && <Referral close={() => setCrisis(false)} />}
+      <div className="tm-corner">
+        <button className="tm-histbtn" aria-label="Earlier maps" title="Earlier maps" aria-expanded={hist} onClick={() => (setHist(!hist), setSharePop(false))}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+        </button>
+        {!s.demo && consent && (
+          <button className={`tm-share${consent.share ? ' on' : ''}`} aria-expanded={sharePop} onClick={() => (setSharePop(!sharePop), setHist(false))}>
+            {consent.share ? `Sharing as ${consent.name}` : 'Not shared'}
+          </button>
+        )}
       {s.demo && (
         <div className="tm-demo">
           {demoMenu && (
@@ -490,6 +530,10 @@ export default function MapApp() {
           </button>
         </div>
       )}
+      </div>
+      {hist && <HistoryPanel list={readHistory()} pick={openEarlier} close={() => setHist(false)} />}
+      {sharePop && consent && <SharePanel c={consent} set={keepConsent} close={() => setSharePop(false)} />}
+      {!s.demo && !consent && <ConsentModal done={keepConsent} />}
       {panel && <ExplainPanel collected={collected} current={current} />}
       {toast && <div className="tm-toast">{toast}</div>}
       {import.meta.env.DEV && !s.demo && <DevPanel s={s} setS={setS} openSummary={setSummary} crisis={() => setCrisis(true)} pane={setTalk} />}
