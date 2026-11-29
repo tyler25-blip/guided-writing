@@ -46,7 +46,10 @@ const st = tidyPiles({ piles: pl.piles, cards: cs.map((c) => ({ ...c, pile: c.ki
 assert.equal(st.cards[2].x - st.cards[1].x, 4)
 assert.equal(tidyPiles({ piles: pl.piles, cards: st.cards.map((c) => (c.id === 'b' ? { ...c, pile: undefined } : c)) }).cards[2].x, pl.piles.B!.x)
 const fv = fitView([{ x: 0, y: 0, w: 1000, h: 500 }], 800, 600)
-assert.ok(fv.z < 1 && fv.z >= 0.25)
+assert.ok(fv.z < 1 && fv.z >= 0.12)
+// a wide map in a small window still fits whole (the floor is low enough), and sits centred
+const wide = fitView([{ x: 0, y: -300, w: 3200, h: 700 }], 800, 600)
+assert.ok(3200 * wide.z <= 800 - 120 + 0.5 && wide.x >= 59.5 && wide.x + 3200 * wide.z <= 740.5)
 
 // layered layout: one column per story thread; no crossing lines, no line through a card, only horizontal and vertical runs
 const W = CARD_W

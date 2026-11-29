@@ -70,7 +70,8 @@ export function fitView(boxes: { x: number; y: number; w: number; h: number }[],
   if (!boxes.length) return { x: 0, y: 0, z: 1 }
   const [x0, y0] = [Math.min(...boxes.map((b) => b.x)), Math.min(...boxes.map((b) => b.y))]
   const [x1, y1] = [Math.max(...boxes.map((b) => b.x + b.w)), Math.max(...boxes.map((b) => b.y + b.h))]
-  const z = Math.max(0.25, Math.min(max, (bw - 2 * pad) / (x1 - x0 || 1), (bh - 2 * pad) / (y1 - y0 || 1)))
+  // never below 0.12: the whole map has to fit, even a wide fact spine in a small window
+  const z = Math.max(0.12, Math.min(max, (bw - 2 * pad) / (x1 - x0 || 1), (bh - 2 * pad) / (y1 - y0 || 1)))
   return { z, x: (bw - (x1 - x0) * z) / 2 - x0 * z, y: (bh - (y1 - y0) * z) / 2 - y0 * z }
 }
 

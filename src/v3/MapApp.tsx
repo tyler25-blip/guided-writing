@@ -47,6 +47,9 @@ const logIt = (set: Set, e: Entry) => set((p) => ({ ...p, log: [...(p.log ?? [])
 
 // a card's width follows its text (size.ts); its height is measured once drawn
 const wOf = (c: { text: string; kind?: Kind }) => cardSize(c.text, c.kind).w
+// the guided walk's question box: docked on the right only when the board is at least this wide; the picking box's height when docked at the bottom
+const WIDE = 1100
+const PICK_H = 300
 // the short kind tag on a card (the design system's tags); LABEL stays the long name in menus and row labels
 const TAG: Record<Kind, string> = { A: 'What happened', B: 'Thought', C: 'Felt', DE: 'Another way', NEXT: 'Next step' }
 const uid = () => Math.random().toString(36).slice(2, 9)
@@ -637,6 +640,9 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
     return i > 0 ? i <= walk.step : e.id === walk.plan.close ? walk.step > walk.st.close || (walk.step === walk.st.close && walk.hint === 2 && !walk.via) : true // the guess stays hidden until it is offered (hint 2) or the person made the line
   }
   const walkTo = (w: State['walk'], f: (st: State) => State = (x) => x) => set((st) => f({ ...st, walk: w }))
+  // the room the docked question box leaves for the cards: beside it on the right when picking where to break (wide boards only),
+  // otherwise above it (the picking box is taller: one row per option)
+  const room = (b: HTMLElement, pick: boolean) => (pick && b.clientWidth >= WIDE ? { w: b.clientWidth - 380, h: b.clientHeight } : { w: b.clientWidth, h: b.clientHeight - (pick ? PICK_H + 32 : 240) })
   // the line into the card turns solid, and so do the other lines this step brought out (walk.ts `also`)
   const confirm = (edge?: string) => {
     const also = walk!.step < walk!.plan.path.length ? walk!.plan.also[walk!.step] : []
@@ -750,7 +756,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
   useEffect(() => {
     if (!relaid) return
     const b = board.current!
-    setView(fitView(shown.map((c) => ({ x: c.x, y: c.y, w: wOf(c), h: h[c.id] ?? 110 })), b.clientWidth - (walk?.step === walk?.st.pick ? 380 : 0), b.clientHeight - (walk?.step === walk?.st.pick ? 0 : 240), 60, 1)) // room for the docked question box (right when picking, else at the bottom); never closer than life-size
+    const r = room(b, walk?.step === walk?.st.pick)
+    setView(fitView(shown.map((c) => ({ x: c.x, y: c.y, w: wOf(c), h: h[c.id] ?? 110 })), r.w, r.h, 60, 1)) // room for the docked question box; never closer than life-size
     const t = setTimeout(() => setRelaid(0), 700)
     return () => clearTimeout(t)
   }, [relaid]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -761,7 +768,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
     const b = board.current!
     const ids = walkStep === 0 ? walk!.plan.path : [...shownIds!]
     const boxes = s.cards.filter((c) => ids.includes(c.id)).map((c) => ({ x: c.x, y: c.y, w: wOf(c), h: h[c.id] ?? 110 }))
-    setView(fitView(boxes, b.clientWidth, b.clientHeight - 240, 60, 1)) // room for the question box under the last card; never closer than life-size
+    const r = room(b, false)
+    setView(fitView(boxes, r.w, r.h, 60, 1)) // room for the question box under the cards; never closer than life-size
   }, [walkStep]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // once per visit: ask which cards repeat each other; the person stacks them by hand (or not)
@@ -811,7 +819,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
     const boxes = shown.map(boxOf)
     // during the guided walk, fit the way the walk does: leave room for the question box (beside the circle when picking, else under the cards), never closer than life-size
     const pick = walk?.step === walk?.st.pick
-    setView(walk ? fitView(boxes, b.clientWidth - (pick ? 380 : 0), b.clientHeight - (pick ? 0 : 240), 60, 1) : fitView(boxes, b.clientWidth, b.clientHeight))
+    const r = room(b, pick)
+    setView(walk ? fitView(boxes, r.w, r.h, 60, 1) : fitView(boxes, b.clientWidth, b.clientHeight, 60, 1))
   }
 
   // pointer → canvas coordinates
@@ -1289,7 +1298,11 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
         (() => {
           // the question box never covers a card: it is docked at the bottom of the canvas (beside it on the right when choosing where to break
           // the circle), and the view fits the cards into the room left above it / beside it (the walk's fit, `fit` and the relaid effect reserve that room)
-          const at: React.CSSProperties = walk.step === walk.st.pick && walk.plan.close ? { right: 16, top: '50%', transform: 'translateY(-50%)', width: 340, maxHeight: 'calc(100% - 32px)' } : { left: '50%', bottom: 16, transform: 'translateX(-50%)' }
+          const picking = walk.step === walk.st.pick && !!walk.plan.close
+          // at the bottom it stays clear of both corners (Demo / summary on the left, the zoom bar on the right: about 232 px each)
+          const bw = board.current?.clientWidth ?? 1200
+          const at: React.CSSProperties =
+            picking && bw >= WIDE ? { right: 16, top: '50%', transform: 'translateY(-50%)', width: 340, maxHeight: 'calc(100% - 32px)' } : { left: '50%', bottom: 16, transform: 'translateX(-50%)', width: Math.max(300, Math.min(460, bw - 2 * 232)), maxHeight: picking ? PICK_H : undefined }
           return <WalkStep key={`${walk.step}-${hint}-${via ?? ''}`} s={s} walk={walk} at={at} hint={hint} viaAfter={viaAfter} takeVia={takeVia} moreHelp={moreHelp} takeGuess={takeGuess} addNew={addNew} beside={beside} setBeside={setBeside} addSide={addSide} confirm={confirm} confirmOther={confirmOther} fixCard={fixCard} dropClose={dropClose} breakAt={breakAt} leave={leave} finish={finishWalk} />
         })()}
       {!s.cards.length && <p className="tm-empty board">Double-click anywhere to add a card.</p>}

@@ -133,7 +133,7 @@
 .tm-zoom { position: absolute; right: 62px; bottom: 16px; z-index: 7; display: flex; gap: 4px; align-items: center; border-radius: 999px; padding: 3px; box-shadow: var(--sh-md); }
 .tm .tm-zoom button { padding: 3px 10px; }
 .tm .tm-zoom .pct { min-width: 52px; }
-.tm .tm-pinned { position: absolute; left: 16px; bottom: 16px; z-index: 6; border-radius: 12px; text-align: left; display: flex; flex-direction: column; gap: 2px; pointer-events: auto; color: var(--ink); }
+.tm .tm-pinned { position: absolute; left: 16px; bottom: 44px; z-index: 6; border-radius: 12px; text-align: left; display: flex; flex-direction: column; gap: 2px; pointer-events: auto; color: var(--ink); }
 
 /* the guided walk's question, pinned beside a card */
 .tm-ask { position: absolute; z-index: 8; width: 320px; box-sizing: border-box; border-radius: 14px; box-shadow: var(--sh-lg); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
