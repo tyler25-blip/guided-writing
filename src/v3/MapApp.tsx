@@ -5,24 +5,27 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { isCrisis } from '../triggers.ts'
 import { DevPanel } from './dev.tsx'
 import { loops } from './graph.ts'
-import { afterNaming, demoBreak, demoNewKind, demoSide, demoState, demoLines, demoMade, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
+import { afterNaming, demoBreak, demoComment, demoNewKind, demoSide, demoState, demoLines, demoMade, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
 import { ExplainPanel } from './ExplainPanel.tsx'
 import { ask, askClose, askOther, askVia, askWhere, candidates, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
 import { arrange, lay, makeCards } from './build.ts'
 import { cardSize } from './size.ts'
 import { curve, routes, spine, type Box } from './spine.ts'
+import { draftCard, keepCard, PERSONAS, sideLabel, type Comment, type Persona, type SideMeta } from './side.ts'
 import { ai, getKey, hasServer, NEED_KEY, setDemo, setKey } from './link.ts'
 import { describe, feels, fitView, freeSpot, freeSpotLinked, guessKind, LABEL, optionsFor, segments, summaryOf, tidyPiles, zoomAt, layered, type Kind, type Piles, type View } from './place.ts'
 import './map.css'
 
-type Src = 'you' | 'ai' // 'ai' only exists in older saved maps
+type Src = 'you' | 'ai' | 'side' // 'ai' only exists in older saved maps; 'side' = a side comment the person invited (Part 2), never their own words
 type Step = { when: string; will: string } // a Next step card: "When {when}, I will {will}."
-export type Card = { id: string; text: string; src: Src; x: number; y: number; stack: string[]; kind?: Kind; names?: string[]; from?: number; at?: number; step?: Step; t?: number; pile?: Kind; beside?: string } // pile = the pile it still lies in; from = index into msgs of the message it came from; at = story-time rank of a fact (1 = earliest, from the AI or the script); t = last edited; beside = the walk's card it was added beside (on a level with it)
+export type Card = { id: string; text: string; src: Src; x: number; y: number; stack: string[]; kind?: Kind; names?: string[]; from?: number; at?: number; step?: Step; t?: number; pile?: Kind; beside?: string; side?: SideMeta } // side = a side comment from an AI persona (draft until kept); pile = the pile it still lies in; from = index into msgs of the message it came from; at = story-time rank of a fact (1 = earliest, from the AI or the script); t = last edited; beside = the walk's card it was added beside (on a level with it)
 export type Edge = { id: string; from: string; to: string; label?: string; by?: 'ai'; t?: number; cut?: boolean; loop?: boolean } // cut: the line the person chose to break the circle at; loop: on the circle when the map was laid out; by: drawn by "Lay it out for me" until the person keeps it; label: older maps only
 // notes: the AI's private understanding after this reply (what material is there, the core, how they're stuck). Never shown in the chat.
 export type Notes = { have: Record<string, boolean>; named?: boolean; deAsked?: number; core: string; stuck: string; help: string; ready: boolean }
-export type Msg = { role: Src; text: string; propose?: boolean; declined?: boolean; notes?: Notes; options?: string[]; naming?: boolean; why?: Why } // why: the demo presenter's popup for this reply; propose: the AI offers a map; options: two words offered for the feeling; naming: the person's chosen words
+export type Msg = { role: 'you' | 'ai'; text: string; propose?: boolean; declined?: boolean; notes?: Notes; options?: string[]; naming?: boolean; why?: Why } // why: the demo presenter's popup for this reply; propose: the AI offers a map; options: two words offered for the feeling; naming: the person's chosen words
 type Phase = 'chat' | 'layout' | 'map'
+// inviting a side comment: choose a persona, then pick a thought/feeling card (on) and a fact (fact) on the map
+export type Commenting = { step: 'persona' | 'pick' | 'thinking' | 'error'; persona?: Persona; on?: string; fact?: string }
 // risk: something they wrote sounded like hopelessness or self-harm → no map, no summary; support numbers instead
 // log: every AI decision on this map, for the back office (/map/admin). Stays in this browser like the map.
 export type Made = { id: string; text: string; kind: string; from: number; at?: number; why: string }
@@ -160,6 +163,7 @@ export default function MapApp() {
   const [keyOpen, setKeyOpen] = useState(false)
   const [needKey, setNeedKey] = useState(false)
   const [demoMenu, setDemoMenu] = useState(false)
+  const [comment, setComment] = useState<Commenting | null>(null)
   // demo presenter's explanations: an always-visible panel on the right that follows the current step (see ExplainPanel); remembered
   const [explain, setExplainRaw] = useState(() => localStorage.getItem('tm-explain') === '1')
   const setExplain = (on: boolean) => (setExplainRaw(on), localStorage.setItem('tm-explain', on ? '1' : '0'))
@@ -172,6 +176,8 @@ export default function MapApp() {
       const m = s.msgs[i]
       return m?.role === 'ai' && m.why ? { key: `m${i}`, why: m.why } : null
     }
+    const draft = s.cards.findLast((c) => c.side?.draft)
+    if (draft?.side) return { key: `side${draft.id}`, why: { what: `They invited a side comment from the ${PERSONAS[draft.side.persona].name.toLowerCase()}.`, mech: 'A second voice, clearly marked. The trap is named in plain words, never as a label.', ai: 'Wrote one card in that voice. It stays a draft until they keep it.' } }
     const w = plan && s.walk && walkWhy(plan, s.walk.step, s.cards, s.walk.hint)
     return w ? { key: `w${s.walk!.step}h${s.walk!.hint ?? 0}`, why: w } : null
   })()
@@ -221,7 +227,7 @@ export default function MapApp() {
     return () => removeEventListener(NEED_KEY, on)
   }, [])
   const say = (t: string) => (setToast(t), setTimeout(() => setToast(''), 2200))
-  const restart = () => (setS(s.demo ? demoState('chat') : fresh()), setSummary(false), setFocus(null), setTalk(true), setAsking(false), setUndo(null))
+  const restart = () => (setComment(null), setS(s.demo ? demoState('chat') : fresh()), setSummary(false), setFocus(null), setTalk(true), setAsking(false), setUndo(null))
   // any text the person writes
   const risky = (t: string, where = 'chat') => isCrisis(t) && (set((p) => ({ ...p, risk: true })), logIt(set, { t: 'risk', where: `${where} (risk words)`, text: t }), setCrisis(true), true)
   const openSource = (c: Card) => {
@@ -261,6 +267,7 @@ export default function MapApp() {
     setFocus(null)
     setAsking(false)
     setDemoMenu(false)
+    setComment(null)
   }
   const finish = () => (s.risk || s.cards.some((c) => c.kind === 'NEXT') ? end() : setAsking(true))
   return (
@@ -303,6 +310,11 @@ export default function MapApp() {
                 That’s enough for now
               </button>
             )}
+            {s.phase === 'map' && !s.walk && !s.risk && !comment && s.cards.some((c) => c.kind === 'A') && s.cards.some((c) => c.kind === 'B' || c.kind === 'C') && (
+              <button onClick={() => setComment({ step: 'persona' })} title="Invite an AI persona to comment on one thought and one thing that happened">
+                Side comment
+              </button>
+            )}
             {s.phase === 'map' && s.ended && <button onClick={openSummary}>Summary</button>}
             {(s.ended || s.phase !== 'chat') && <button onClick={restart}>New map</button>}
             <button className="tm-keybtn" onClick={() => setKeyOpen(true)} title="Your Anthropic API key">
@@ -311,7 +323,7 @@ export default function MapApp() {
           </span>
         </div>
         {s.phase === 'layout' && <Layout s={s} set={set} done={() => setTalk(false)} />}
-        {s.phase === 'map' && <MapCanvas key={JSON.stringify(s.view)} s={s} set={set} risky={risky} onOpen={openSource} onPick={(c) => talk && openSource(c)} plan={plan} onFinish={(cards) => end(cards)} fitAll={fitAll} />}
+        {s.phase === 'map' && <MapCanvas key={JSON.stringify(s.view)} s={s} set={set} risky={risky} onOpen={openSource} onPick={(c) => talk && openSource(c)} plan={plan} onFinish={(cards) => end(cards)} fitAll={fitAll} comment={comment} setComment={setComment} />}
         {s.phase === 'map' && s.ended && !summary && (
           <button className="tm-pinned" onClick={openSummary} title="Open the summary">
             <span className="tm-tag">Tonight’s summary</span>
@@ -593,7 +605,7 @@ const PICKABLE: Kind[] = ['A', 'B', 'C', 'DE']
 
 // The canvas is a board with an inner layer that is panned and zoomed (transform); everything inside the layer is in canvas coordinates.
 // onPick: a card was clicked (the app jumps the open conversation to where it came from)
-function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { s: State; set: Set; risky: (t: string, where?: string) => boolean; onOpen: (c: Card) => void; onPick: (c: Card) => void; plan: Plan | null; onFinish: (cards: Card[]) => void; fitAll: number }) {
+function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comment, setComment }: { s: State; set: Set; risky: (t: string, where?: string) => boolean; onOpen: (c: Card) => void; onPick: (c: Card) => void; plan: Plan | null; onFinish: (cards: Card[]) => void; fitAll: number; comment: Commenting | null; setComment: (c: Commenting | null) => void }) {
   const board = useRef<HTMLDivElement>(null)
   const refs = useRef(new Map<string, HTMLDivElement>())
   const [h, setH] = useState<Record<string, number>>({})
@@ -1033,9 +1045,58 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
     setNaming(null)
   }
 
+  // --- side comments (Part 2): pick a thought/feeling and a fact, the persona answers with one draft card next to the thought
+  const picking = !!comment && comment.step !== 'persona' // the map is in picking mode: cards are chosen, not moved or edited
+  const canPick = (c: Card) => !c.side && (c.kind === 'A' || c.kind === 'B' || c.kind === 'C')
+  const pickCard = (c: Card) => {
+    if (comment?.step !== 'pick' || !canPick(c)) return
+    setComment(c.kind === 'A' ? { ...comment, fact: comment.fact === c.id ? undefined : c.id } : { ...comment, on: comment.on === c.id ? undefined : c.id })
+  }
+  // as the panel opens, the cards are fitted into the room above it (the panel never covers a card)
+  const panelStep = comment?.step === 'persona' || comment?.step === 'pick' ? comment.step : null
+  useEffect(() => {
+    const b = board.current
+    if (!panelStep || !b || !shown.length) return
+    const ph = b.querySelector<HTMLElement>('.tm3-sidepanel')?.offsetHeight ?? 260
+    setView(fitView(shown.map(boxOf), b.clientWidth, b.clientHeight - ph - 32, 60, 1))
+  }, [panelStep]) // eslint-disable-line react-hooks/exhaustive-deps
+  // a free spot for the draft near the thought it answers: below, right, left, then above, stepping outward; clear of every card by 24 px
+  const sideSpot = (on: Card, w: number, dh: number) => {
+    const others = shown.map(boxOf)
+    const free = (x: number, y: number) => others.every((b) => x + w + 24 <= b.x || x >= b.x + b.w + 24 || y + dh + 24 <= b.y || y >= b.y + b.h + 24)
+    const o = boxOf(on)
+    for (let k = 0; k < 12; k++) {
+      const d = 40 + k * 60
+      for (const [x, y] of [[o.x, o.y + o.h + d], [o.x + o.w + d, o.y], [o.x - w - d, o.y], [o.x, o.y - dh - d], [o.x + o.w + d, o.y + o.h + d], [o.x - w - d, o.y + o.h + d]]) if (free(x, y)) return { x, y }
+    }
+    return { x: o.x, y: Math.max(...others.map((b) => b.y + b.h)) + 60 }
+  }
+  const runComment = async () => {
+    const on = comment?.on ? find(comment.on) : undefined
+    const fact = comment?.fact ? find(comment.fact) : undefined
+    if (!comment?.persona || !on || !fact) return
+    const persona = comment.persona
+    setComment({ ...comment, step: 'thinking' })
+    const c = s.demo ? demoComment(persona) : await ai<Comment>('comment', { persona, thought: { text: on.text, kind: on.kind }, fact: { text: fact.text }, cards: s.cards.filter((x) => !x.side?.draft).map((x) => ({ text: x.text, kind: x.kind })) })
+    if (!c) return setComment({ ...comment, step: 'error' })
+    const w = wOf({ text: c.text, kind: c.kind })
+    const dh = cardSize(c.text, c.kind).h + 70 // the tag, the "Noticed" line and Keep / Discard
+    const d = draftCard(c, { persona, on: on.id, fact: fact.id }, sideSpot(on, w, dh))
+    set((st) => ({ ...st, cards: [...st.cards, d], edges: [...st.edges, { id: uid(), from: on.id, to: d.id, by: 'ai' }] }))
+    setComment(null)
+    setSel(d.id)
+    // the view stays put while the draft is already in sight; otherwise it fits the map with the draft
+    const b = board.current
+    if (!b) return
+    const [x0, y0] = [-view.x / view.z, -view.y / view.z]
+    const [x1, y1] = [x0 + b.clientWidth / view.z, y0 + b.clientHeight / view.z]
+    if (d.x < x0 || d.y < y0 || d.x + w > x1 || d.y + dh > y1) setView(fitView([...shown.map(boxOf), { x: d.x, y: d.y, w, h: dh }], b.clientWidth, b.clientHeight, 60, 1))
+  }
+  const keepSide = (id: string) => set((st) => ({ ...st, cards: st.cards.map((c) => (c.id === id ? { ...keepCard(c), t: Date.now() } : c)), edges: st.edges.map((e) => (e.to === id ? { ...e, by: undefined } : e)) }))
+
   // one gap hint at a time, from the program: a feeling nothing leads into; a line straight from what happened to a feeling
   // the hint about the newest card or line comes first; a card that lies in a pile gets its hint to the left of the pile, clear of the pile label
-  const gaps = (ro || s.risk || walk ? [] : [
+  const gaps = (ro || s.risk || walk || picking ? [] : [
     ...shown.filter((c) => c.kind === 'C' && !s.edges.some((e) => e.to === c.id)).map((c) => ({ key: `c${c.id}`, text: 'What happened before this?', x: c.pile ? c.x - 12 : c.x, y: c.pile ? c.y + 10 : c.y - 34, left: !!c.pile, t: c.t ?? 0 })),
     ...live.filter((e) => card(e.from).kind === 'A' && card(e.to).kind === 'C').map((e) => ({ key: `e${e.id}`, text: 'What did you tell yourself in between?', x: mid(e).x - 110, y: mid(e).y - 44, left: false, t: e.t ?? 0 })),
   ])
@@ -1057,7 +1118,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
         if (e.button === 0) setPan({ sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y })
       }}
       onDoubleClick={(e) => {
-        if (ro || e.target !== board.current) return
+        if (ro || picking || e.target !== board.current) return
         const p = pt(e)
         const id = uid()
         added.current.add(id)
@@ -1168,10 +1229,11 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
             key={c.id}
             data-card={c.id}
             ref={(el) => void (el ? refs.current.set(c.id, el) : refs.current.delete(c.id))}
-            className={`tm-card tm3-card is-${c.kind ?? 'none'}${walk && ((walk.step < walk.plan.path.length && c.id === walk.plan.path[walk.step]) || (walk.step === walk.st.rest && c.kind === other)) ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}`}
+            className={`tm-card tm3-card is-${c.kind ?? 'none'}${walk && ((walk.step < walk.plan.path.length && c.id === walk.plan.path[walk.step]) || (walk.step === walk.st.rest && c.kind === other)) ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && comment!.step === 'pick' ? ' is-pickable' : ' is-unpickable') : ''}${picking && (comment!.on === c.id || comment!.fact === c.id) ? ' is-picked' : ''}`}
             style={{ left: c.x, top: c.y, width: wOf(c) }}
             onPointerDown={(e) => {
               if (editCard === c.id || (e.target as HTMLElement).closest('button,input')) return
+              if (picking) return pickCard(c)
               setSel(c.id)
               onPick(c)
               if (ro || c.kind === 'A') return // what happened stays on the spine: a fact card is never dragged
@@ -1184,7 +1246,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
             onPointerEnter={() => choosing && setOver(c.id)}
             onPointerLeave={() => setOver((o) => (o === c.id ? null : o))}
             onClick={() => choosing && !moved.current && (setOver(null), linkTo(c.id))}
-            onDoubleClick={() => !ro && !choosing && setEditCard(c.id)}
+            onDoubleClick={() => !ro && !choosing && !picking && !c.side && setEditCard(c.id)}
           >
             {editCard === c.id ? (
               <textarea
@@ -1204,6 +1266,20 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
             ) : (
               <span className="tm-text">{c.text}</span>
             )}
+            {c.side && (
+              <>
+                <span className="tm3-sidetag">{sideLabel(c.side.persona)}</span>
+                <span className="tm3-trap">Noticed: {c.side.trap}</span>
+                {c.side.draft && (
+                  <span className="tm3-draftbar">
+                    <button className="solid" onClick={() => keepSide(c.id)}>
+                      Keep
+                    </button>
+                    <button onClick={() => (remove(c.id), setSel(null))}>Discard</button>
+                  </span>
+                )}
+              </>
+            )}
             {c.kind === 'C' && (
               <span className="tm-names">
                 {(c.names ?? []).map((n) => (
@@ -1219,7 +1295,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
               </span>
             )}
             {naming === c.id && <NameIt options={optionsFor(s.msgs, c.from ?? -1)} save={(w) => nameIt(c.id, w)} />}
-            <button className="tm-kind" disabled={ro || c.kind === 'NEXT'} onClick={() => setKindMenu(kindMenu === c.id ? null : c.id)} title={c.kind === 'NEXT' ? undefined : 'Change what kind of card this is'}>
+            <button className="tm-kind" disabled={ro || c.kind === 'NEXT' || !!c.side} onClick={() => setKindMenu(kindMenu === c.id ? null : c.id)} title={c.kind === 'NEXT' ? undefined : 'Change what kind of card this is'}>
               {c.kind ? TAG[c.kind] : 'Pick a kind'}
             </button>
             {kindMenu === c.id && (
@@ -1255,6 +1331,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
               </div>
             )}
             {!ro &&
+              !picking &&
               (['t', 'r', 'b', 'l'] as const).map((side) => (
                 <span
                   key={side}
@@ -1305,6 +1382,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
             picking && bw >= WIDE ? { right: 16, top: '50%', transform: 'translateY(-50%)', width: 340, maxHeight: 'calc(100% - 32px)' } : { left: '50%', bottom: 16, transform: 'translateX(-50%)', width: Math.max(300, Math.min(460, bw - 2 * 232)), maxHeight: picking ? PICK_H : undefined }
           return <WalkStep key={`${walk.step}-${hint}-${via ?? ''}`} s={s} walk={walk} at={at} hint={hint} viaAfter={viaAfter} takeVia={takeVia} moreHelp={moreHelp} takeGuess={takeGuess} addNew={addNew} beside={beside} setBeside={setBeside} addSide={addSide} confirm={confirm} confirmOther={confirmOther} fixCard={fixCard} dropClose={dropClose} breakAt={breakAt} leave={leave} finish={finishWalk} />
         })()}
+      {comment && <SidePanel comment={comment} s={s} set={setComment} run={runComment} at={{ left: '50%', bottom: 16, transform: 'translateX(-50%)', width: Math.max(300, Math.min(460, (board.current?.clientWidth ?? 1200) - 2 * 232)) }} />}
       {!s.cards.length && <p className="tm-empty board">Double-click anywhere to add a card.</p>}
       <div className="tm-zoom" role="group" aria-label="Zoom">
         <button aria-label="Zoom out" onClick={() => zoomBy(1 / 1.25)}>
@@ -1319,6 +1397,63 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll }: { 
         <button onClick={fit}>Fit</button>
       </div>
     </main>
+  )
+}
+
+// inviting a side comment: the persona first, then a thought or feeling and a fact on the map
+function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State; set: (c: Commenting | null) => void; run: () => void; at: React.CSSProperties }) {
+  const text = (id?: string) => s.cards.find((c) => c.id === id)?.text
+  const close = (
+    <button className="tm-quiet tm3-close" aria-label="Close" onClick={() => set(null)}>
+      ×
+    </button>
+  )
+  if (comment.step === 'persona')
+    return (
+      <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label="Invite a side comment">
+        <p className="tm3-sidehead">
+          <b>Invite a side comment</b>
+          {close}
+        </p>
+        <p className="tm-tip">A second voice on your map. It is always marked, and stays a draft until you keep it.</p>
+        {(Object.keys(PERSONAS) as Persona[]).map((p) => (
+          <button key={p} className="tm3-persona" onClick={() => set({ step: 'pick', persona: p })}>
+            <b>{PERSONAS[p].name}</b>
+            <span>{PERSONAS[p].blurb}</span>
+          </button>
+        ))}
+      </div>
+    )
+  const p = PERSONAS[comment.persona!]
+  return (
+    <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label={`Side comment from the ${p.name}`}>
+      <p className="tm3-sidehead">
+        <b>Side comment · {p.name}</b>
+        {close}
+      </p>
+      <p className="tm-how">Tap a blue card and a fact on the map.</p>
+      <span className="tm3-slots">
+        <span className={`tm3-slot${comment.on ? ' full' : ''}`}>
+          <span className="tm-tip">Thought or feeling</span>
+          <span className="tm3-slottext">{text(comment.on) ?? '—'}</span>
+        </span>
+        <span className={`tm3-slot${comment.fact ? ' full' : ''}`}>
+          <span className="tm-tip">What happened</span>
+          <span className="tm3-slottext">{text(comment.fact) ?? '—'}</span>
+        </span>
+      </span>
+      {comment.step === 'error' && <p className="tm-tip">Couldn’t comment right now.</p>}
+      <span className="tm-actions">
+        {comment.on && comment.fact && (
+          <button className="solid" disabled={comment.step === 'thinking'} onClick={run}>
+            {comment.step === 'thinking' ? 'Thinking…' : comment.step === 'error' ? 'Try again' : 'Comment'}
+          </button>
+        )}
+        <button className="tm-quiet" onClick={() => set({ step: 'persona' })}>
+          Back
+        </button>
+      </span>
+    </div>
   )
 }
 
@@ -1670,8 +1805,9 @@ function Summary({ s, close }: { s: State; close: () => void }) {
   const say = (c: Card) => (c.kind === 'C' && c.names?.length ? c.names.join(' and ') : `“${c.text}”`)
   const path = p.circle.map((id) => card(id)!).filter(Boolean) // the circle as it is told: the way in, then round
   const back = card(s.edges.find((e) => e.id === p.close)?.to)
-  const de = s.cards.filter((c) => c.kind === 'DE')
-  const next = s.cards.filter((c) => c.kind === 'NEXT')
+  const de = s.cards.filter((c) => c.kind === 'DE' && !c.side)
+  const next = s.cards.filter((c) => c.kind === 'NEXT' && !c.side)
+  const side = s.cards.filter((c) => c.side && !c.side.draft) // kept side comments: not the person's own words, so apart from theirs
   return (
     <>
       <div className="tm-dim" onClick={close} />
@@ -1703,6 +1839,16 @@ function Summary({ s, close }: { s: State; close: () => void }) {
                 <span className="tm-kind">Your next step</span>
                 {next.map((c) => (
                   <p key={c.id}>{c.text}</p>
+                ))}
+              </section>
+            )}
+            {side.length > 0 && (
+              <section className="tm-sgroup k-side">
+                <span className="tm-kind">Side comments</span>
+                {side.map((c) => (
+                  <p key={c.id}>
+                    <b>{PERSONAS[c.side!.persona].name}:</b> {c.text}
+                  </p>
                 ))}
               </section>
             )}

@@ -303,3 +303,23 @@
 .tm *::-webkit-scrollbar-track { background: transparent; }
 .tm *::-webkit-scrollbar-thumb { background: rgba(6, 74, 122, 0.25); border-radius: 3px; }
 .tm *::-webkit-scrollbar-thumb:hover { background: rgba(6, 74, 122, 0.4); }
+
+/* --- side comments (Part 2): a second voice on the map, always marked; dashed while it is a draft --- */
+.tm3-card.is-side .tm3-sidetag { position: absolute; left: 16px; top: -11px; padding: 2px 9px; border-radius: 999px; background: #fff; border: 1px solid rgba(26, 115, 232, 0.35); font: 500 10.5px/16px Geist, system-ui, sans-serif; color: var(--accent); white-space: nowrap; }
+.tm3-card.is-draft { border-style: dashed; border-color: var(--accent); }
+.tm3-card .tm3-trap { margin-top: 2px; font-size: 12.5px; line-height: 18px; color: var(--mid); }
+.tm3-card .tm3-draftbar { display: flex; gap: 6px; margin-top: 4px; }
+.tm-card.is-unpickable { opacity: 0.4; cursor: default; }
+.tm-card.is-pickable { cursor: pointer; box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.55), 0 8px 20px rgba(26, 115, 232, 0.14); }
+.tm-card.is-picked { box-shadow: 0 0 0 3px var(--accent), 0 10px 24px rgba(26, 115, 232, 0.28); }
+.tm-ask.docked.tm3-sidepanel { max-height: none; }
+.tm3-slottext { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tm3-sidepanel .tm3-sidehead { display: flex; align-items: center; justify-content: space-between; }
+.tm .tm3-sidepanel .tm3-close { min-height: 24px; padding: 0 8px; font-size: 18px; }
+.tm .tm3-persona { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; border-radius: 12px; padding: 8px 12px; color: var(--ink); }
+.tm .tm3-persona b { color: var(--accent); }
+.tm .tm3-persona span { font-size: 12.5px; line-height: 17px; color: var(--mid); font-weight: 400; }
+.tm3-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tm3-slot { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 6px 10px; border-radius: 10px; border: 1px dashed var(--line); font-size: 13px; line-height: 18px; color: var(--mid); }
+.tm3-slot.full { border-style: solid; border-color: var(--accent); color: var(--ink); background: #fff; }
+.tm-sgroup.k-side p b { color: var(--accent); font-weight: 500; }
