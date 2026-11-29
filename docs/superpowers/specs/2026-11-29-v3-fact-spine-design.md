@@ -1,0 +1,114 @@
+# Thought Map v3: clinic look, fact spine, side comments, three-day check-in — design
+
+Date: 2026-11-29 · Branch: `feat/v3-fact-spine` · Scope: `/map` only.
+Design source: Figma "Thought-Map-Design", frame `310:4587` (file `gOyP1yjBR6fme0R6a9GuCB`), plus two reference images
+(a light health app with a blue sky gradient; a `#1A73E8` glass swatch at 11% / 57% / 100% opacity).
+
+Feel: professional, clean, trustworthy — a calm clinic, not a night sky. This **replaces** the 2026-11-15 dark mode and
+road map (`2026-11-15-dark-road-panel-design.md`); that spec stays as history.
+
+Three parts, built in this order (each one its own plan → PR): **1. look + fact spine** (the ground the other two stand
+on), **2. side comments**, **3. three-day check-in**.
+
+## Decisions
+
+| Question | Decision |
+| --- | --- |
+| Theme | Light only. Dark mode and the dark tokens are removed from `/map`. |
+| Map structure | Facts (A, "What happened") form one fixed horizontal line through the middle, in the order they happened. Every other card grows above or below it. |
+| Above or below | Not by kind: cards alternate above / below in the order they were made, to keep the map balanced (designer's choice). A card sits over the fact it hangs from. |
+| Loops | No ring. A loop is a thought/feeling that leads back to a later fact; it is drawn as a curved line between the cards (still detected by `loops()` in `graph.ts`). |
+| Road | Removed: no thick gradient road, no current, no entry/exit. Lines are thin dark-blue curves with a small arrowhead (Figma). |
+| "Blue cards" | Thought (B) and Felt (C): both are blue-gradient glass cards in Figma. |
+| Side-comment personas | Good friend, Philosopher, Scientist (see part 2). |
+| Side-comment output | One draft card (DE or Next step), marked "Side comment · <persona>"; it joins the map only when the person keeps it. |
+| Check-in trigger | When the person reopens the site ≥ 3 days after making a Next step, plus an optional calendar reminder (`.ics`). No backend. |
+| Check-in answer | Becomes a new fact card at the end of the spine: the map keeps growing. |
+
+## Part 1 — clinic look and fact spine
+
+### Look (Figma `310:4587`)
+- Background: sky gradient, `#1A73E8`-family blue at the top fading to white at the bottom (reference image 1).
+- All cards: frosted glass (white at low opacity + `backdrop-filter: blur`), white 2px border, large radius (~20px),
+  a small pill tag at the bottom left with the card's label. Text dark (`#0A0908`-ish), never on pure blue.
+- Per kind (tag text in Figma):
+  - **What happened** (fact): plain pale glass, no colour band, wider and lower than the rest. Tag "WHAT HAPPENED".
+  - **Thought** (B) and **Felt** (C): blue gradient band rising from the bottom edge. Tags "Thought" / "Felt".
+  - **Another way** (DE): warm amber band at the bottom. Tag "Another way".
+  - **Next step**: green band at the bottom. Tag "Next step".
+- Exact colours, blur, radius and type are read from Figma with `get_design_context` at implementation time and become
+  tokens on `.tm` in `src/map/map.css`; the card SVG files in `src/map/cards/` are replaced by CSS.
+- Card size follows the text: fixed padding, radius and border; width grows with the text up to a max (fact ≈ 1.4× the
+  others), height follows the wrapped lines. No fixed card size (`CARD_W` / `estH` in `place.ts` become per-card).
+- Chat phase, dialogs, composer, panel and buttons are restyled to the same light glass language (slim buttons stay).
+
+### Layout (replaces the ring and escape column in `flow.ts`)
+- The spine: all A cards in one row, centred vertically, left → right in the order they happened (the order they were
+  made). Facts cannot be dragged off the spine; they can only be reordered along it.
+- Each non-fact card hangs from one fact: the fact it is linked from, or failing that the nearest fact before it in the
+  conversation. Cards alternate above / below in the order they were made; several cards on the same side of one fact
+  stack outwards (Figma: Felt sits above Thought).
+- DE cards fan out from the fact or thought they answer with branching curves (Figma, right-hand fact).
+- Next step cards sit in a column at the right end of the spine (Figma, the green cards).
+- A loop (thought/feeling → a later fact) is a curve from the card back down/up to that fact; it is coloured slightly
+  stronger so the repetition is visible.
+- Non-fact cards stay draggable; the spine never moves.
+
+### Guided walk (`walk.ts`)
+- The walk follows the spine left to right, showing each fact and then the cards that hang from it.
+- "Where to break it": the person picks a line in the loop (as today); "see it another way" adds a DE under that
+  thought's fact, "do something different" adds a Next step at the right end. The ring-flip, road-exit and summary
+  light walk go away; Summary fits the whole map and opens the sheet (a simple fade is enough).
+- **Tell 林育靖 before merging:** this rewrites his layout (`flow.ts`, `place.ts`) and the "close the loop" step.
+
+### Checks
+- New `flow.check.ts` cases: facts in one row in order; alternation above/below; DE under its fact; Next step column at
+  the right; loop curve exists when `loops()` finds one; no card overlaps another.
+- `walk.check.ts`: walk order along the spine; both break choices.
+- Old ring/road checks (`road.check.ts`, ring parts of `flow.check.ts`) are removed with the code they test.
+
+## Part 2 — side comments (邊欄評論)
+
+- A button on the map, "Ask for a side comment". Steps, in one small sheet:
+  1. Pick a persona:
+     - **Good friend** — warm, on your side; names what is hard, then offers a gentler reading.
+     - **Philosopher** — Socratic; questions the "always / never / must" inside the thought.
+     - **Scientist** — a calm detective; looks at the evidence and at other explanations.
+  2. Pick one blue card (Thought or Felt) and one fact on the map (click them; the sheet shows both).
+  3. "Comment".
+- The AI returns one card: kind DE (another way to see it) or NEXT (a small step), its text (under 30 words, the persona's
+  voice), and one plain-language line naming the trap it noticed — e.g. "turning one time into always". Plain words
+  only: the existing `NEVER` rule (no clinical labels, no "catastrophizing") still holds.
+- The card appears as a **draft** next to the chosen thought: same look as its kind plus a "Side comment · Philosopher"
+  tag and a dashed border. Keep → it becomes a normal card (tag stays, so it is always clear these words were not the
+  person's). Discard → it disappears. Card data gains `src: 'side'` and `persona`.
+- AI: new route `comment` in `src/map/brain.ts` (works on the local server and with the person's own key), one system
+  prompt per persona, JSON schema `{kind, text, trap}`, checked by `mapchecks.ts` (no advice words, length). On failure:
+  a short "Couldn't comment right now" message, nothing added.
+- Demo (`/map?demo`): a scripted comment per persona for the demo cards; the explanation panel says what happened.
+
+## Part 3 — three-day check-in ("Did it happen?", after Mezame)
+
+- Every Next step card records when it was made (`t` already exists) and gets **Add to calendar**: downloads a `.ics`
+  with one event three days later, 19:00 local time, title "Did it happen? — <step>", link to the site.
+- On opening `/map`, if a saved map (localStorage `thought-map-v2`, migrated in place) has a Next step made ≥ 3 days ago
+  with no answer, a calm sheet opens first: the step's text and **Yes / Partly / Not yet**, plus an optional line
+  "What happened?".
+- The answer becomes a new fact card at the right end of the spine ("I texted her on Thursday — partly"), linked from
+  the Next step card; the person can then keep writing around it. "Not yet" offers to move the step three days on.
+- Asked at most once per step per day; "Later" closes the sheet.
+- Demo menu: "Pretend 3 days passed" opens the sheet with the demo's Next step.
+- Only on this browser: the map lives in localStorage, so the check-in shows where the map was made. Said in one line on
+  the sheet.
+
+## Out of scope
+Dark mode, the road and its motions, email / push reminders, accounts or sync, more than three personas, the
+"spread out the collected DE / Next cards" idea.
+
+## Acceptance
+- `npm run build`, `npm run lint`, and every `src/**/*.check.ts` pass.
+- `/map?demo` in a browser, start to summary: light clinic look matching Figma `310:4587`; facts in one middle row;
+  other cards alternate above / below; DE fans out below its fact; Next steps on the right; no ring, no road.
+- Side comment: each persona produces a tagged draft card from a chosen Thought/Felt + fact; keep and discard both work.
+- Check-in: "Pretend 3 days passed" shows the sheet; an answer adds a fact at the end of the spine; the `.ics` opens in
+  Calendar with the right date.
