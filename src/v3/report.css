@@ -1,0 +1,51 @@
+/* The AI report (/v3/report): same light clinic tokens as map.css, but a plain scrolling page. */
+.rp { --ink: #0A0908; --mid: #45505E; --soft: #6A7482; --line: rgba(6, 74, 122, 0.16); --fill: rgba(225, 236, 250, 0.9); --accent: #1A73E8; --edge: #064A7A;
+  --thought: #95CFFF; --another: #FAD990; --next: #C4E88F; --fact: #E6ECF3;
+  min-height: 100vh; color: var(--ink); font: 15px/1.5 Geist, Inter, system-ui, sans-serif; background: linear-gradient(180deg, #BED8F6 0, #FFFFFF 480px) #FFFFFF; color-scheme: light; }
+.rp button, .rp .rp-btn { font: 500 13px/20px inherit; font-family: inherit; padding: 4px 12px; border: 0; border-radius: 999px; background: #FFFFFF; color: var(--accent); cursor: pointer; box-shadow: 0 0 0 1px rgba(6, 74, 122, 0.12); }
+.rp button:disabled { color: var(--soft); cursor: default; }
+.rp-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 24px; background: rgba(255, 255, 255, 0.86); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
+.rp-title { font-weight: 600; }
+.rp-note { color: var(--soft); font-size: 13px; }
+.rp-actions { margin-left: auto; display: flex; gap: 8px; }
+.rp-body { display: grid; grid-template-columns: 240px minmax(0, 820px); gap: 24px; padding: 24px; }
+.rp-list { display: flex; flex-direction: column; gap: 6px; position: sticky; top: 72px; align-self: start; }
+.rp .rp-list button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; border-radius: 12px; padding: 8px 12px; color: var(--ink); }
+.rp .rp-list button.on { box-shadow: 0 0 0 2px var(--accent); }
+.rp-list small { color: var(--soft); font-size: 12px; }
+.rp-tag { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--mid); margin-bottom: 4px; }
+.rp-top, .rp-round, .rp-cards { background: rgba(255, 255, 255, 0.86); border-radius: 16px; padding: 16px 20px; box-shadow: 0 0 0 1px rgba(6, 74, 122, 0.08), 0 1px 3px rgba(6, 74, 122, 0.08); }
+.rp-top p { margin: 0; }
+.rp-top a { color: var(--accent); }
+.rp-risk { color: #A3261B; margin-top: 6px !important; }
+.rp-rounds { list-style: none; padding: 0; margin: 16px 0; display: flex; flex-direction: column; gap: 12px; }
+.rp-round { position: relative; scroll-margin-top: 80px; }
+.rp-round.offered { box-shadow: 0 0 0 2px var(--accent); }
+.rp-n { position: absolute; top: 16px; right: 20px; font-size: 12px; color: var(--soft); }
+.rp-you p, .rp-ai p { margin: 0 0 4px; }
+.rp-you p { font-size: 16px; }
+.rp-ai { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--mid); }
+.rp-notes { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; margin: 12px 0 0; padding: 12px; background: var(--fill); border-radius: 12px; }
+.rp-notes dt { font-size: 13px; color: var(--mid); }
+.rp-notes dd { margin: 0; }
+.rp-heard { display: block; }
+.rp-chip { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 8px; border-radius: 999px; background: var(--fact); color: var(--edge); vertical-align: 1px; }
+.rp-chip.k-B, .rp-chip.k-C { background: var(--thought); }
+.rp-chip.k-DE { background: var(--another); }
+.rp-chip.k-NEXT { background: var(--next); }
+.rp-have { display: flex; flex-wrap: wrap; gap: 4px; }
+.rp-have span { font-size: 12px; padding: 0 8px; border-radius: 999px; color: var(--soft); box-shadow: inset 0 0 0 1px var(--line); }
+.rp-have span.on { color: var(--edge); background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--edge); }
+.rp-soft { color: var(--soft); }
+.rp-nonotes { margin: 12px 0 0; }
+.rp-empty { color: var(--mid); }
+.rp-cards h2 { font-size: 17px; margin: 0 0 8px; }
+.rp-cards h3 { font-size: 14px; margin: 16px 0 6px; color: var(--mid); }
+.rp-cards ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.rp-cards li p { margin: 2px 0 0; color: var(--mid); font-size: 13px; }
+.rp-cards small { color: var(--soft); }
+@media (max-width: 760px) { .rp-body { grid-template-columns: 1fr; padding: 16px; } .rp-list { position: static; } .rp-notes { grid-template-columns: 1fr; } }
+.rp-cloud { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.rp-cloud .rp-tag { width: 100%; }
+.rp-cloud input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 4px 10px; border: 0; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); background: #FFFFFF; }
+.rp-cloud small { width: 100%; color: var(--soft); font-size: 12px; }

@@ -8,18 +8,20 @@ import Monitor from './Monitor.tsx'
 const MapApp = lazy(() => import('./map/MapApp.tsx'))
 const Admin = lazy(() => import('./map/Admin.tsx'))
 const MapV3 = lazy(() => import('./v3/MapApp.tsx'))
+const ReportV3 = lazy(() => import('./v3/Report.tsx'))
 
-// /monitor = researcher back end; /map = thought map v2, /map/admin its back office; /v3 = thought map v3 (clinic look, fact spine); anything else = the journal.
+// /monitor = researcher back end; /map = thought map v2, /map/admin its back office; /v3 = thought map v3 (clinic look, fact spine), /v3/report its AI report; anything else = the journal.
 // The public site (GitHub Pages) opens on the thought map.
 const path = '/' + location.pathname.slice(import.meta.env.BASE_URL.length)
 const isMonitor = path.startsWith('/monitor')
 const isMapAdmin = path.startsWith('/map/admin')
+const isV3Report = path.startsWith('/v3/report')
 const isV3 = path.startsWith('/v3')
 const isMap = path.startsWith('/map') || (import.meta.env.VITE_HOME === 'map' && !isMonitor && !isV3)
-document.title = isMonitor ? 'Monitor' : isMapAdmin ? 'Thought map · back office' : isV3 || isMap ? 'Thought map' : 'Journal'
+document.title = isMonitor ? 'Monitor' : isMapAdmin ? 'Thought map · back office' : isV3Report ? 'Thought map · AI report' : isV3 || isMap ? 'Thought map' : 'Journal'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Suspense fallback={null}>{isMonitor ? <Monitor /> : isMapAdmin ? <Admin /> : isV3 ? <MapV3 /> : isMap ? <MapApp /> : <App />}</Suspense>
+    <Suspense fallback={null}>{isMonitor ? <Monitor /> : isMapAdmin ? <Admin /> : isV3Report ? <ReportV3 /> : isV3 ? <MapV3 /> : isMap ? <MapApp /> : <App />}</Suspense>
   </StrictMode>,
 )

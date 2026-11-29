@@ -1,24 +1,28 @@
 // The scripted demo story (open /v3?demo): every AI step is answered from this script, so the prototype can be shown without a key.
 // One story: the boss said "we need to talk tomorrow" (adapted from a real forum post, see docs/demo-story-v3.md). Eight turns.
 // The person's lines contain fillers on purpose, so the delete-only trimming is visible.
-import type { Msg, State } from './MapApp.tsx'
+import type { Msg, Notes, State } from './MapApp.tsx'
 import { arrange, lay, makeCards } from './build.ts'
 import type { Kind } from './place.ts'
 import type { Comment, Persona } from './side.ts'
 import { walkPlan, type Why } from './walk.ts'
 
-export type Step = { p: string; ai: string; options?: string[]; after?: string; propose?: boolean; why?: Why; afterWhy?: Why }
+// think: the AI's private notes for the AI report (/v3/report): why it asks what it asks, its guess at the core, how they're stuck, what would help; afterThink: the same for the reply after naming
+type Think = { asked: string; core: string; stuck: string; help: string }
+export type Step = { p: string; ai: string; options?: string[]; after?: string; propose?: boolean; why?: Why; afterWhy?: Why; think: Think; afterThink?: Think }
 // p = the person's line (pre-filled in the box), ai = the scripted reply; after = what the AI says once the person has named the feeling
 export const SCRIPT: Step[] = [
   {
     p: "Um, so my boss stopped by my desk on his way out tonight and said we need to talk tomorrow. He didn't say about what.",
     ai: 'So tonight, on his way out, your boss said you two need to talk tomorrow, and he didn’t say what about. When he said that, what went through your mind?',
     why: { what: 'A concrete event first: tonight, on his way out, the boss said they need to talk tomorrow.', mech: 'A collected. Now looking for B: what went through their mind.', ai: 'Said it back in their words, then asked for the thought. Did not guess the reason, did not comfort.', got: ['A'] },
+    think: { asked: 'Only what happened is in (the talk tomorrow). The thought behind the worry is missing, so it asks what went through their mind.', core: 'Not knowing what tomorrow’s talk is about.', stuck: 'what-if', help: 'hear the thought behind the worry' },
   },
   {
     p: "Honestly, that I'm next. Four people got laid off in March, and like, Anna quit last week, so I've been doing her work too.",
     ai: 'So the thought is that you’re next. And there’s what actually happened: four people were let go in March, Anna left last week, and you’ve been carrying her work too. How does that leave you feeling tonight?',
     why: { what: 'One message, a thought and two things that happened: “I’m next”, the March layoffs, Anna leaving.', mech: 'B collected, and more A. The thought and the events are said back separately.', ai: 'Separated the two without saying which one is right. Asked how it leaves them feeling.', got: ['B'] },
+    think: { asked: 'What happened and the thought (“I’m next”) are in, but nothing they feel yet, so it asks how it leaves them feeling.', core: 'They expect the talk is about letting them go, after the March layoffs.', stuck: 'what-if', help: 'find the feeling' },
   },
   {
     p: "My chest has been tight all evening. I keep replaying how he said it.",
@@ -27,32 +31,39 @@ export const SCRIPT: Step[] = [
     why: { what: 'A body sensation, and something they keep doing.', mech: 'C · name the feeling. The tight chest is a feeling (C); replaying how he said it is something they do (A).', ai: 'Offered two different words to choose from. No question mark, no comfort.' },
     after: '{names}. Thank you for putting a word to it. Has anything else in the past few weeks been feeding it?',
     afterWhy: { what: 'They wrote their own word instead of picking one.', mech: 'C collected, in their word. Now looking for what else fed it.', ai: 'Asked what else in the past weeks fed the feeling. Did not guess.', got: ['C'] },
+    think: { asked: 'They described a body sensation without a word for it, so instead of a question it offers two clearly different words to choose from.', core: 'Fear of being let go, kept alive by replaying how he said it.', stuck: 'replaying', help: 'put a word to the feeling' },
+    afterThink: { asked: 'What happened, the thought and the feeling are in, in their own word. It asks what else fed the feeling, to see the rest of the story before inviting another view.', core: 'Fear of being let go, kept alive by replaying how he said it.', stuck: 'replaying', help: 'see what else feeds it' },
   },
   {
     p: 'Two weeks ago I told him my wife is having a baby in October. And I mean, a baby means my insurance costs them more.',
     ai: 'Two weeks ago you shared that your wife is due in October, and the thought that came with it is that a baby makes you cost them more. When you look at these last weeks at work, what else stands out?',
     why: { what: 'Another event, two weeks ago: they told him about the baby. And a thought with it.', mech: 'A and B again. The story line reaches further back in time.', ai: 'Said back the event and the thought separately. Asked what else stands out.' },
+    think: { asked: 'A new event and a thought came in (the baby, the cost). It asks what else stands out, to collect the rest of these weeks at work.', core: 'They think the company now sees them as a cost.', stuck: 'what-if', help: 'collect the rest of the story' },
   },
   {
     p: "Lately he keeps asking what I'm working on. Like he's building a case.",
     ai: 'So lately he’s been asking what you’re working on, and you read it as him building a case. Is there anything about these weeks that doesn’t quite fit the thought that you’re next?',
     why: { what: 'An event (he keeps asking) and how they read it (building a case).', mech: 'A, B and C are all in. Now inviting D: anything that does not fit the thought.', ai: 'Asked for anything that does not fit the thought. It asks for evidence, never supplies it.' },
+    think: { asked: 'Everything is in and the feeling has a word, so it makes the first invitation to see it another way: anything that doesn’t fit “I’m next”.', core: 'Reading his questions and the talk as proof that they are next.', stuck: 'what-if', help: 'look for what doesn’t fit' },
   },
   {
     p: "Well, when people were laid off in March, nobody got a heads-up. It was just a nine o'clock meeting with HR. And he did say last month that I'm the only one who knows the billing system.",
     ai: 'That doesn’t quite fit the thought, and it came from you. If a friend heard “we need to talk” from their boss, what would you want them to tell themselves?',
     why: { what: 'Evidence, from them: nobody got a heads-up in March; last month he called them the only one who knows the billing system.', mech: 'DE · D, questioning the thought.', ai: 'Pointed out it came from them. Did not look for evidence itself. Invited a new way to say it: “what would you tell a friend?”', got: ['DE'] },
+    think: { asked: 'They found two things that don’t fit, on their own. It skips the “what would that look like” question and invites a new sentence (what would you tell a friend), so there is room left for a step.', core: 'The thought “I’m next” is louder than what they actually know.', stuck: 'what-if', help: 'a steadier sentence of their own' },
   },
   {
     p: 'Probably that "we need to talk" isn\'t a verdict. It could just be about Anna\'s work.',
     ai: 'That’s a steadier way to hold it, and it’s yours. What’s one small thing you could do before or during the talk?',
     why: { what: 'A new sentence, in their words.', mech: 'DE · E, the new belief. Not positive thinking: more accurate.', ai: 'Moved on to one small step.' },
+    think: { asked: 'They gave a steadier sentence of their own, so it moves on and invites one small step for before or during the talk.', core: 'Not knowing what the talk is about; they now hold it as a question.', stuck: 'what-if', help: 'one small step for tomorrow' },
   },
   {
     p: "I could, um, ask him first thing what it's about, and bring a list of what I've covered since Anna left.",
     ai: 'So your plan: first thing tomorrow, ask him what the talk is about, and bring a list of what you’ve covered since Anna left. Want to spread all of this out as a map?',
     propose: true,
     why: { what: 'A concrete step: ask first thing, and bring a list.', mech: 'Next step collected: specific, in their hands, soon. A, B and C are all in, so the map is offered.', ai: 'Offers to lay it out as a map. They can say “talk a bit more”.', got: ['NEXT'] },
+    think: { asked: 'What happened, the thought and the feeling have all appeared (plus another way to see it and a step), so instead of another question it offers to spread it out as a map.', core: 'They want to walk in tomorrow knowing what to ask, not waiting for a verdict.', stuck: 'what-if', help: 'spread it out as a map' },
   },
 ]
 export const MORE = 'Of course. What else is on your mind about tomorrow?'
@@ -61,7 +72,27 @@ export const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
 export const afterNaming = (lastAi: string, names: string[]) => {
   const i = SCRIPT.findIndex((s) => s.ai === lastAi)
   const joined = names.join(' and ')
-  return i < 0 || !SCRIPT[i].after ? null : { text: SCRIPT[i].after!.replace('{names}', joined.charAt(0).toUpperCase() + joined.slice(1)), why: whyNamed(SCRIPT[i], names), next: i + 1 }
+  return i < 0 || !SCRIPT[i].after ? null : { text: SCRIPT[i].after!.replace('{names}', joined.charAt(0).toUpperCase() + joined.slice(1)), why: whyNamed(SCRIPT[i], names), notes: demoNotes(i, names), next: i + 1 }
+}
+
+// the scripted AI's private notes after step i's reply (names: the reply after they put a word to the feeling).
+// heard = the cards the script cuts from that line; have = everything cut so far; deAsked counts the invitations to see it another way
+const DE_ASKED = [0, 0, 0, 0, 1, 2, 2, 2]
+export function demoNotes(i: number, names?: string[]): Notes {
+  const st = SCRIPT[i]
+  const t = (names && st.afterThink) || st.think
+  const upto = CARDS.filter((c) => c.step <= i)
+  return {
+    have: Object.fromEntries(['A', 'B', 'C', 'DE'].map((k) => [k, upto.some((c) => c.kind === k)])),
+    named: !!names || i > SCRIPT.findIndex((x) => x.options),
+    deAsked: DE_ASKED[i] ?? 0,
+    core: t.core,
+    stuck: t.stuck,
+    help: t.help,
+    ready: !!st.propose,
+    heard: names ? [{ kind: 'C', text: names.join(', ') }] : CARDS.filter((c) => c.step === i).map((c) => ({ kind: c.kind, text: c.text })),
+    asked_because: t.asked,
+  }
 }
 
 // the popup after naming says whether they picked one of the two words or wrote their own
@@ -134,10 +165,10 @@ export const demoBreak = (from: string, to: string) => ({ question: `Between “
 
 // the whole chat as the presenter would play it (the feeling named with one of the two words: dread)
 export function demoMsgs(): Msg[] {
-  return SCRIPT.flatMap((s): Msg[] => {
-    const out: Msg[] = [{ role: 'you', text: s.p }, { role: 'ai', text: s.ai, options: s.options, propose: s.propose, why: s.why }]
+  return SCRIPT.flatMap((s, i): Msg[] => {
+    const out: Msg[] = [{ role: 'you', text: s.p }, { role: 'ai', text: s.ai, options: s.options, propose: s.propose, why: s.why, notes: demoNotes(i) }]
     const an = s.after ? afterNaming(s.ai, ['dread'])! : null
-    return an ? [...out, { role: 'you', text: 'dread', naming: true }, { role: 'ai', text: an.text, why: an.why }] : out
+    return an ? [...out, { role: 'you', text: 'dread', naming: true }, { role: 'ai', text: an.text, why: an.why, notes: an.notes }] : out
   })
 }
 // states for the demo menu's jump buttons: the chat from the start, the map at the start of the guided walk, the map after it (summary open)
