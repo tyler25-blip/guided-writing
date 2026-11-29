@@ -4,6 +4,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { createServer } from 'node:http'
 import { allOk, checkComment, type Checks, type Judgement } from '../src/checks.ts'
 import { mapRoute } from '../src/map/brain.ts'
+import { mapRoute as mapRouteV3 } from '../src/v3/brain.ts'
 
 const PORT = Number(process.env.JUDGE_PORT ?? 8787)
 const MODEL = 'claude-sonnet-5-5' // cheaper than Opus; enough for a short judgement
@@ -106,6 +107,20 @@ async function judge(r: Req) {
 createServer(async (req, res) => {
   const json = (code: number, body: unknown) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(body))
   if (req.url === '/api/health') return json(200, { key: hasKey, model: MODEL })
+  if (req.url?.startsWith('/api/v3/') && req.method === 'POST') {
+    if (!client) return json(503, { error: 'no ANTHROPIC_API_KEY on the server' })
+    let body = ''
+    for await (const chunk of req) body += chunk
+    if (body.length > 200_000) return json(413, { error: 'too large' })
+    try {
+      const out = await mapRouteV3(client, MODEL, req.url.slice('/api/v3/'.length), JSON.parse(body))
+      return out ? json(200, out) : json(422, { error: 'no answer passed the checks' })
+    } catch (e) {
+      const msg = e instanceof Anthropic.APIError ? `API ${e.status}: ${e.message}` : String(e)
+      console.error('[v3]', msg)
+      return json(502, { error: msg })
+    }
+  }
   if (req.url?.startsWith('/api/map/') && req.method === 'POST') {
     if (!client) return json(503, { error: 'no ANTHROPIC_API_KEY on the server' })
     let body = ''

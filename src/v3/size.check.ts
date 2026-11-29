@@ -1,0 +1,16 @@
+// node src/v3/size.check.ts
+import assert from 'node:assert/strict'
+import { cardSize, MAX_W, MIN_W } from './size.ts'
+
+const short = cardSize('hurt', 'C')
+assert.equal(short.w, MIN_W) // a word is never a sliver: the card keeps a minimum width
+const long = 'my friends all had dinner together on Saturday, and nobody asked me and I only found out from their stories'
+const fact = cardSize(long, 'A')
+const thought = cardSize(long, 'B')
+assert.equal(fact.w, MAX_W.A) // long text fills up to the kind's max width…
+assert.ok(thought.h > fact.h) // …and a narrower kind wraps into more lines
+assert.ok(fact.w > thought.w) // facts are wider than the rest (Figma)
+assert.ok(cardSize(long + long, 'A').h > fact.h) // more text, taller card
+const mid = cardSize('they don’t actually like me', 'B')
+assert.ok(mid.w > MIN_W && mid.w < MAX_W.B) // in between: the width follows the text
+console.log('size ok')

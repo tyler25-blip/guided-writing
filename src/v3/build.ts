@@ -1,0 +1,45 @@
+// Turning the person's words into cards and putting them on the canvas (plain code, no AI). Shared by the layout step and the demo's jump buttons.
+import type { Card, Edge, Msg, State } from './MapApp.tsx'
+import { fitView, namesFor, personIdx, pilesLayout, type Kind } from './place.ts'
+import { cardSize } from './size.ts'
+import { spine } from './spine.ts'
+
+const uid = () => Math.random().toString(36).slice(2, 9)
+
+// from = the person's message number (1 = first ordinary message); a feeling card gets the names the person chose after that message
+// at = a fact's place in story time (1 = earliest); anything else, or no sensible number, is left out and the spine falls back to the order said
+export function makeCards(msgs: Msg[], got: { text: string; kind: string; from: number; at?: number }[]): Card[] {
+  const pi = personIdx(msgs)
+  const now = Date.now()
+  return got.map((c) => {
+    const from = pi[c.from - 1]
+    const names = c.kind === 'C' && from !== undefined ? namesFor(msgs, from) : []
+    const at = c.kind === 'A' && typeof c.at === 'number' && Number.isFinite(c.at) && c.at > 0 ? c.at : undefined
+    return { id: uid(), text: c.text, src: 'you', kind: c.kind as Kind, from, at, names: names.length ? names : undefined, x: 0, y: 0, stack: [], t: now }
+  })
+}
+
+type Laid = Pick<State, 'cards' | 'edges' | 'areas' | 'piles' | 'view'>
+// Put the cards on the fact spine (spine.ts). The lines are drawn at render time from the cards' boxes (spine.ts `curve`); a line on the circle is marked.
+// hOf: the cards' real heights once they have been drawn.
+export function arrange<T extends Pick<State, 'cards' | 'edges'>>(st: T, hOf?: (id: string) => number): T {
+  const size = (c: { id: string; text: string; kind?: Kind }) => {
+    const s = cardSize(c.text, c.kind)
+    return hOf ? { w: s.w, h: hOf(c.id) } : s
+  }
+  const sp = spine(st.cards, st.edges, size)
+  const cards = st.cards.map((c) => ({ ...c, ...sp.pos[c.id], pile: undefined }))
+  const edges = st.edges.map((e) => ({ ...e, loop: sp.loop.has(e.id) || undefined }))
+  return { ...st, cards, edges }
+}
+// lines null = "I'll arrange it myself" (piles on the right); otherwise the map is laid out on the spine with the AI's lines
+export function lay(cards: Card[], lines: { from: string; to: string }[] | null, size: { w: number; h: number }): Laid {
+  if (!lines) {
+    const p = pilesLayout(cards, size.w, size.h)
+    return { cards: cards.map((c) => ({ ...c, pile: c.kind ?? 'A' })), edges: [], areas: [], piles: p.piles, view: { ...p.view, n: Date.now() } }
+  }
+  const edges: Edge[] = lines.map((l) => ({ id: uid(), from: l.from, to: l.to, by: 'ai' as const }))
+  const st = arrange({ cards, edges })
+  const boxes = st.cards.map((c) => ({ x: c.x, y: c.y, ...cardSize(c.text, c.kind) }))
+  return { ...st, areas: [], piles: undefined, view: { ...fitView(boxes, size.w, size.h), n: Date.now() } }
+}
