@@ -41,6 +41,7 @@ export default function Report() {
   const [rows, setRows] = useState<CloudRow[] | null>(null)
   const [cloudMsg, setCloudMsg] = useState('')
   const [loaded, setLoaded] = useState<Record<string, State>>({})
+  const [stamp, setStamp] = useState<Record<string, number>>({}) // the `updated` time of each loaded cloud map
   const connect = async (p = pw) => {
     setCloudMsg('Connecting…')
     const r = await listCloud(p)
@@ -48,19 +49,24 @@ export default function Report() {
     if (r === 'offline') return (setRows(null), setCloudMsg(CLOUD ? 'Could not reach the study server.' : 'No study server is set up yet.'))
     sessionStorage.setItem(PW, p)
     setRows(r)
-    setCloudMsg(`${r.length} shared ${r.length === 1 ? 'map' : 'maps'}`)
+    setCloudMsg(`${r.length} shared ${r.length === 1 ? 'map' : 'maps'} · live, checks every 5 s`)
   }
   useEffect(() => {
     if (sessionStorage.getItem(PW)) void connect(sessionStorage.getItem(PW)!)
   }, [])
-  const choose = async (x: Source) => {
-    setPick(x.id)
-    if (x.cloud && !loaded[x.id]) {
-      const st = await getCloud(pw, x.cloud.id)
-      if (st) setLoaded((p) => ({ ...p, [x.id]: st }))
-      else setCloudMsg('Could not load that map.')
-    }
-  }
+  const connected = rows !== null
+  // live: once connected, the list is fetched again every 5 s; the map on screen reloads whenever its participant's browser uploads a change
+  useEffect(() => {
+    if (!connected) return
+    const t = setInterval(() => void listCloud(pw).then((r) => Array.isArray(r) && setRows(r)), 5000)
+    return () => clearInterval(t)
+  }, [connected, pw])
+  useEffect(() => {
+    const row = rows?.find((r) => `cloud-${r.id}` === pick)
+    if (!row || (stamp[pick] ?? 0) >= row.updated) return
+    void getCloud(pw, row.id).then((st) => (st ? (setLoaded((p) => ({ ...p, [pick]: st })), setStamp((p) => ({ ...p, [pick]: row.updated }))) : setCloudMsg('Could not load that map.')))
+  }, [rows, pick])
+  const choose = (x: Source) => setPick(x.id)
   useEffect(() => {
     const on = (e: StorageEvent) => e.key === KEY && setLive(readLive())
     addEventListener('storage', on)
@@ -116,7 +122,7 @@ export default function Report() {
           </form>
           <span className="rp-tag">Sessions</span>
           {sources.map((x) => (
-            <button key={x.id} className={x.id === cur.id ? 'on' : ''} aria-current={x.id === cur.id} onClick={() => void choose(x)}>
+            <button key={x.id} className={x.id === cur.id ? 'on' : ''} aria-current={x.id === cur.id} onClick={() => choose(x)}>
               <b>{x.label}</b>
               <small>
                 {x.cloud && !x.state ? 'shared map · click to load' : x.state ? `${rounds(x.state).length} rounds${x.state.demo ? ' · demo' : ''}${when(x.state) ? ` · ${when(x.state)}` : ''}` : 'nothing saved yet'}
