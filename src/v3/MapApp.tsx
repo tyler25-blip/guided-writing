@@ -11,6 +11,7 @@ import { ask, askClose, askOther, askVia, askWhere, candidates, insertNew, other
 import { arrange, lay, makeCards } from './build.ts'
 import { cardSize } from './size.ts'
 import { curve, routes, spine, type Box } from './spine.ts'
+import { checkFor, DAY, icsFor, type Check } from './checkin.ts'
 import { draftCard, keepCard, PERSONAS, sideLabel, type Comment, type Persona, type SideMeta } from './side.ts'
 import { ai, getKey, hasServer, NEED_KEY, setDemo, setKey } from './link.ts'
 import { describe, feels, fitView, freeSpot, freeSpotLinked, guessKind, LABEL, optionsFor, segments, summaryOf, tidyPiles, zoomAt, layered, type Kind, type Piles, type View } from './place.ts'
@@ -18,7 +19,7 @@ import './map.css'
 
 type Src = 'you' | 'ai' | 'side' // 'ai' only exists in older saved maps; 'side' = a side comment the person invited (Part 2), never their own words
 type Step = { when: string; will: string } // a Next step card: "When {when}, I will {will}."
-export type Card = { id: string; text: string; src: Src; x: number; y: number; stack: string[]; kind?: Kind; names?: string[]; from?: number; at?: number; step?: Step; t?: number; pile?: Kind; beside?: string; side?: SideMeta } // side = a side comment from an AI persona (draft until kept); pile = the pile it still lies in; from = index into msgs of the message it came from; at = story-time rank of a fact (1 = earliest, from the AI or the script); t = last edited; beside = the walk's card it was added beside (on a level with it)
+export type Card = { id: string; text: string; src: Src; x: number; y: number; stack: string[]; kind?: Kind; names?: string[]; from?: number; at?: number; step?: Step; t?: number; pile?: Kind; beside?: string; side?: SideMeta; check?: Check } // check = a next step's three-day check-in (Part 3); side = a side comment from an AI persona (draft until kept); pile = the pile it still lies in; from = index into msgs of the message it came from; at = story-time rank of a fact (1 = earliest, from the AI or the script); t = last edited; beside = the walk's card it was added beside (on a level with it)
 export type Edge = { id: string; from: string; to: string; label?: string; by?: 'ai'; t?: number; cut?: boolean; loop?: boolean } // cut: the line the person chose to break the circle at; loop: on the circle when the map was laid out; by: drawn by "Lay it out for me" until the person keeps it; label: older maps only
 // notes: the AI's private understanding after this reply (what material is there, the core, how they're stuck). Never shown in the chat.
 export type Notes = { have: Record<string, boolean>; named?: boolean; deAsked?: number; core: string; stuck: string; help: string; ready: boolean }
@@ -62,7 +63,8 @@ const ENTER_DEMO = typeof location !== 'undefined' && new URLSearchParams(locati
 const load = (): State => {
   if (ENTER_DEMO) return { ...fresh(), demo: true, demoStep: 0 }
   try {
-    return { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+    const st: State = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+    return { ...st, cards: dated(st.cards) }
   } catch {
     return fresh()
   }
@@ -73,6 +75,34 @@ export const lastNotes = (msgs: Msg[]) => msgs.findLast((m) => m.notes)?.notes
 const nextCard = (when: string, will: string, x: number, y: number): Card => {
   const [w, i] = [when, will].map((t) => t.trim().replace(/[.,;]+$/, ''))
   return { id: uid(), text: `When ${w}, I will ${i}.`, src: 'you', kind: 'NEXT', step: { when: w, will: i }, x, y, stack: [], t: Date.now() }
+}
+
+// every next step carries its check-in date (three days after it was made); older saved maps get one on load
+const undated = (cards: Card[]) => cards.some((c) => c.kind === 'NEXT' && !c.check)
+const dated = (cards: Card[]) => (undated(cards) ? cards.map((c) => (c.kind === 'NEXT' && !c.check ? { ...c, check: checkFor(c.t ?? Date.now()) } : c)) : cards)
+
+// "Add to calendar": a one-event .ics for the check-in day at 7 pm; the note says which day for two seconds
+const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+function CalButton({ card }: { card: Card }) {
+  const [note, setNote] = useState('')
+  const due = card.check?.due ?? (card.t ?? Date.now()) + 3 * DAY
+  const save = () => {
+    const url = location.origin + import.meta.env.BASE_URL + 'v3'
+    const blob = new Blob([icsFor(card.text, due, url)], { type: 'text/calendar' })
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'did-it-happen.ics' })
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    setNote(`Reminder saved for ${WEEKDAY[new Date(due).getDay()]} 7 pm`)
+    setTimeout(() => setNote(''), 2000)
+  }
+  return (
+    <span className="tm3-cal">
+      <button onClick={save} title="A reminder in your own calendar, three days from when you made this step">
+        Add to calendar
+      </button>
+      {note && <span className="tm3-calnote">{note}</span>}
+    </span>
+  )
 }
 
 // --- stubs: used when the AI is unavailable ---------------------------------------------------
@@ -150,6 +180,8 @@ export default function MapApp() {
   useEffect(() => {
     localStorage.setItem(KEY, JSON.stringify(s))
   }, [s])
+  // a next step made anywhere (the chat's cards, the walk, a loop line, a kept side comment) gets its check-in date
+  if (undated(s.cards)) setS((p) => ({ ...p, cards: dated(p.cards) })) // adjusting state while rendering, before anything is drawn
   useEffect(() => {
     if (ENTER_DEMO) history.replaceState(null, '', location.pathname)
   }, [])
@@ -1280,6 +1312,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
                 )}
               </>
             )}
+            {sel === c.id && c.kind === 'NEXT' && !c.side?.draft && editCard !== c.id && <CalButton card={c} />}
             {c.kind === 'C' && (
               <span className="tm-names">
                 {(c.names ?? []).map((n) => (
@@ -1838,7 +1871,10 @@ function Summary({ s, close }: { s: State; close: () => void }) {
               <section className="tm-sgroup k-NEXT">
                 <span className="tm-kind">Your next step</span>
                 {next.map((c) => (
-                  <p key={c.id}>{c.text}</p>
+                  <span key={c.id} className="tm3-nextrow">
+                    <p>{c.text}</p>
+                    <CalButton card={c} />
+                  </span>
                 ))}
               </section>
             )}

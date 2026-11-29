@@ -323,3 +323,8 @@
 .tm3-slot { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 6px 10px; border-radius: 10px; border: 1px dashed var(--line); font-size: 13px; line-height: 18px; color: var(--mid); }
 .tm3-slot.full { border-style: solid; border-color: var(--accent); color: var(--ink); background: #fff; }
 .tm-sgroup.k-side p b { color: var(--accent); font-weight: 500; }
+
+/* --- three-day check-in (Part 3) --- */
+.tm3-cal { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tm3-calnote { font-size: 12px; line-height: 16px; color: var(--mid); }
+.tm3-nextrow { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }

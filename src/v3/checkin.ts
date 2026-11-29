@@ -33,7 +33,11 @@ const fold = (line: string) => {
   let n = 0
   for (const ch of line) {
     const b = new TextEncoder().encode(ch).length
-    if (n + b > (out.length ? 74 : 75)) (out.push(cur), (cur = ''), (n = 0))
+    if (n + b > (out.length ? 74 : 75)) {
+      out.push(cur)
+      cur = ''
+      n = 0
+    }
     cur += ch
     n += b
   }
