@@ -25,4 +25,8 @@ assert.equal(k.side?.persona, 'scientist') // …but still marked as a side comm
 for (const trap of ['you should not guess', 'overthinking', 'all-or-nothing thinking', 'fortune telling', 'emotional reasoning'])
   assert.ok(commentProblems({ ...ok, trap }).length, trap)
 assert.ok(commentProblems({ ...ok, text: 'He should have told you what it was about.' }).length) // a bare should
+// the philosopher quotes their must / should back: allowed inside quotation marks, never as an order outside them
+assert.deepEqual(commentProblems({ ...ok, text: '“He must be done with me” treats one blank face as the whole answer.', trap: 'hearing “we have to talk” as “it’s over”' }), [])
+assert.deepEqual(commentProblems({ ...ok, text: 'The "should" in "I should have known" asks for a future you could not see.' }), [])
+assert.ok(commentProblems({ ...ok, text: '“I’m tired” is honest, so you must tell him.' }).length) // the order outside the quote still counts
 console.log('side ok')
