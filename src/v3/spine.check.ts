@@ -86,14 +86,40 @@ const arcs = ['s1', 's2', 's3'].map((id) => r.lines[id])
 for (const a of arcs) assert.ok(a.arc && a.d.includes(' A '), 'loop line is an arc')
 const c0 = arcs[0].arc!
 for (const a of arcs) assert.ok(Math.abs(a.arc!.cx - c0.cx) < 0.5 && Math.abs(a.arc!.cy - c0.cy) < 0.5 && Math.abs(a.arc!.r - c0.r) < 0.5, 'one circle')
+const roundDist = (p: Pt, b: ReturnType<typeof box>, r: number) => {
+  const qx = Math.abs(p.x - b.x - b.w / 2) - b.w / 2 + r
+  const qy = Math.abs(p.y - b.y - b.h / 2) - b.h / 2 + r
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r
+}
 const onEdgeOf = (p: Pt, b: ReturnType<typeof box>) => (Math.abs(p.x - b.x) < 0.5 || Math.abs(p.x - b.x - b.w) < 0.5) && p.y >= b.y - 0.5 && p.y <= b.y + b.h + 0.5 || (Math.abs(p.y - b.y) < 0.5 || Math.abs(p.y - b.y - b.h) < 0.5) && p.x >= b.x - 0.5 && p.x <= b.x + b.w + 0.5
 for (const x of sl) {
   const l = r.lines[x.id]
   assert.ok(l, `line ${x.id}`)
   // every line starts and ends on a card edge (another way branches from its fact's bottom edge), and no sampled point lies inside another card
-  assert.ok(onEdgeOf(l.pts.at(-1)!, box(x.to)), `${x.id} ends on the edge of ${x.to}`)
+  // (a loop arc follows its circle all the way and stops on the card's rounded outline, so near a corner it ends on the rounding)
+  const rr = story.find((c) => c.id === x.to)!.kind === 'A' ? 16 : 12
+  assert.ok(l.arc ? Math.abs(roundDist(l.pts.at(-1)!, box(x.to), rr)) < 0.5 : onEdgeOf(l.pts.at(-1)!, box(x.to)), `${x.id} ends on the edge of ${x.to}`)
   const ends = [x.from, x.to, ...(story.find((c) => c.id === x.to)!.kind === 'DE' ? [ss.anchor[x.to]] : [])]
   for (const c of story) if (!ends.includes(c.id)) assert.ok(l.pts.every((p) => !inside(p, box(c.id))), `line ${x.id} runs through ${c.id}`)
+}
+// every arrow but the loop's arcs lands square: its last stretch (longer than the arrowhead) runs straight in, at right angles to the
+// card edge it ends on, and it lands clear of the card's rounded corners
+const RAD = 16
+for (const x of sl) {
+  const l = r.lines[x.id]
+  if (l.arc) continue
+  const b = box(x.to)
+  const p = l.pts.at(-1)!
+  const across = Math.abs(p.y - b.y) < 0.5 || Math.abs(p.y - b.y - b.h) < 0.5 // on the top or bottom edge
+  // walk back from the tip while the line stays on the square-on line through it
+  let len = 0
+  for (let i = l.pts.length - 2; i >= 0; i--) {
+    const q = l.pts[i]
+    if (across ? Math.abs(q.x - p.x) > 0.01 : Math.abs(q.y - p.y) > 0.01) break
+    len = Math.hypot(p.x - q.x, p.y - q.y)
+  }
+  assert.ok(len >= 10, `${x.id} ends with a straight stretch, square to ${x.to}'s edge (${len.toFixed(1)})`)
+  assert.ok(across ? p.x >= b.x + RAD && p.x <= b.x + b.w - RAD : p.y >= b.y + RAD && p.y <= b.y + b.h - RAD, `${x.id} lands clear of ${x.to}'s corners`)
 }
 // another way branches from the fact of its column, never through it
 for (const id of ['s8', 's9', 's10']) assert.ok(Math.abs(r.lines[id].pts[0].y - (box('talk').y + box('talk').h)) < 0.5, `${id} branches from the talk's bottom`)
