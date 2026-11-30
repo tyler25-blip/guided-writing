@@ -253,6 +253,19 @@ const cubic = (p0: Pt, c: [Pt, Pt], p1: Pt): Route => ({
   pts: Array.from({ length: N + 1 }, (_, i) => bez(p0, c[0], c[1], p1, i / N)),
 })
 
+// Every arrow lands square: the line's last STUB runs straight in, at right angles to the card edge it ends on, so the arrowhead
+// (drawn along the line's very last direction) points the way the eye reads the line arriving. Longer than the head (about 9).
+export const STUB = 14
+// the card's corner rounding (the fact cards' 16; the others' 12): an end stays this far from a corner, where the edge curves away
+export const CORNER = 16
+const square = (route: Route, p1: Pt): Route => ({ ...route, d: `${route.d} L ${p1.x} ${p1.y}`, pts: [...route.pts, p1] })
+const offset = (p: Pt, n: Pt, k: number): Pt => ({ x: p.x + n.x * k, y: p.y + n.y * k })
+// a point on an edge, kept clear of the rounded corners
+const clampOnEdge = (b: Box, e: Edge4, p: Pt): Pt =>
+  e === 'top' || e === 'bottom'
+    ? { x: Math.min(Math.max(p.x, b.x + CORNER), b.x + b.w - CORNER), y: p.y }
+    : { x: p.x, y: Math.min(Math.max(p.y, b.y + CORNER), b.y + b.h - CORNER) }
+
 // The circle through the loop's card centres (least squares), if they really lie on one: every centre within 15% of the radius.
 export function fitCircle(ps: Pt[]): { cx: number; cy: number; r: number } | null {
   if (ps.length < 3) return null
@@ -303,15 +316,51 @@ function arcRoute(c: { cx: number; cy: number; r: number }, a: Box, b: Box, othe
   }
   const v0 = leave(a, a0, dir * 0.01)
   const v1 = leave(b, a1, -dir * 0.01)
-  const [p0, p1] = [at(v0), at(v1)]
-  const span = Math.abs(v1 - v0)
+  const p0 = at(v0)
+  // the landing: the circle can meet the card at a slant (even grazing a corner), so the arc stops a little short and eases round
+  // into a straight piece square to the edge it would have hit (the edge that faces the way the arc is going)
+  const hit = at(v1)
+  const go = { x: -dir * Math.sin(v1), y: dir * Math.cos(v1) }
+  const touched = (['top', 'bottom', 'left', 'right'] as Edge4[]).filter((e) =>
+    e === 'top' ? Math.abs(hit.y - b.y) < 0.5 : e === 'bottom' ? Math.abs(hit.y - b.y - b.h) < 0.5 : e === 'left' ? Math.abs(hit.x - b.x) < 0.5 : Math.abs(hit.x - b.x - b.w) < 0.5,
+  )
+  const edge = (touched.length ? touched : (['top', 'bottom', 'left', 'right'] as Edge4[])).reduce((m, e) => (dirOf[e].x * go.x + dirOf[e].y * go.y < dirOf[m].x * go.x + dirOf[m].y * go.y ? e : m))
+  const n = dirOf[edge]
+  // where the arc hands over to the easing: far enough back that it stands RISE above the stub (a grazing arc needs longer),
+  // but never more than half the arc
+  const height = (t: number) => (at(t).x - hit.x) * n.x + (at(t).y - hit.y) * n.y
+  const most = Math.abs(v1 - v0) / 2
+  let back = Math.min(BLEND / c.r, most)
+  while (back < most && height(v1 - dir * back) < STUB + RISE) back += 2 / c.r
+  const vb = v1 - dir * back
+  const s = at(vb)
+  const ts = { x: -dir * Math.sin(vb), y: dir * Math.cos(vb) }
+  // one even turn: carry on along the arc's direction to a corner point K, turn there and drop straight in. K is placed so the run in
+  // to it and the drop out of it are the same length (an even, round turn); the landing is right under K (kept off the rounded
+  // corners), so the line never drifts sideways or climbs back up
+  const toward = ts.x * n.x + ts.y * n.y // < 0: the arc is heading in towards the edge
+  const lift = (s.x - hit.x) * n.x + (s.y - hit.y) * n.y - STUB // how far the easing starts above the stub
+  const run = lift / (1 - toward)
+  const K = lift > 0 && toward < 0.9 ? offset(s, ts, run) : offset(hit, n, STUB + Math.max(0, lift))
+  const p1 = clampOnEdge(b, edge, offset(K, n, -((K.x - hit.x) * n.x + (K.y - hit.y) * n.y)))
+  const q = offset(p1, n, STUB)
+  const ease: [Pt, Pt] = [{ x: s.x + (K.x - s.x) * ROUND, y: s.y + (K.y - s.y) * ROUND }, { x: q.x + (K.x - q.x) * ROUND, y: q.y + (K.y - q.y) * ROUND }]
+  const span = Math.abs(vb - v0)
   return {
-    d: `M ${p0.x} ${p0.y} A ${c.r} ${c.r} 0 ${span > Math.PI ? 1 : 0} ${dir === 1 ? 1 : 0} ${p1.x} ${p1.y}`,
+    d: `M ${p0.x} ${p0.y} A ${c.r} ${c.r} 0 ${span > Math.PI ? 1 : 0} ${dir === 1 ? 1 : 0} ${s.x} ${s.y} C ${ease[0].x} ${ease[0].y}, ${ease[1].x} ${ease[1].y}, ${q.x} ${q.y} L ${p1.x} ${p1.y}`,
     mid: at((v0 + v1) / 2),
-    pts: Array.from({ length: N + 1 }, (_, i) => at(v0 + ((v1 - v0) * i) / N)),
+    pts: [
+      ...Array.from({ length: N }, (_, i) => at(v0 + ((vb - v0) * i) / N)),
+      ...Array.from({ length: 11 }, (_, i) => bez(s, ease[0], ease[1], q, i / 10)),
+      p1,
+    ],
     arc: { ...c, ids: [] },
   }
 }
+// how much of the arc, before the card, eases round into the square landing
+const BLEND = 40
+const RISE = 14 // how far above the stub the easing starts, at least
+const ROUND = 0.55 // handle length, as a share of the way to the turn's corner: a round turn, like a quarter circle
 
 // Every line's path. Facts in a row get straight arrows between neighbours (a line that says the same is drawn once, as that arrow).
 // The loop's lines are arcs of its circle. Every other line takes the first shape that crosses no card:
@@ -330,7 +379,8 @@ export function routes(cards: RCard[], edges: SE[], opt: { ringEdges?: SE[]; anc
     const e = edges.find((x) => x.from === a.id && x.to === b.id)
     if (e) absorbed.add(e.id)
     const [p0, p1] = [onEdge(a, 'right'), onEdge(b, 'left')]
-    const r = { id: `spine-${a.id}-${b.id}`, from: a.id, to: b.id, edge: e?.id, ...cubic(p0, [{ x: (p0.x + p1.x) / 2, y: p0.y }, { x: (p0.x + p1.x) / 2, y: p1.y }], p1) }
+    const q = offset(p1, dirOf.left, STUB)
+    const r = { id: `spine-${a.id}-${b.id}`, from: a.id, to: b.id, edge: e?.id, ...square(cubic(p0, [{ x: (p0.x + q.x) / 2, y: p0.y }, { x: (p0.x + q.x) / 2, y: q.y }], q), p1) }
     out.spine.push(r)
     if (e) out.lines[e.id] = r // the line that says the same is drawn as this arrow
   }
@@ -411,8 +461,9 @@ export function routes(cards: RCard[], edges: SE[], opt: { ringEdges?: SE[]; anc
   }
   for (const { id, sh } of chosen) {
     const p0 = onEdge(by.get(sh.a)!, sh.ea, t.get(`${id} 0`))
-    const p1 = onEdge(by.get(sh.b)!, sh.eb, t.get(`${id} 1`))
-    out.lines[id] = cubic(p0, controls(sh, p0, p1), p1)
+    const p1 = clampOnEdge(by.get(sh.b)!, sh.eb, onEdge(by.get(sh.b)!, sh.eb, t.get(`${id} 1`)))
+    const q = offset(p1, dirOf[sh.eb], STUB) // the curve ends STUB out from the edge, square to it; a straight piece lands it
+    out.lines[id] = square(cubic(p0, controls(sh, p0, q), q), p1)
   }
   return out
 }

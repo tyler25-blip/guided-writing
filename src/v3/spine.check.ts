@@ -95,6 +95,19 @@ for (const x of sl) {
   const ends = [x.from, x.to, ...(story.find((c) => c.id === x.to)!.kind === 'DE' ? [ss.anchor[x.to]] : [])]
   for (const c of story) if (!ends.includes(c.id)) assert.ok(l.pts.every((p) => !inside(p, box(c.id))), `line ${x.id} runs through ${c.id}`)
 }
+// every arrow lands square: its last stretch (longer than the arrowhead) runs straight in, at right angles to the card edge it ends on,
+// and it lands clear of the card's rounded corners
+const RAD = 16
+for (const x of sl) {
+  const l = r.lines[x.id]
+  const b = box(x.to)
+  const [p, q] = [l.pts.at(-1)!, l.pts.at(-2)!]
+  const len = Math.hypot(p.x - q.x, p.y - q.y)
+  const across = Math.abs(p.y - b.y) < 0.5 || Math.abs(p.y - b.y - b.h) < 0.5 // on the top or bottom edge
+  assert.ok(len >= 10, `${x.id} ends with a straight stretch (${len.toFixed(1)})`)
+  assert.ok(across ? Math.abs(p.x - q.x) < 0.01 : Math.abs(p.y - q.y) < 0.01, `${x.id} meets ${x.to} at right angles`)
+  assert.ok(across ? p.x >= b.x + RAD && p.x <= b.x + b.w - RAD : p.y >= b.y + RAD && p.y <= b.y + b.h - RAD, `${x.id} lands clear of ${x.to}'s corners`)
+}
 // another way branches from the fact of its column, never through it
 for (const id of ['s8', 's9', 's10']) assert.ok(Math.abs(r.lines[id].pts[0].y - (box('talk').y + box('talk').h)) < 0.5, `${id} branches from the talk's bottom`)
 // ends that share a card edge are spread along it: the three branches leave the talk's bottom at three different points
