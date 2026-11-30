@@ -233,19 +233,70 @@ const bez = (p0: Pt, c0: Pt, c1: Pt, p1: Pt, t: number): Pt => {
   return { x: u * u * u * p0.x + 3 * u * u * t * c0.x + 3 * u * t * t * c1.x + t * t * t * p1.x, y: u * u * u * p0.y + 3 * u * u * t * c0.y + 3 * u * t * t * c1.y + t * t * t * p1.y }
 }
 const N = 40
+// inside a card whose corners are rounded by r
+const insideRound = (p: Pt, b: Box, r: number) => {
+  const qx = Math.abs(p.x - b.x - b.w / 2) - b.w / 2 + r
+  const qy = Math.abs(p.y - b.y - b.h / 2) - b.h / 2 + r
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r < 0
+}
 const inside = (p: Pt, b: Box, m = 1) => p.x > b.x + m && p.x < b.x + b.w - m && p.y > b.y + m && p.y < b.y + b.h - m
 
 // a shape: from one card edge to another; how the curve bends between them
 type Shape = { a: string; ea: Edge4; b: string; eb: Edge4; kind: 'facing' | 'corner' | 'arc'; level?: number }
-function controls(sh: Shape, p0: Pt, p1: Pt): [Pt, Pt] {
-  if (sh.kind === 'corner') {
-    const c = sh.ea === 'left' || sh.ea === 'right' ? { x: p1.x, y: p0.y } : { x: p0.x, y: p1.y }
-    return [c, c]
+// A line drawn like a subway map: straight runs joined by round corners. It turns early, just after it leaves its card, runs level,
+// then turns once more and drops straight into the other card, so it never swings round at the last moment.
+//   facing: leave a's edge, turn into a channel TURN out from a, cross, turn, straight in to b
+//   corner: run along a's edge direction, one round corner, straight in to b
+//   arc (over / under everything): out to the channel at `level`, across, straight back in to b
+const TURN = 28 // the corners' radius, at most
+const K = 0.5523 // a cubic's handle for a quarter circle
+type Seg = { d: string; pts: Pt[] }
+function runs(p0: Pt, corners: { at: Pt; r: number }[], p1: Pt): Route {
+  // p0 → (each corner, rounded by r) → p1, all straight runs
+  const way = [p0, ...corners.map((c) => c.at), p1]
+  const segs: Seg[] = []
+  let from = p0
+  let d = `M ${p0.x} ${p0.y}`
+  const line = (to: Pt) => {
+    if (Math.hypot(to.x - from.x, to.y - from.y) > 0.01) segs.push({ d: `L ${to.x} ${to.y}`, pts: Array.from({ length: 9 }, (_, i) => ({ x: from.x + ((to.x - from.x) * (i + 1)) / 9, y: from.y + ((to.y - from.y) * (i + 1)) / 9 })) })
+    from = to
   }
-  if (sh.kind === 'arc') return [{ x: p0.x, y: sh.level! }, { x: p1.x, y: sh.level! }]
-  const [d0, d1] = [dirOf[sh.ea], dirOf[sh.eb]]
-  const k = (d0.x ? Math.abs(p1.x - p0.x) : Math.abs(p1.y - p0.y)) / 2
-  return [{ x: p0.x + d0.x * k, y: p0.y + d0.y * k }, { x: p1.x + d1.x * k, y: p1.y + d1.y * k }]
+  corners.forEach((c, i) => {
+    const [prev, next] = [way[i], way[i + 2]]
+    const u = unit(c.at, prev) // from the corner back along the way in
+    const v = unit(c.at, next) // from the corner on along the way out
+    const r = Math.min(c.r, Math.hypot(c.at.x - prev.x, c.at.y - prev.y) / (i === 0 ? 1 : 2), i === corners.length - 1 ? Math.hypot(next.x - c.at.x, next.y - c.at.y) - STUB : Math.hypot(next.x - c.at.x, next.y - c.at.y) / 2) // the last run keeps STUB straight
+    if (!u || !v || r < 0.5) return line(c.at)
+    const [i0, i1] = [offset(c.at, u, r), offset(c.at, v, r)]
+    line(i0)
+    const [h0, h1] = [offset(i0, u, -r * K), offset(i1, v, -r * K)]
+    segs.push({ d: `C ${h0.x} ${h0.y}, ${h1.x} ${h1.y}, ${i1.x} ${i1.y}`, pts: Array.from({ length: 8 }, (_, j) => bez(i0, h0, h1, i1, (j + 1) / 8)) })
+    from = i1
+  })
+  line(p1)
+  for (const g of segs) d += ` ${g.d}`
+  const pts = [p0, ...segs.flatMap((g) => g.pts)]
+  return { d, mid: pts[Math.floor(pts.length / 2)], pts }
+}
+const unit = (a: Pt, b: Pt): Pt | null => {
+  const l = Math.hypot(b.x - a.x, b.y - a.y)
+  return l < 0.01 ? null : { x: (b.x - a.x) / l, y: (b.y - a.y) / l }
+}
+function shapePath(sh: Shape, p0: Pt, p1: Pt): Route {
+  const along = (e: Edge4) => e === 'top' || e === 'bottom' // leaves up / down
+  if (sh.kind === 'corner') {
+    const at = along(sh.ea) ? { x: p0.x, y: p1.y } : { x: p1.x, y: p0.y }
+    return runs(p0, [{ at, r: TURN }], p1)
+  }
+  const v = along(sh.ea)
+  const [a0, a1] = v ? [p0.y, p1.y] : [p0.x, p1.x] // along the way out
+  const [c0, c1] = v ? [p0.x, p1.x] : [p0.y, p1.y] // across
+  if (Math.abs(c1 - c0) < 1) return runs(p0, [], p1) // straight across the gap
+  // the channel: early, TURN out from a (never past halfway, so the drop into b stays the longer run); for arc, at its level
+  const out = v ? dirOf[sh.ea].y : dirOf[sh.ea].x
+  const ch = sh.kind === 'arc' ? sh.level! : a0 + out * Math.min(TURN, Math.max(0, (Math.abs(a1 - a0) - STUB) / 2))
+  const pt = (al: number, ac: number): Pt => (v ? { x: ac, y: al } : { x: al, y: ac })
+  return runs(p0, [{ at: pt(ch, c0), r: TURN }, { at: pt(ch, c1), r: TURN }], p1)
 }
 const cubic = (p0: Pt, c: [Pt, Pt], p1: Pt): Route => ({
   d: `M ${p0.x} ${p0.y} C ${c[0].x} ${c[0].y}, ${c[1].x} ${c[1].y}, ${p1.x} ${p1.y}`,
@@ -258,6 +309,8 @@ const cubic = (p0: Pt, c: [Pt, Pt], p1: Pt): Route => ({
 export const STUB = 14
 // the card's corner rounding (the fact cards' 16; the others' 12): an end stays this far from a corner, where the edge curves away
 export const CORNER = 16
+// a card's corner rounding, as map.css draws it: what happened 16, the others 12
+const radiusOf = (c: SC) => (c.kind === 'A' ? 16 : 12)
 const square = (route: Route, p1: Pt): Route => ({ ...route, d: `${route.d} L ${p1.x} ${p1.y}`, pts: [...route.pts, p1] })
 const offset = (p: Pt, n: Pt, k: number): Pt => ({ x: p.x + n.x * k, y: p.y + n.y * k })
 // a point on an edge, kept clear of the rounded corners
@@ -290,7 +343,7 @@ export function fitCircle(ps: Pt[]): { cx: number; cy: number; r: number } | nul
 }
 
 // an arc of the circle from card a to card b, the way that passes no other loop card; it starts and ends exactly on the cards' edges
-function arcRoute(c: { cx: number; cy: number; r: number }, a: Box, b: Box, others: Box[]): Route {
+function arcRoute(c: { cx: number; cy: number; r: number }, a: Box, b: Box, others: Box[], ra = 0, rb = 0): Route {
   const at = (t: number): Pt => ({ x: c.cx + c.r * Math.cos(t), y: c.cy + c.r * Math.sin(t) })
   const ang = (q: Box) => Math.atan2(q.y + q.h / 2 - c.cy, q.x + q.w / 2 - c.cx)
   const a0 = ang(a)
@@ -302,65 +355,29 @@ function arcRoute(c: { cx: number; cy: number; r: number }, a: Box, b: Box, othe
   const [cw, ccw] = [between(1), between(-1)]
   const dir = cw.hits < ccw.hits || (cw.hits === ccw.hits && Math.abs(cw.a1 - a0) <= Math.abs(ccw.a1 - a0)) ? 1 : -1
   const a1 = dir === 1 ? cw.a1 : ccw.a1
-  // walk off each card along the circle, then settle exactly on its edge
-  const leave = (q: Box, from: number, step: number) => {
+  // walk off each card along the circle, then settle exactly on its outline (rounded corners included, so a tip near a corner touches the card)
+  const leave = (q: Box, from: number, step: number, rad: number) => {
     let t = from
-    while (inside(at(t), q, 0) && Math.abs(t - from) < Math.PI) t += step
+    while (insideRound(at(t), q, rad) && Math.abs(t - from) < Math.PI) t += step
     let [lo, hi] = [t - step, t]
     for (let i = 0; i < 30; i++) {
       const m = (lo + hi) / 2
-      if (inside(at(m), q, 0)) lo = m
+      if (insideRound(at(m), q, rad)) lo = m
       else hi = m
     }
     return hi
   }
-  const v0 = leave(a, a0, dir * 0.01)
-  const v1 = leave(b, a1, -dir * 0.01)
-  const p0 = at(v0)
-  // the landing: the circle can meet the card at a slant (even grazing a corner), so the arc stops a little short and eases round
-  // into a straight piece square to the edge it would have hit (the edge that faces the way the arc is going)
-  const hit = at(v1)
-  const go = { x: -dir * Math.sin(v1), y: dir * Math.cos(v1) }
-  const touched = (['top', 'bottom', 'left', 'right'] as Edge4[]).filter((e) =>
-    e === 'top' ? Math.abs(hit.y - b.y) < 0.5 : e === 'bottom' ? Math.abs(hit.y - b.y - b.h) < 0.5 : e === 'left' ? Math.abs(hit.x - b.x) < 0.5 : Math.abs(hit.x - b.x - b.w) < 0.5,
-  )
-  const edge = (touched.length ? touched : (['top', 'bottom', 'left', 'right'] as Edge4[])).reduce((m, e) => (dirOf[e].x * go.x + dirOf[e].y * go.y < dirOf[m].x * go.x + dirOf[m].y * go.y ? e : m))
-  const n = dirOf[edge]
-  // where the arc hands over to the easing: far enough back that it stands RISE above the stub (a grazing arc needs longer),
-  // but never more than half the arc
-  const height = (t: number) => (at(t).x - hit.x) * n.x + (at(t).y - hit.y) * n.y
-  const most = Math.abs(v1 - v0) / 2
-  let back = Math.min(BLEND / c.r, most)
-  while (back < most && height(v1 - dir * back) < STUB + RISE) back += 2 / c.r
-  const vb = v1 - dir * back
-  const s = at(vb)
-  const ts = { x: -dir * Math.sin(vb), y: dir * Math.cos(vb) }
-  // one even turn: carry on along the arc's direction to a corner point K, turn there and drop straight in. K is placed so the run in
-  // to it and the drop out of it are the same length (an even, round turn); the landing is right under K (kept off the rounded
-  // corners), so the line never drifts sideways or climbs back up
-  const toward = ts.x * n.x + ts.y * n.y // < 0: the arc is heading in towards the edge
-  const lift = (s.x - hit.x) * n.x + (s.y - hit.y) * n.y - STUB // how far the easing starts above the stub
-  const run = lift / (1 - toward)
-  const K = lift > 0 && toward < 0.9 ? offset(s, ts, run) : offset(hit, n, STUB + Math.max(0, lift))
-  const p1 = clampOnEdge(b, edge, offset(K, n, -((K.x - hit.x) * n.x + (K.y - hit.y) * n.y)))
-  const q = offset(p1, n, STUB)
-  const ease: [Pt, Pt] = [{ x: s.x + (K.x - s.x) * ROUND, y: s.y + (K.y - s.y) * ROUND }, { x: q.x + (K.x - q.x) * ROUND, y: q.y + (K.y - q.y) * ROUND }]
-  const span = Math.abs(vb - v0)
+  const v0 = leave(a, a0, dir * 0.01, ra)
+  const v1 = leave(b, a1, -dir * 0.01, rb)
+  const [p0, p1] = [at(v0), at(v1)]
+  const span = Math.abs(v1 - v0)
   return {
-    d: `M ${p0.x} ${p0.y} A ${c.r} ${c.r} 0 ${span > Math.PI ? 1 : 0} ${dir === 1 ? 1 : 0} ${s.x} ${s.y} C ${ease[0].x} ${ease[0].y}, ${ease[1].x} ${ease[1].y}, ${q.x} ${q.y} L ${p1.x} ${p1.y}`,
+    d: `M ${p0.x} ${p0.y} A ${c.r} ${c.r} 0 ${span > Math.PI ? 1 : 0} ${dir === 1 ? 1 : 0} ${p1.x} ${p1.y}`,
     mid: at((v0 + v1) / 2),
-    pts: [
-      ...Array.from({ length: N }, (_, i) => at(v0 + ((vb - v0) * i) / N)),
-      ...Array.from({ length: 11 }, (_, i) => bez(s, ease[0], ease[1], q, i / 10)),
-      p1,
-    ],
+    pts: Array.from({ length: N + 1 }, (_, i) => at(v0 + ((v1 - v0) * i) / N)),
     arc: { ...c, ids: [] },
   }
 }
-// how much of the arc, before the card, eases round into the square landing
-const BLEND = 40
-const RISE = 14 // how far above the stub the easing starts, at least
-const ROUND = 0.55 // handle length, as a share of the way to the turn's corner: a round turn, like a quarter circle
 
 // Every line's path. Facts in a row get straight arrows between neighbours (a line that says the same is drawn once, as that arrow).
 // The loop's lines are arcs of its circle. Every other line takes the first shape that crosses no card:
@@ -393,7 +410,7 @@ export function routes(cards: RCard[], edges: SE[], opt: { ringEdges?: SE[]; anc
   const top = Math.min(...cards.map((c) => c.y))
   const bottom = Math.max(...cards.map((c) => c.y + c.h))
   const clear = (sh: Shape, skip: string[]) => {
-    const r = cubic(onEdge(by.get(sh.a)!, sh.ea), controls(sh, onEdge(by.get(sh.a)!, sh.ea), onEdge(by.get(sh.b)!, sh.eb)), onEdge(by.get(sh.b)!, sh.eb))
+    const r = shapePath(sh, onEdge(by.get(sh.a)!, sh.ea), onEdge(by.get(sh.b)!, sh.eb))
     return cards.every((c) => skip.includes(c.id) || r.pts.every((p) => !inside(p, c, 1)))
   }
   const isFact = (id: string) => by.get(id)?.kind === 'A'
@@ -403,7 +420,7 @@ export function routes(cards: RCard[], edges: SE[], opt: { ringEdges?: SE[]; anc
     if (absorbed.has(e.id) || !by.has(e.from) || !by.has(e.to)) continue
     const [a, b] = [by.get(e.from)!, by.get(e.to)!]
     if (circle && ord.includes(e.from) && next(e.from) === e.to) {
-      out.lines[e.id] = arcRoute(circle, a, b, ord.filter((id) => id !== e.from && id !== e.to).map((id) => by.get(id)!))
+      out.lines[e.id] = arcRoute(circle, a, b, ord.filter((id) => id !== e.from && id !== e.to).map((id) => by.get(id)!), radiusOf(a), radiusOf(b))
       continue
     }
     const skip = [a.id, b.id]
@@ -433,10 +450,9 @@ export function routes(cards: RCard[], edges: SE[], opt: { ringEdges?: SE[]; anc
     }
     if (hx && !hy) for (const yy of ['top', 'bottom'] as Edge4[]) cands.push({ sh: { a: a.id, ea: yy, b: b.id, eb: opp[hx], kind: 'corner' }, skip })
     if (hy && !hx) for (const xx of ['left', 'right'] as Edge4[]) cands.push({ sh: { a: a.id, ea: xx, b: b.id, eb: opp[hy], kind: 'corner' }, skip })
-    // over / under everything: the curve's peak (its middle) sits 40 beyond the outermost card
-    const lvl = (y0: number, y1: number, peak: number) => (peak - (y0 + y1) / 8) / 0.75
-    cands.push({ sh: { a: a.id, ea: 'top', b: b.id, eb: 'top', kind: 'arc', level: lvl(a.y, b.y, top - 40) }, skip })
-    cands.push({ sh: { a: a.id, ea: 'bottom', b: b.id, eb: 'bottom', kind: 'arc', level: lvl(a.y + a.h, b.y + b.h, bottom + 40) }, skip })
+    // over / under everything: the line runs level 40 beyond the outermost card
+    cands.push({ sh: { a: a.id, ea: 'top', b: b.id, eb: 'top', kind: 'arc', level: top - 40 }, skip })
+    cands.push({ sh: { a: a.id, ea: 'bottom', b: b.id, eb: 'bottom', kind: 'arc', level: bottom + 40 }, skip })
     const ok = cands.filter((c) => sideOk(c.sh.a, c.sh.ea) && sideOk(c.sh.b, c.sh.eb))
     const pick = ok.find((c) => clear(c.sh, c.skip)) ?? ok[0] ?? cands[0]
     chosen.push({ id: e.id, sh: pick.sh })
@@ -462,8 +478,7 @@ export function routes(cards: RCard[], edges: SE[], opt: { ringEdges?: SE[]; anc
   for (const { id, sh } of chosen) {
     const p0 = onEdge(by.get(sh.a)!, sh.ea, t.get(`${id} 0`))
     const p1 = clampOnEdge(by.get(sh.b)!, sh.eb, onEdge(by.get(sh.b)!, sh.eb, t.get(`${id} 1`)))
-    const q = offset(p1, dirOf[sh.eb], STUB) // the curve ends STUB out from the edge, square to it; a straight piece lands it
-    out.lines[id] = square(cubic(p0, controls(sh, p0, q), q), p1)
+    out.lines[id] = shapePath(sh, p0, p1) // its last run is straight into b, square to the edge
   }
   return out
 }
