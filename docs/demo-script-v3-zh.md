@@ -61,12 +61,12 @@
 > 使用者：「Um, so my boss stopped by my desk on his way out tonight and said we need to talk tomorrow. He didn't say about what.」
 > （嗯，就是我老闆今晚下班經過我座位，說我們明天要談一下。他沒說要談什麼。）
 
-**【畫面】** AI：「So tonight, on his way out, your boss said you two need to talk tomorrow, and he didn’t say what about. When he said that, what went through your mind?」（所以今晚他離開時說你們明天要談，但沒說談什麼。他說那句話的時候，你腦中閃過什麼？）
+**【畫面】** AI：「Hearing that on his way out, with no hint of what it’s about, leaves a whole night to fill in the blanks. When he said it, what went through your mind?」（他走的時候丟下這句，又完全沒說要談什麼，等於留給你一整晚自己去填空。他說那句話的時候，你腦中閃過什麼？）
 
 **【講】**
 「他一開口就是一件很具體的事：今晚、老闆經過座位、說明天要談。**A 亮了**。
 
-AI 做了兩件事：先用他自己的話說回去，讓他知道有被聽見；然後問 B——『那一刻你腦中閃過什麼？』
+AI 做了兩件事：先用一句話說出他今晚的處境——『留給你一整晚自己去填空』，讓他知道有人懂；然後問 B——『那一刻你腦中閃過什麼？』它**沒有**把他的話整段複述一遍。
 
 它刻意**沒做**的：沒有猜老闆想談什麼，也沒有安慰他『應該沒事啦』。這種安慰聽起來很好心，但其實是在替他下結論。」
 
@@ -78,14 +78,14 @@ AI 做了兩件事：先用他自己的話說回去，讓他知道有被聽見�
 > 使用者：「Honestly, that I'm next. Four people got laid off in March, and like, Anna quit last week, so I've been doing her work too.」
 > （老實說，我覺得下一個就是我。三月裁了四個人，然後 Anna 上週離職，所以她的工作現在也是我在做。）
 
-**【畫面】** AI：「So the thought is that you’re next. And there’s what actually happened: four people were let go in March, Anna left last week, and you’ve been carrying her work too. How does that leave you feeling tonight?」（所以腦中的想法是「我是下一個」。而實際發生的是：三月裁了四個人、Anna 上週離開、你同時在扛她的工作。今晚這些讓你有什麼感覺？）
+**【畫面】** AI：「That’s a heavy thing to carry home, on top of already doing Anna’s work as well as your own. How is it sitting with you tonight?」（這很重，而且你本來就已經一個人在做兩個人的工作了。今晚這些在你心裡是什麼感覺？）
 
 **【講】**
 「這一句很有意思：同一句話裡，有一個**想法**——『我是下一個』，也有兩件**事實**——三月裁員、Anna 離職。**B 亮了**。
 
-AI 把兩者分開說回去：『想法是……；而實際發生的是……』。這是 CBT 最核心的一步：**事情本身，和你對事情的解讀，是兩回事**。三月裁員是真的，Anna 離職是真的，但『我是下一個』是他腦中的聲音。
+CBT 最核心的一步是：**事情本身，和你對事情的解讀，是兩回事**。但 AI 在聊天裡**不會**把它們條列回去給他聽——那樣很像在做筆記，不像在聽人說話。分開這件事，留給等一下的地圖去做。
 
-注意 AI 沒有評論哪一個對、哪一個錯，只是把它們放在不同的位置。接著它問：這讓你今晚有什麼感覺？」
+AI 只先接住他的重量：『這很重，而且你本來就在扛兩個人的工作。』只挑一件事說回去，不評論『我是下一個』對不對，接著問他今晚的感覺。」
 
 ---
 
@@ -95,17 +95,17 @@ AI 把兩者分開說回去：『想法是……；而實際發生的是……�
 > 使用者：「My chest has been tight all evening. I keep replaying how he said it.」
 > （我整個晚上胸口都很緊。一直重播他講那句話的樣子。）
 
-**【畫面】** AI：「A tight chest all evening, and the moment he said it playing again and again. If you put a word to it, see which of these is closer.」（整晚胸口很緊，他說那句話的畫面一再重播。如果要替它取個名字，看看哪個比較接近。）底下有按鈕：`dread`（恐懼、心頭一沉）、`panic`（恐慌）、`+ my own word`（自己寫）。
+**【畫面】** AI：「That sounds exhausting, like your body hasn’t been allowed to clock out tonight. If you put a word to it, see which of these is closer.」（聽起來好累，好像你的身體今晚一直沒辦法下班。如果要替它取個名字，看看哪個比較接近。）底下有按鈕：`dread`（恐懼、心頭一沉）、`panic`（恐慌）、`+ my own word`（自己寫）。
 
 **【講】**
-「他描述的是身體的感覺，還沒有一個詞。AI 這裡沒有問問題——大家看，這句話**沒有問號**——它只是給兩個明顯不同的詞讓他挑，也可以自己寫一個。
+「他描述的是身體的感覺，還沒有一個詞。AI 先說了一句『你的身體今晚一直沒辦法下班』——不是重複『胸口很緊』，而是說出那種累。然後這裡沒有問問題，大家看，這句話**沒有問號**，它只是給兩個明顯不同的詞讓他挑，也可以自己寫一個。
 
 還有一個細節：『胸口很緊』是感受，但『一直重播他說話的樣子』是他**在做的事**。等一下在地圖上，這兩個會被放在不同的卡片上，而那個『重播』會是整個循環的關鍵。」
 
 **【操作】** 點 `dread` → 按 `That’s it`（就是這個）。
 （注意：下方輸入框此時已經預填好第 4 回合的話，**別誤按送出**，先把感受詞選完。）
 
-**【畫面】** AI：「Dread. Thank you for putting a word to it. Has anything else in the past few weeks been feeding it?」（恐懼。謝謝你替它取了名字。過去幾週還有什麼事在餵養這個感覺嗎？）
+**【畫面】** AI：「Dread. That’s a hard one to sit with all evening. Has anything else in the past few weeks been feeding it?」（恐懼。整個晚上都跟它待在一起，很難受。過去幾週還有什麼事在餵養這個感覺嗎？）
 
 **【講】**
 「他選了 dread——那種『心往下沉、等著壞事發生』的恐懼。**C 亮了**，而且卡片上記的會是**他自己挑的詞**。
@@ -120,10 +120,10 @@ AI 把兩者分開說回去：『想法是……；而實際發生的是……�
 > 使用者：「Two weeks ago I told him my wife is having a baby in October. And I mean, a baby means my insurance costs them more.」
 > （兩週前我跟他說我太太十月要生了。而且，有了寶寶，公司要幫我付的保費就變多了。）
 
-**【畫面】** AI：「Two weeks ago you shared that your wife is due in October, and the thought that came with it is that a baby makes you cost them more. When you look at these last weeks at work, what else stands out?」（兩週前你告訴他太太十月預產，伴隨的想法是「有了寶寶我就變得更花錢」。回頭看這幾週的工作，還有什麼讓你在意的？）
+**【畫面】** AI：「A baby on the way should be happy news, and instead it’s turned into one more worry. Looking at these last weeks at work, what else stands out?」（寶寶要來了，本來應該是好消息，現在卻變成又一件擔心的事。回頭看這幾週的工作，還有什麼讓你在意的？）
 
 **【講】**
-「又一件事實：兩週前講了寶寶的事。又一個想法：『我讓公司更花錢』。AI 一樣把事件和想法分開說回去。
+「又一件事實：兩週前講了寶寶的事。又一個想法：『我讓公司更花錢』。AI 沒有把這兩樣再念一遍，而是說出他卡住的地方：『本來應該是好消息，現在卻變成又一件擔心的事。』
 
 這一回合沒有新標籤亮，但故事的時間軸開始往前延伸了——三月、兩週前、上週、今晚。等一下在地圖上，這些事會照**發生的時間**排成一條線，而不是照他講出來的順序。」
 
@@ -135,10 +135,10 @@ AI 把兩者分開說回去：『想法是……；而實際發生的是……�
 > 使用者：「Lately he keeps asking what I'm working on. Like he's building a case.」
 > （最近他一直來問我在做什麼。好像在蒐集證據要開除我。）
 
-**【畫面】** AI：「So lately he’s been asking what you’re working on, and you read it as him building a case. Is there anything about these weeks that doesn’t quite fit the thought that you’re next?」（所以最近他常來問你在做什麼，你把它解讀成他在蒐集證據。這幾週裡，有沒有什麼事跟「我是下一個」不太吻合？）
+**【畫面】** AI：「When you’re already braced for bad news, every question from him can sound like evidence. Is there anything about these weeks that doesn’t quite fit the thought that you’re next?」（當你已經準備好聽壞消息，他問的每個問題聽起來都會像證據。這幾週裡，有沒有什麼事跟「我是下一個」不太吻合？）
 
 **【講】**
-「『老闆最近常來問』是事件，『他在蒐集證據』是解讀。AI 用了一個很精準的詞：『**you read it as**』——你把它**解讀成**。
+「『老闆最近常來問』是事件，『他在蒐集證據』是解讀。AI 沒有說『你想太多』，也沒有同意他，而是說出為什麼會這樣感覺：『當你已經準備好聽壞消息，每個問題聽起來都像證據。』——理解他的感受，但不認同那個結論。
 
 到這裡 A、B、C 都齊了，AI 第一次邀請 D：質疑這個念頭。注意它的問法——『有沒有什麼對不上的？』它是**跟他要證據，而不是自己提供證據**。它不會說『老闆問你進度很正常啊』。」
 
@@ -150,12 +150,12 @@ AI 把兩者分開說回去：『想法是……；而實際發生的是……�
 > 使用者：「Well, when people were laid off in March, nobody got a heads-up. It was just a nine o'clock meeting with HR. And he did say last month that I'm the only one who knows the billing system.」
 > （嗯……三月裁員的時候，沒有人事先被告知，就是早上九點直接跟 HR 開會。而且他上個月才說，我是唯一懂帳務系統的人。）
 
-**【畫面】** AI：「That doesn’t quite fit the thought, and it came from you. If a friend heard “we need to talk” from their boss, what would you want them to tell themselves?」（這些跟「我是下一個」不太合，而且是你自己說出來的。如果朋友聽到老闆說「我們明天談」，你會希望他怎麼跟自己說？）
+**【畫面】** AI：「Even with all this weighing on you, you found two things that don’t fit “I’m next”. If a friend heard “we need to talk” from their boss, what would you want them to tell themselves?」（就算這些壓在你身上，你還是自己找到了兩件跟「我是下一個」對不上的事。如果朋友聽到老闆說「我們明天談」，你會希望他怎麼跟自己說？）
 
 **【講】**
 「反證出現了，而且有兩個：三月裁員的時候根本**沒有人被事先告知**——所以『先約你談』反而不像裁員的做法；還有老闆上個月才說他是唯一懂帳務系統的人。**DE 亮了**。
 
-AI 特別點出：『而且是**你自己**說出來的。』然後用了一個經典問法：『如果是你朋友聽到這句話，你會希望他怎麼跟自己說？』——人對朋友，總是比對自己溫柔。」
+AI 特別點出：『就算這些壓在你身上，**你自己**還是找到了。』然後用了一個經典問法：『如果是你朋友聽到這句話，你會希望他怎麼跟自己說？』——人對朋友，總是比對自己溫柔。」
 
 ---
 
@@ -165,12 +165,12 @@ AI 特別點出：『而且是**你自己**說出來的。』然後用了一個�
 > 使用者：「Probably that "we need to talk" isn't a verdict. It could just be about Anna's work.」
 > （大概是：「我們談談」不等於判決。也可能只是要談 Anna 留下的工作。）
 
-**【畫面】** AI：「That’s a steadier way to hold it, and it’s yours. What’s one small thing you could do before or during the talk?」（這是比較穩的看法，而且是你自己的。在談話之前或談的時候，有什麼一件小事你可以做？）
+**【畫面】** AI：「That sounds like a little more room to breathe tonight, and it came from you. What’s one small thing you could do before or during the talk?」（今晚好像多了一點喘氣的空間，而且是你自己找到的。在談話之前或談的時候，有什麼一件小事你可以做？）
 
 **【講】**
 「這是 E：新的信念。要強調一點——這**不是**正向思考，他沒有說『老闆一定是要幫我加薪』。他說的是一個**更準確**的版本：『我們談談』不是判決，它只是一個還沒被問出來的問題。
 
-AI 說這是『比較穩的看法』，而且『是你的』。然後往最後一個標籤走：一件談話前或談話時做得到的小事。」
+AI 沒有稱讚他『想得很好』，而是說出這句話帶來的感覺：『多了一點喘氣的空間』，而且是他自己找到的。然後往最後一個標籤走：一件談話前或談話時做得到的小事。」
 
 ---
 
@@ -180,14 +180,14 @@ AI 說這是『比較穩的看法』，而且『是你的』。然後往最後�
 > 使用者：「I could, um, ask him first thing what it's about, and bring a list of what I've covered since Anna left.」
 > （我可以，嗯，一早先問他要談什麼，然後帶一張 Anna 走後我接手做了哪些事的清單。）
 
-**【畫面】** AI：「So your plan: first thing tomorrow, ask him what the talk is about, and bring a list of what you’ve covered since Anna left. Want to spread all of this out as a map?」（所以你的計畫是：明天一早先問他要談什麼，並帶上 Anna 離開後你接手的工作清單。要不要把這些攤開成一張地圖？）底下出現「Want to see it as a map?」，按鈕是 `Yes` 和 `Talk a bit more`（再多聊一下）。
+**【畫面】** AI：「That way you walk in with your own question, instead of waiting for a verdict. Want to spread all of this out as a map?」（這樣你走進去時，是帶著自己的問題，而不是在等一個判決。要不要把這些攤開成一張地圖？）底下出現「Want to see it as a map?」，按鈕是 `Yes` 和 `Talk a bit more`（再多聊一下）。
 
 **【講】**
 「一個具體、在他手上、明天一早就能做的小步驟。**五個標籤全亮了**。
 
 AI 提議把這段對話變成地圖——但這是提議，他也可以按『再多聊一下』。
 
-大家回想一下，整整 8 回合，AI 做了什麼？只有兩件事：**複述**和**提問**。它沒有給建議、沒有診斷、沒有替他猜老闆的心思。」
+大家回想一下，整整 8 回合，AI 做了什麼？只有兩件事：**先接住他的感受**，再**問一個問題**。它沒有把他的話念回去、沒有給建議、沒有診斷、也沒有替他猜老闆的心思。」
 
 **【操作】** 按 `Yes`。
 
