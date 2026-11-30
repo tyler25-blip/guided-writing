@@ -15,9 +15,9 @@ for (const c of CARDS) assert.deepEqual(trimmed(c.text, SCRIPT[c.step].p), [], c
 assert.deepEqual(SCRIPT.filter((s) => s.options).map((s) => s.options), [['dread', 'panic']])
 const named = SCRIPT.findIndex((s) => s.options)
 assert.equal(named, 2)
-assert.match(afterNaming(SCRIPT[named].ai, ['dread'])!.text, /^Dread\. Thank you/)
+assert.match(afterNaming(SCRIPT[named].ai, ['dread'])!.text, /^Dread\. That’s a hard one/)
 assert.match(afterNaming(SCRIPT[named].ai, ['dread'])!.why!.what, /picked “dread”/)
-assert.match(afterNaming(SCRIPT[named].ai, ['scared'])!.text, /^Scared\. Thank you/)
+assert.match(afterNaming(SCRIPT[named].ai, ['scared'])!.text, /^Scared\. That’s a hard one/)
 assert.equal(afterNaming(SCRIPT[named].ai, ['dread'])!.next, 3)
 assert.ok(demoMsgs().some((m) => m.naming && m.text === 'dread'))
 // all five labels are collected along the way
