@@ -12,6 +12,7 @@ import { ask, askClose, askOther, askVia, askWhere, candidates, insertNew, other
 import { arrange, lay, makeCards } from './build.ts'
 const laySpine = arrange // MapApp has its own `arrange` (the loose cards)
 import { cardSize } from './size.ts'
+import { CardShape, sizeClass } from './Shape.tsx'
 import { curve, routes, spine, type Box } from './spine.ts'
 import { answerCard, checkFor, DAY, dueSteps, icsFor, markAsked, snooze, type Check } from './checkin.ts'
 import { cleanCustom, draftCard, keepCard, MAX_ABOUT, MAX_NAME, PERSONAS, personaName, sideLabel, type Comment, type Custom, type Persona, type Preset, type SideMeta } from './side.ts'
@@ -1397,12 +1398,15 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             const c = find(walk.plan.path[walk.step])!
             return <button key={side} className={`tm-side ${side}`} style={{ left: c.x + (side === 'r' ? wOf(c) : 0), top: c.y + hOf(c.id) / 2 }} aria-label="Add a card beside this one" title="Add a card beside this one" onClick={() => setBeside({ id: c.id, side })} />
           })}
-        {shown.map((c) => (
+        {shown.map((c) => {
+          const ghost = !!walk && ((walk.step < walk.plan.path.length && c.id === walk.plan.path[walk.step]) || (walk.step === walk.st.rest && c.kind === other))
+          const box = { w: wOf(c), h: LOOK === 'v2' ? cardSize(c.text, c.kind).h : hOf(c.id) }
+          return (
           <div
             key={c.id}
             data-card={c.id}
             ref={(el) => void (el ? refs.current.set(c.id, el) : refs.current.delete(c.id))}
-            className={`tm-card tm3-card is-${c.kind ?? 'none'}${walk && ((walk.step < walk.plan.path.length && c.id === walk.plan.path[walk.step]) || (walk.step === walk.st.rest && c.kind === other)) ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${picking && (comment!.on === c.id || comment!.fact === c.id) ? ' is-picked' : ''}`}
+            className={`tm-card tm3-card is-${c.kind ?? 'none'}${ghost ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${picking && (comment!.on === c.id || comment!.fact === c.id) ? ' is-picked' : ''}${LOOK === 'v2' ? ' ' + sizeClass(box.w, box.h) : ''}`}
             style={{ left: c.x, top: c.y, width: wOf(c), ...(LOOK === 'v2' ? { height: cardSize(c.text, c.kind).h } : {}) }}
             onPointerDown={(e) => {
               if (editCard === c.id || (e.target as HTMLElement).closest('button,input')) return
@@ -1421,6 +1425,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             onClick={() => !picking && choosing && !moved.current && (setOver(null), linkTo(c.id))}
             onDoubleClick={() => !ro && !choosing && !picking && !c.side && setEditCard(c.id)}
           >
+            {LOOK === 'v2' && <CardShape kind={c.kind} w={box.w} h={box.h} ghost={ghost} />}
             {editCard === c.id ? (
               <textarea
                 autoFocus
@@ -1520,7 +1525,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
                 />
               ))}
           </div>
-        ))}
+          )})}
 
         {guide && find(guide.id) && !ro && <Guide at={guide} add={(a, b) => addDE(find(guide.id)!, a, b)} cancel={() => setGuide(null)} />}
       </div>

@@ -1,1 +1,52 @@
 /* The two test looks (spec 2026-12-05-v3-looks-design.md). Every rule starts with .tm.look-v2 or .tm.look-v3, so the live look is untouched. */
+
+/* ---------- look=v2: dark ground, every card is its shape (old /map), flat colours ---------- */
+.tm.look-v2 { color-scheme: dark; --bg: #3D3938; --solid: #47423F; --paper: #47423F; --glass: #3D3938; --fill: #2A2522;
+  --ink: #F3F0EB; --mid: #B3ADA6; --soft: #8A847D; --line: #5A544F; --ctl: #77716A; --edge: #FFFFFF; --ring: #FDF6E9;
+  --accent: #FFDA9A; --accent-ink: #0A0908;
+  --k-A: #FFDA9A; --k-B: #FFFFFF; --k-C: #FFDA9A; --k-DE: #B6DDFD; --k-NEXT: #98CDAC; --on-card: #0A0908;
+  background: var(--bg); }
+.tm.look-v2 :is(.tm-pop, .tm-guide, .tm-summary, .tm-dev, .tm-referral, .tm-keypanel, .tm-demomenu, .tm-ask, .tm-xp, .tm-kindmenu, .tm-stacklist, .tm-linepop,
+  .tm-needkey, .tm-zoom, .tm-help, .tm-gap, .tm-input, .tm-propose, .tm-msg.ai, .tm-msg.you, .tm-pill) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.tm.look-v2:not(.solo) .tm-left { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; border-right-color: var(--line); }
+.tm.look-v2 button.solid { background: var(--accent); color: var(--accent-ink); }
+.tm.look-v2 button.solid:hover:not(:disabled) { background: #FFE6BC; }
+
+.tm.look-v2 .tm-card { padding: 0; gap: 11px; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--on-card); font: 400 14px/20px Geist, Inter, system-ui, sans-serif; }
+.tm.look-v2 .tm-shape { position: absolute; left: 0; top: 0; z-index: -1; overflow: visible; pointer-events: none; transition: filter 0.15s; }
+.tm.look-v2 .tm-shape-fill { fill: var(--k-B); }
+.tm.look-v2 .tm-card.is-A .tm-shape-fill { fill: var(--k-A); }
+.tm.look-v2 .tm-card.is-C .tm-shape-fill { fill: var(--k-C); }
+.tm.look-v2 .tm-card.is-DE .tm-shape-fill { fill: var(--k-DE); }
+.tm.look-v2 .tm-card.is-NEXT .tm-shape-fill { fill: var(--k-NEXT); }
+.tm.look-v2 .tm-card .tm-text, .tm.look-v2 .tm-card textarea { color: var(--on-card); font-size: 14px; line-height: 20px; }
+.tm.look-v2 .tm-card .tm-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; overflow-wrap: anywhere; }
+.tm.look-v2 .tm-card.is-C .tm-text { -webkit-line-clamp: 5; }
+.tm.look-v2 .tm-card.is-NEXT .tm-text { -webkit-line-clamp: 12; }
+/* where the tag starts and how wide the sentence is (numbers from src/map/map.css) */
+.tm.look-v2 .tm-card.is-A.s-1x1 { padding: 42px 0 0 50px; }
+.tm.look-v2 .tm-card.is-A.s-2x1 { padding: 75px 0 0 91px; }
+.tm.look-v2 .tm-card:is(.is-B, .is-none).s-1x1 { padding: 39px 0 0 43px; }
+.tm.look-v2 .tm-card:is(.is-B, .is-none).s-2x1 { padding: 41px 0 0 51px; }
+.tm.look-v2 .tm-card.is-C.s-1x1 { padding: 47px 0 0 49px; }
+.tm.look-v2 .tm-card.is-C.s-2x1 { padding: 46px 0 0 76px; }
+.tm.look-v2 .tm-card.is-DE.s-1x1 { padding: 46px 0 0 52px; }
+.tm.look-v2 .tm-card.is-DE.s-2x1 { padding: 52px 0 0 53px; }
+.tm.look-v2 .tm-card.is-NEXT { padding: 113px 0 0 106px; }
+.tm.look-v2 .tm-card.s-1x1 :is(.tm-text, textarea) { width: 159px; }
+.tm.look-v2 .tm-card.is-A.s-2x1 :is(.tm-text, textarea) { width: 329px; }
+.tm.look-v2 .tm-card:is(.is-B, .is-none).s-2x1 :is(.tm-text, textarea) { width: 411px; }
+.tm.look-v2 .tm-card.is-C.s-2x1 :is(.tm-text, textarea) { width: 384px; }
+.tm.look-v2 .tm-card.is-DE.s-2x1 :is(.tm-text, textarea) { width: 398px; }
+.tm.look-v2 .tm-card.is-NEXT :is(.tm-text, textarea) { width: 300px; }
+/* the tag: an outlined mono capsule above the sentence (it comes after the text in the DOM, so pull it first) */
+.tm.look-v2 .tm-card .tm-kind, .tm.look-v2 .tm-card .tm-kind:disabled { position: static; order: -1; height: 22px; padding: 0 9px; border-radius: 999px;
+  font: 500 11px/20px 'Geist Mono', 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--on-card); background: transparent; border: 1px solid var(--on-card); box-shadow: none; }
+/* states live on the shape, not on the (invisible) box */
+.tm.look-v2 .tm-card:is(:hover, .sel) .tm-shape { filter: drop-shadow(0 0 2px var(--ring)) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35)); }
+.tm.look-v2 .tm-card:is(.lit, .tail, .is-picked) .tm-shape { filter: drop-shadow(0 0 0 var(--ring)) drop-shadow(0 0 3px var(--ring)); }
+.tm.look-v2 .tm-card.stacked .tm-shape { filter: drop-shadow(6px 6px 0 rgba(255, 255, 255, 0.3)); }
+.tm.look-v2 .tm-card.ghost { border: 0; background: transparent; }
+.tm.look-v2 .tm-card.ghost > .tm-shape { visibility: visible; }
