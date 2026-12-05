@@ -2,7 +2,7 @@
 
 /* ---------- look=v2: dark ground, every card is its shape (old /map), flat colours ---------- */
 .tm.look-v2 { color-scheme: dark; --bg: #3D3938; --solid: #47423F; --paper: #47423F; --glass: #3D3938; --fill: #2A2522;
-  --ink: #F3F0EB; --mid: #B3ADA6; --soft: #8A847D; --line: #5A544F; --ctl: #77716A; --edge: #FFFFFF; --ring: #FDF6E9;
+  --ink: #F3F0EB; --mid: #B3ADA6; --soft: #A39D96; --line: #5A544F; --ctl: #77716A; --edge: #FFFFFF; --ring: #FDF6E9;
   --accent: #FFDA9A; --accent-ink: #0A0908;
   --k-A: #FFDA9A; --k-B: #FFFFFF; --k-C: #FFDA9A; --k-DE: #B6DDFD; --k-NEXT: #98CDAC; --on-card: #0A0908;
   background: var(--bg); }
@@ -53,3 +53,31 @@
 .tm.look-v2 .tm-card:is(.cand, .tappable) .tm-shape { animation: tm-v2-glow 1.6s ease-in-out infinite; }
 @keyframes tm-v2-glow { 0%, 100% { filter: drop-shadow(0 0 2px var(--ring)); } 50% { filter: drop-shadow(0 0 3px var(--ring)) drop-shadow(0 0 14px var(--ring)); } }
 .tm.look-v2 .tm-card.ghost > .tm-shape { visibility: visible; }
+
+/* ---------- look=v2: thick white lines, big filled heads, dark panels ---------- */
+.tm.look-v2 .tm3-line { stroke: #FFFFFF; stroke-opacity: 1; stroke-width: 4; }
+.tm.look-v2 .tm3-line.is-waiting { stroke-dasharray: 10 12; stroke-opacity: 0.7; }
+.tm.look-v2 .tm3-line.is-cut { opacity: 0.25; stroke-width: 2; stroke-dasharray: 6 10; }
+.tm.look-v2 .tm3-line.is-open { stroke: var(--accent); stroke-dasharray: 10 10; }
+.tm.look-v2 :is(.tm3-arrow, .tm3-arrow-loop) path { stroke: #FFFFFF; stroke-opacity: 1; }
+.tm.look-v2 .tm-loop { background: #FFFFFF; color: #0A0908; }
+.tm.look-v2 .tm-side { background: var(--bg); border-color: #FFFFFF; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.25); }
+.tm.look-v2 .tm-handle { background: var(--bg); border-color: #FFFFFF; }
+.tm.look-v2 .tm-badge { background: #FFFFFF; color: #0A0908; }
+.tm.look-v2 .tm-toast { background: #F3F0EB; color: #0A0908; }
+.tm.look-v2 .tm-xp-labels li.on { background: var(--solid); box-shadow: inset 0 0 0 1px var(--line); }
+.tm.look-v2 .tm-xp-labels li.on:is(.k-B) { background: var(--k-B); color: #0A0908; }
+.tm.look-v2 .tm-xp-labels li.on:is(.k-C) { background: var(--k-C); color: #0A0908; }
+.tm.look-v2 .tm-xp-labels li.on.k-DE { background: var(--k-DE); color: #0A0908; }
+.tm.look-v2 .tm-xp-labels li.on.k-NEXT { background: var(--k-NEXT); color: #0A0908; }
+.tm.look-v2 .tm-sgroup.k-DE .tm-kind { background: var(--k-DE); color: #0A0908; }
+.tm.look-v2 .tm-sgroup.k-NEXT .tm-kind { background: var(--k-NEXT); color: #0A0908; }
+/* text that lives on a (light) card shape must be dark */
+.tm.look-v2 .tm-card .tm-name { color: var(--on-card); box-shadow: 0 0 0 1px rgba(10, 9, 8, 0.35); }
+.tm.look-v2 .tm3-card .tm3-trap { color: var(--on-card); opacity: 0.75; }
+/* the veil behind a modal: the base look is a pale-blue wash, which would light up the dark ground */
+.tm.look-v2 .tm-dim { background: rgba(10, 9, 8, 0.55); }
+/* panels that read --glass-strong / --sh-lg directly (check-in, ...): solid dark, dark shadow */
+.tm.look-v2 { --glass-strong: var(--solid); --sh-lg: 0 0 0 1px rgba(255, 255, 255, 0.35), 0 18px 40px rgba(0, 0, 0, 0.45); }
+.tm.look-v2 .tm3-cidim { background: rgba(10, 9, 8, 0.55); }
+.tm.look-v2 .tm3-checkin .tm3-cistep { background: var(--k-NEXT); color: var(--on-card); }

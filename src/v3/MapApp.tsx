@@ -1095,6 +1095,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   // the arrowhead's outer point, in canvas units (markerUnits userSpaceOnUse: every head the same size, whatever the line): the chevron M 0 1 L 7 4 L 0 7
   // stroked 1.5 wide with a mitred join reaches 0.75 / sin(atan(3/7)) past its vertex (7, 4). That point sits on the line's end, so the tip lands on the card's edge
   const ARROW_TIP = 7 + (0.75 * Math.sqrt(58)) / 3
+  const ARROW_K = LOOK === 'v2' ? 2.5 : 1 // look=v2 draws thick white lines: a bigger head, same tip-on-the-edge maths (refX is in the marker's own units)
   // every line is a soft curve between the two cards as they lie now (spine.ts `curve`), worked out at each render
   const boxOf = (c: Card): Box => ({ x: c.x, y: c.y, w: wOf(c), h: hOf(c.id) })
   const live = s.edges.filter((x) => find(x.from) && find(x.to) && visible(x))
@@ -1304,8 +1305,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
         <svg className="tm3-lines" width="6000" height="6000" viewBox="-2000 -2000 6000 6000">
           <defs>
             {(['', '-loop'] as const).map((k) => (
-              <marker key={k} id={`tm3-arrow${k}`} className={`tm3-arrow${k}`} viewBox="0 0 8 8" refX={ARROW_TIP} refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto" overflow="visible">
-                <path d="M 0 1 L 7 4 L 0 7" fill="none" strokeWidth="1.5" strokeLinejoin="miter" />
+              <marker key={k} id={`tm3-arrow${k}`} className={`tm3-arrow${k}`} viewBox="0 0 8 8" refX={ARROW_TIP} refY="4" markerWidth={8 * ARROW_K} markerHeight={8 * ARROW_K} color={LOOK === 'v2' ? '#FFFFFF' : undefined} markerUnits="userSpaceOnUse" orient="auto" overflow="visible">
+                <path d="M 0 1 L 7 4 L 0 7" fill={LOOK === 'v2' ? 'currentColor' : 'none'} strokeWidth="1.5" strokeLinejoin="miter" />
               </marker>
             ))}
           </defs>

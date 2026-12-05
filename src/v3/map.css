@@ -326,7 +326,7 @@
 .tm *::-webkit-scrollbar-thumb:hover { background: rgba(6, 74, 122, 0.4); }
 
 /* --- side comments (Part 2): a second voice on the map, always marked; dashed while it is a draft --- */
-.tm3-card.is-side .tm3-sidetag { position: absolute; left: 16px; top: -11px; padding: 2px 9px; border-radius: 999px; background: #fff; border: 1px solid rgba(26, 115, 232, 0.35); font: 500 10.5px/16px Geist, system-ui, sans-serif; color: var(--accent); white-space: nowrap; }
+.tm3-card.is-side .tm3-sidetag { position: absolute; left: 16px; top: -11px; padding: 2px 9px; border-radius: 999px; background: var(--solid); border: 1px solid rgba(26, 115, 232, 0.35); font: 500 10.5px/16px Geist, system-ui, sans-serif; color: var(--accent); white-space: nowrap; }
 .tm3-card.is-draft { border-style: dashed; border-color: var(--accent); }
 .tm3-card .tm3-trap { margin-top: 2px; font-size: 12.5px; line-height: 18px; color: var(--mid); }
 .tm3-card .tm3-draftbar { display: flex; gap: 6px; margin-top: 4px; }
@@ -347,7 +347,7 @@
 @media (max-width: 520px) { .tm3-personas { grid-template-columns: 1fr; } }
 .tm3-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tm3-slot { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 6px 10px; border-radius: 10px; border: 1px dashed var(--line); font-size: 13px; line-height: 18px; color: var(--mid); }
-.tm3-slot.full { border-style: solid; border-color: var(--accent); color: var(--ink); background: #fff; }
+.tm3-slot.full { border-style: solid; border-color: var(--accent); color: var(--ink); background: var(--solid); }
 .tm-sgroup.k-side p b { color: var(--accent); font-weight: 500; }
 
 /* --- three-day check-in (Part 3) --- */
@@ -363,6 +363,6 @@
 .tm3-checkin .tm3-cibig { margin: 4px 0 0; font: 500 26px/32px Geist, Inter, system-ui, sans-serif; letter-spacing: -0.02em; }
 .tm3-checkin p.tm3-cibig { font-size: 19px; line-height: 26px; }
 .tm3-checkin .tm3-cilabel { font-weight: 500; font-size: 14px; }
-.tm3-checkin textarea { font: inherit; font-size: 14px; line-height: 20px; resize: vertical; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; }
+.tm3-checkin textarea { font: inherit; font-size: 14px; line-height: 20px; resize: vertical; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--solid); }
 .tm3-checkin .tm-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .tm3-checkin .tm3-cifoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; line-height: 16px; color: var(--mid); }
