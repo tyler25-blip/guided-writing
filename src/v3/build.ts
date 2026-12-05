@@ -1,7 +1,7 @@
 // Turning the person's words into cards and putting them on the canvas (plain code, no AI). Shared by the layout step and the demo's jump buttons.
 import type { Card, Edge, Msg, State } from './MapApp.tsx'
 import { fitView, namesFor, personIdx, pilesLayout, type Kind } from './place.ts'
-import { cardSize } from './size.ts'
+import { sizeOf } from './size.ts'
 import { spine } from './spine.ts'
 
 const uid = () => Math.random().toString(36).slice(2, 9)
@@ -23,8 +23,8 @@ type Laid = Pick<State, 'cards' | 'edges' | 'areas' | 'piles' | 'view'>
 // Put the cards on the fact spine (spine.ts). The lines are drawn at render time from the cards' boxes (spine.ts `curve`); a line on the circle is marked.
 // hOf: the cards' real heights once they have been drawn.
 export function arrange<T extends Pick<State, 'cards' | 'edges'>>(st: T, hOf?: (id: string) => number): T {
-  const size = (c: { id: string; text: string; kind?: Kind }) => {
-    const s = cardSize(c.text, c.kind)
+  const size = (c: { id: string; text: string; kind?: Kind; side?: unknown }) => {
+    const s = sizeOf(c)
     return hOf ? { w: s.w, h: hOf(c.id) } : s
   }
   const sp = spine(st.cards, st.edges, size)
@@ -40,6 +40,6 @@ export function lay(cards: Card[], lines: { from: string; to: string }[] | null,
   }
   const edges: Edge[] = lines.map((l) => ({ id: uid(), from: l.from, to: l.to, by: 'ai' as const }))
   const st = arrange({ cards, edges })
-  const boxes = st.cards.map((c) => ({ x: c.x, y: c.y, ...cardSize(c.text, c.kind) }))
+  const boxes = st.cards.map((c) => ({ x: c.x, y: c.y, ...sizeOf(c) }))
   return { ...st, areas: [], piles: undefined, view: { ...fitView(boxes, size.w, size.h), n: Date.now() } }
 }

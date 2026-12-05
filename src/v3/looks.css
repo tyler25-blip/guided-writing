@@ -125,3 +125,10 @@
 .tm.look-v3 .tm-card.stacked, .tm.look-v3 .tm-card.stacked.sel { box-shadow: 6px 6px 0 -2px rgba(255, 255, 255, 0.6), 6px 6px 0 0 rgba(255, 255, 255, 0.95), 7px 9px 14px rgba(0, 0, 0, 0.07), 0 8px 24px rgba(0, 0, 0, 0.08); }
 /* the ghost (where the next card will land during the guided walk): a dashed outline, no fill */
 .tm.look-v3 .tm-card.ghost { border: 1.5px dashed rgba(26, 115, 235, 0.5); background: rgba(255, 255, 255, 0.25); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* a card still waiting for a yes (a draft side comment) or with no kind yet: the base look's dashed border, which the looks' own borders would otherwise override */
+.tm.look-v3 .tm-card.is-none { border-style: dashed; border-color: var(--ctl); }
+.tm.look-v3 .tm3-card.is-draft { border-style: dashed; border-color: var(--accent); }
+/* look=v2 has no border, so the same two cards get a paler, outlined shape (opacity on the whole group, so overlapping circles stay one shape) */
+.tm.look-v2 .tm-card:is(.is-draft, .is-none) .tm-shape-fill { opacity: 0.6; }
+.tm.look-v2 .tm-card:is(.is-draft, .is-none):not(:hover, .sel, .lit, .tail, .is-picked, .stacked) .tm-shape { filter: drop-shadow(0 0 1px var(--ring)) drop-shadow(0 0 1px var(--ring)); }

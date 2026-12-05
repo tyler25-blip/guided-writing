@@ -6,6 +6,7 @@ import { arrange, lay, makeCards } from './build.ts'
 import type { Kind } from './place.ts'
 import { draftCard, keepCard, type Comment, type Custom, type Persona } from './side.ts'
 import { cardSize } from './size.ts'
+import { LOOK } from './look.ts'
 import { walkPlan, type Why } from './walk.ts'
 
 // think: the AI's private notes for the AI report (/v3/report): why it asks what it asks, its guess at the core, how they're stuck, what would help; afterThink: the same for the reply after naming
@@ -197,7 +198,7 @@ function withSide(st: State): State {
   const fact = st.cards.find((c) => c.text === CARDS[0].text)
   if (!on || !fact) return st
   const c = DEMO_COMMENTS[DEMO_SIDE_PERSONA]
-  const { w, h } = cardSize(c.text, c.kind)
+  const { w, h } = cardSize(c.text, c.kind, LOOK, true)
   const ow = cardSize(on.text, on.kind).w
   // straight above the thought, clear of the circle's arcs (the side tag and the "Noticed" line add about 50 px)
   const at = { x: on.x + ow / 2 - w / 2, y: Math.min(...st.cards.map((x) => x.y)) - h - 50 - 120 }

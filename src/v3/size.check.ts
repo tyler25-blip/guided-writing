@@ -1,6 +1,6 @@
 // node src/v3/size.check.ts
 import assert from 'node:assert/strict'
-import { cardSize, CELL, MAX_W, MIN_W } from './size.ts'
+import { cardSize, sizeOf, CELL, MAX_W, MIN_W } from './size.ts'
 
 const short = cardSize('hurt', 'C')
 assert.equal(short.w, MIN_W) // a word is never a sliver: the card keeps a minimum width
@@ -18,5 +18,11 @@ const v2 = (t: string, k: Parameters<typeof cardSize>[1]) => cardSize(t, k, 'v2'
 assert.deepEqual(v2('hurt', 'C'), { w: CELL, h: CELL })
 assert.deepEqual(v2(long + long, 'B'), { w: 2 * CELL, h: CELL }) // too long for one cell: two wide
 assert.deepEqual(v2('ask Jonas', 'NEXT'), { w: 2 * CELL, h: 2 * CELL }) // a next step is always 2×2
+// a side comment under v2 is always two cells wide (room for the Noticed line and Keep / Discard), whatever its length
+assert.deepEqual(cardSize('short', 'DE', 'v2', true), { w: 2 * CELL, h: CELL })
+assert.deepEqual(cardSize(long, 'B', 'v2', true), { w: 2 * CELL, h: CELL })
+assert.deepEqual(sizeOf({ text: 'short', kind: 'DE', side: {} }, 'v2'), { w: 2 * CELL, h: CELL })
+assert.deepEqual(sizeOf({ text: 'short', kind: 'DE' }, 'v2'), { w: CELL, h: CELL }) // not a side comment: unchanged
+assert.deepEqual(cardSize('short', 'DE', 'base', true), cardSize('short', 'DE', 'base')) // only v2 differs
 assert.deepEqual(cardSize('hurt', 'C', 'v3'), cardSize('hurt', 'C', 'base')) // the glass look keeps the live sizes
 console.log('size ok')

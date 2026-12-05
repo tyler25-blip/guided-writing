@@ -5,15 +5,15 @@ import { useId } from 'react'
 import type { Kind } from './place.ts'
 import { CELL } from './size.ts'
 
-export type Size = '1x1' | '2x1' | '2x2'
+export type Cell = '1x1' | '2x1' | '2x2'
 type Circle = [x: number, y: number, d: number]
 type Rect = [x: number, y: number, w: number, h: number, r: number]
 type Spec = { c: Circle[]; r: Rect[]; notch?: Rect }
 
-const sizeOf = (w: number, h: number): Size => (h > CELL ? '2x2' : w > CELL ? '2x1' : '1x1')
+const sizeOf = (w: number, h: number): Cell => (h > CELL ? '2x2' : w > CELL ? '2x1' : '1x1')
 export const sizeClass = (w: number, h: number) => `s-${sizeOf(w, h)}` as 's-1x1' | 's-2x1' | 's-2x2'
 
-function spec(kind: Kind | undefined, size: Size): Spec {
+function spec(kind: Kind | undefined, size: Cell): Spec {
   const two = size !== '1x1'
   if (kind === 'NEXT') {
     const d = 163.33
@@ -41,7 +41,7 @@ function spec(kind: Kind | undefined, size: Size): Spec {
 }
 
 // a triangle cut into the middle of each side (20px wide at the edge, 20px deep); a wide card has one per cell on its long sides
-function notches([x, y, w, h]: Rect, size: Size): string {
+function notches([x, y, w, h]: Rect, size: Cell): string {
   const cy = y + h / 2
   const xs = size === '2x1' ? [x + w / 4, x + (3 * w) / 4] : [x + w / 2]
   const tri = (p: number[][]) => `M${p[0][0]},${p[0][1]} L${p[1][0]},${p[1][1]} L${p[2][0]},${p[2][1]} Z`

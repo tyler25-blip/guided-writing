@@ -25,17 +25,22 @@ const linesOf = (text: string, per: number) => {
   return n
 }
 
-function shapeSize(text: string, kind: Kind): Size {
+function shapeSize(text: string, kind: Kind, side: boolean): Size {
+  if (side) return { w: 2 * CELL, h: CELL } // a side comment also holds the "Noticed" line and Keep / Discard: always two cells wide (a 2×1 text column is ~50 characters × 3 lines)
   if (kind === 'NEXT') return { w: 2 * CELL, h: 2 * CELL }
   const wide = linesOf(text, 22) > (kind === 'C' ? 5 : 7) // a one-cell card holds about 22 characters × 7 lines (Felt: 5)
   return { w: wide ? 2 * CELL : CELL, h: CELL }
 }
 
-export function cardSize(text: string, kind: Kind = 'A', look: Look = LOOK): Size {
-  if (look === 'v2') return shapeSize(text, kind)
+// side: the card is a side comment (card.side set); only look=v2 sizes it differently
+export function cardSize(text: string, kind: Kind = 'A', look: Look = LOOK, side = false): Size {
+  if (look === 'v2') return shapeSize(text, kind, side)
   const oneLine = Math.ceil(text.length * CH) + PAD * 2
   const w = Math.max(MIN_W, Math.min(MAX_W[kind], oneLine))
   const perLine = Math.max(1, Math.floor((w - PAD * 2) / CH))
   const lines = Math.max(1, Math.ceil(text.length / perLine))
   return { w, h: PAD * 2 + TAG + lines * LINE }
 }
+
+// the size of a card object (use this rather than cardSize(c.text, c.kind) so side comments get their own shape under look=v2)
+export const sizeOf = (c: { text: string; kind?: Kind; side?: unknown }, look: Look = LOOK): Size => cardSize(c.text, c.kind, look, !!c.side)

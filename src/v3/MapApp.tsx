@@ -13,7 +13,7 @@ import { ExplainPanel } from './ExplainPanel.tsx'
 import { ask, askClose, askOther, askVia, askWhere, candidates, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
 import { arrange, lay, makeCards } from './build.ts'
 const laySpine = arrange // MapApp has its own `arrange` (the loose cards)
-import { cardSize } from './size.ts'
+import { sizeOf } from './size.ts'
 import { CardShape, sizeClass } from './Shape.tsx'
 import { curve, routes, spine, type Box } from './spine.ts'
 import { answerCard, checkFor, DAY, dueSteps, icsFor, markAsked, snooze, type Check } from './checkin.ts'
@@ -60,7 +60,7 @@ type Entry = Log extends infer L ? (L extends Log ? Omit<L, 'at'> : never) : nev
 const logIt = (set: Set, e: Entry) => set((p) => ({ ...p, log: [...(p.log ?? []), { ...e, at: Date.now() } as Log] }))
 
 // a card's width follows its text (size.ts); its height is measured once drawn
-const wOf = (c: { text: string; kind?: Kind }) => cardSize(c.text, c.kind).w
+const wOf = (c: { text: string; kind?: Kind; side?: unknown }) => sizeOf(c).w
 // the guided walk's question box: docked on the right only when the board is at least this wide; the picking box's height when docked at the bottom
 const WIDE = 1100
 const PICK_H = 300
@@ -177,7 +177,7 @@ export function arrangeLoose(st: State, size: { w: number; h: number }): State |
   const rows = new Map<string, number>()
   for (const c of loose) rows.set(c.kind ?? 'A', Math.min(rows.get(c.kind ?? 'A') ?? Infinity, pos[c.id].y))
   const areas = [...(fixed.length ? (st.areas ?? []) : []), ...[...rows].map(([k, y]) => ({ name: LABEL[k as Kind], x: ox - LBL + 16, y }))]
-  const boxes = [...cards.map((c) => ({ x: c.x, y: c.y, ...cardSize(c.text, c.kind) })), ...areas.map((a) => ({ x: a.x, y: a.y, w: 0, h: 0 }))]
+  const boxes = [...cards.map((c) => ({ x: c.x, y: c.y, ...sizeOf(c) })), ...areas.map((a) => ({ x: a.x, y: a.y, w: 0, h: 0 }))]
   return { ...st, cards, areas, piles: cards.some((c) => c.pile) ? st.piles : undefined, view: { ...fitView(boxes, size.w, size.h), n: Date.now() } }
 }
 
@@ -239,13 +239,13 @@ export default function MapApp() {
       // the cards on the canvas are measured, the new one through an invisible copy with the same text and width
       const layer = document.querySelector('.tm-layer')
       const probe = Object.assign(document.createElement('div'), { className: 'tm-card tm3-card is-A' })
-      Object.assign(probe.style, { visibility: 'hidden', width: `${wOf(card)}px`, ...(LOOK === 'v2' ? { height: `${cardSize(card.text, card.kind).h}px` } : {}), left: '-9999px', top: '0' })
+      Object.assign(probe.style, { visibility: 'hidden', width: `${wOf(card)}px`, ...(LOOK === 'v2' ? { height: `${sizeOf(card).h}px` } : {}), left: '-9999px', top: '0' })
       probe.innerHTML = `<span class="tm-text"></span><button class="tm-kind">${TAG.A}</button>`
       probe.firstElementChild!.textContent = card.text
       layer?.append(probe)
       const newH = layer ? probe.offsetHeight : undefined
       probe.remove()
-      const real = (cid: string) => (cid === card.id ? newH : document.querySelector<HTMLElement>(`[data-card="${cid}"]`)?.offsetHeight) || cardSize(st.cards.find((c) => c.id === cid)?.text ?? card.text, st.cards.find((c) => c.id === cid)?.kind ?? 'A').h
+      const real = (cid: string) => (cid === card.id ? newH : document.querySelector<HTMLElement>(`[data-card="${cid}"]`)?.offsetHeight) || sizeOf(st.cards.find((c) => c.id === cid) ?? card).h
       const next = laySpine({ ...st, cards: [...st.cards.map((c) => (c.id === id ? { ...c, check: { ...c.check!, answer: ans, note: note.trim(), done: now } } : c)), card], edges: [...st.edges, { id: uid(), from: id, to: card.id }] }, real)
       const boxes = next.cards.map((c) => ({ x: c.x, y: c.y, w: wOf(c), h: real(c.id) }))
       const board = document.querySelector<HTMLElement>('.tm-board') // the canvas as it is now (the conversation pane and the demo panel take room)
@@ -859,7 +859,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   const moreHelp = () => walkTo({ step: walk!.step, hint: 2, added: walk!.added, via })
   const closedAt = (how: 'tap' | 'new' | 'offered', to: string) => guess && logIt(set, { t: 'close', level: hint, how, from: guess.from, to, guess: guess.to })
   // heights for laying out: the real one once a card has been drawn, a guess before
-  const hLay = (id: string) => h[id] ?? (find(id) ? cardSize(find(id)!.text, find(id)!.kind).h : 90)
+  const hLay = (id: string) => h[id] ?? (find(id) ? sizeOf(find(id)!).h : 90)
   // the circle is closed: the map is laid out again on the spine, and the walk goes on to where to break it
   const closed = (st: State): State => {
     const next = arrange(st, hLay)
@@ -1107,7 +1107,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   const R = routes(
     shown.map((c) => ({ ...c, ...boxOf(c) })),
     live,
-    { ringEdges: s.edges.filter((e) => shownSet.has(e.from) && shownSet.has(e.to)), anchor: spine(s.cards, s.edges, (c) => cardSize(c.text, c.kind)).anchor },
+    { ringEdges: s.edges.filter((e) => shownSet.has(e.from) && shownSet.has(e.to)), anchor: spine(s.cards, s.edges, sizeOf).anchor },
   )
   const pathOf = (x: Edge) => R.lines[x.id]?.d ?? curve(boxOf(card(x.from)), boxOf(card(x.to)))
   // the middle of a line, for the popovers and hints that sit on it
@@ -1256,8 +1256,9 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     logIt(set, { t: 'comment', persona: custom ? `own voice: ${custom.name}` : persona, on: on.text, fact: fact.text, text: r?.text, trap: r?.trap, failed: failed ?? undefined })
     if (failed) return setComment({ ...comment, step: 'error' })
     const c = r as Comment
-    const w = wOf({ text: c.text, kind: c.kind })
-    const dh = cardSize(c.text, c.kind).h + 70 // the tag, the "Noticed" line and Keep / Discard
+    const sz = sizeOf({ text: c.text, kind: c.kind, side: true })
+    const w = sz.w
+    const dh = LOOK === 'v2' ? sz.h : sz.h + 70 // the tag, the "Noticed" line and Keep / Discard (look=v2: they sit inside the fixed shape)
     const d = draftCard(c, { persona, ...(custom && { custom }), on: on.id, fact: fact.id }, sideSpot(on, w, dh))
     set((st) => ({ ...st, cards: [...st.cards, d], edges: [...st.edges, { id: uid(), from: on.id, to: d.id, by: 'ai' }] }))
     setComment(null)
@@ -1404,14 +1405,14 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
           })}
         {shown.map((c) => {
           const ghost = !!walk && ((walk.step < walk.plan.path.length && c.id === walk.plan.path[walk.step]) || (walk.step === walk.st.rest && c.kind === other))
-          const box = { w: wOf(c), h: LOOK === 'v2' ? cardSize(c.text, c.kind).h : hOf(c.id) }
+          const box = { w: wOf(c), h: LOOK === 'v2' ? sizeOf(c).h : hOf(c.id) }
           return (
           <div
             key={c.id}
             data-card={c.id}
             ref={(el) => void (el ? refs.current.set(c.id, el) : refs.current.delete(c.id))}
             className={`tm-card tm3-card is-${c.kind ?? 'none'}${ghost ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${picking && (comment!.on === c.id || comment!.fact === c.id) ? ' is-picked' : ''}${LOOK === 'v2' ? ' ' + sizeClass(box.w, box.h) : ''}`}
-            style={{ left: c.x, top: c.y, width: wOf(c), ...(LOOK === 'v2' ? { height: cardSize(c.text, c.kind).h } : {}), ...(LOOK === 'v3' && CHROMIUM && c.kind !== 'A' && !ghost ? glassStyle(box.w, box.h) : {}) }}
+            style={{ left: c.x, top: c.y, width: box.w, ...(LOOK === 'v2' ? { height: box.h } : {}), ...(LOOK === 'v3' && CHROMIUM && c.kind !== 'A' && !ghost ? glassStyle(box.w, box.h) : {}) }}
             onPointerDown={(e) => {
               if (editCard === c.id || (e.target as HTMLElement).closest('button,input')) return
               if (picking) return pickCard(c)
