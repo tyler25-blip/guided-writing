@@ -46,7 +46,10 @@
   color: var(--on-card); background: transparent; border: 1px solid var(--on-card); box-shadow: none; }
 /* states live on the shape, not on the (invisible) box */
 .tm.look-v2 .tm-card:is(:hover, .sel) .tm-shape { filter: drop-shadow(0 0 2px var(--ring)) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35)); }
-.tm.look-v2 .tm-card:is(.lit, .tail, .is-picked) .tm-shape { filter: drop-shadow(0 0 0 var(--ring)) drop-shadow(0 0 3px var(--ring)); }
-.tm.look-v2 .tm-card.stacked .tm-shape { filter: drop-shadow(6px 6px 0 rgba(255, 255, 255, 0.3)); }
-.tm.look-v2 .tm-card.ghost { border: 0; background: transparent; }
+.tm.look-v2 .tm-card:is(.lit, .tail, .is-picked) .tm-shape { filter: drop-shadow(0 0 2px var(--ring)) drop-shadow(0 0 8px var(--ring)); }
+.tm.look-v2 .tm-card.stacked .tm-shape, .tm.look-v2 .tm-card.stacked:is(:hover, .sel) .tm-shape { filter: drop-shadow(6px 6px 0 rgba(255, 255, 255, 0.3)); }
+/* the glowing "tap one of these" cards: the base look pulses a box-shadow, which would draw the invisible box; pulse the shape instead */
+.tm.look-v2 .tm-card:is(.cand, .tappable) { animation: none; }
+.tm.look-v2 .tm-card:is(.cand, .tappable) .tm-shape { animation: tm-v2-glow 1.6s ease-in-out infinite; }
+@keyframes tm-v2-glow { 0%, 100% { filter: drop-shadow(0 0 2px var(--ring)); } 50% { filter: drop-shadow(0 0 3px var(--ring)) drop-shadow(0 0 14px var(--ring)); } }
 .tm.look-v2 .tm-card.ghost > .tm-shape { visibility: visible; }
