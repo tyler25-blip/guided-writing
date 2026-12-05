@@ -1,6 +1,6 @@
 # v3 兩種外觀：`look=v2`（深色形狀）× `look=v3`（液態玻璃）
 
-日期：2026-12-05　狀態：Tyler 已回答問題，待看過這份再動工
+日期：2026-12-05　狀態：已實作（feat/v3-looks）
 分支：`feat/v3-looks`（從 main 開，demo 故事沿用老闆那篇）
 取代：`2026-12-01-v3-test-variants-design.md` 第 1 節（calm／classic）。那份的第 0 節共通原則照用；第 2 節 side comment 不在這次範圍。
 
@@ -69,3 +69,10 @@ Figma 來源（檔案 `gOyP1yjBR6fme0R6a9GuCB`）：
 
 - v2 改了卡片尺寸，排出來的地圖會比 v3 大、間距不同。這不改林育靖的排版規則，但開 PR 前給他看一眼。
 - 最後的比較（兩版並排頁或測試計畫）另外做。
+
+## 5. 實測結果（Task 7／8）
+
+- 瀏覽器支援：折射探針在內建 Chromium pane 可運作；其他瀏覽器（Safari／Firefox）沒測，非 Chromium 退回只有霧面玻璃。
+- fps：靜止 120、拖曳畫布 120（顯示器 120 Hz，5 張玻璃卡）。沒有啟用降級方案。
+- 玻璃參數最終值：`BEZEL` 22、`SCALE` 70（`src/v3/Glass.tsx`；初始 16／36 邊緣太淡）。
+- 已知限制：`look=v2` 的 side comment 文字超過約 150 字時，可能超出 2 格形狀。
