@@ -4,6 +4,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { isCrisis } from '../triggers.ts'
 import { keepLook, LOOK } from './look.ts'
+import { GlassDefs, glassStyle } from './Glass.tsx'
+import { CHROMIUM } from './glass.ts'
 import { DevPanel } from './dev.tsx'
 import { loops } from './graph.ts'
 import { afterNaming, demoBreak, demoComment, DEMO_CUSTOM, DEMO_OUTCOME, demoNewKind, demoSide, demoState, demoLines, demoMade, demoNotes, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
@@ -1301,6 +1303,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
         setEditCard(id)
       }}
     >
+      {LOOK === 'v3' && CHROMIUM && <GlassDefs sizes={shown.filter((c) => c.kind !== 'A').map((c) => ({ w: wOf(c), h: hOf(c.id) }))} />}
       <div className={`tm-layer${relaid ? ' relaid' : ''}`} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
         <svg className="tm3-lines" width="6000" height="6000" viewBox="-2000 -2000 6000 6000">
           <defs>
@@ -1408,7 +1411,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             data-card={c.id}
             ref={(el) => void (el ? refs.current.set(c.id, el) : refs.current.delete(c.id))}
             className={`tm-card tm3-card is-${c.kind ?? 'none'}${ghost ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${picking && (comment!.on === c.id || comment!.fact === c.id) ? ' is-picked' : ''}${LOOK === 'v2' ? ' ' + sizeClass(box.w, box.h) : ''}`}
-            style={{ left: c.x, top: c.y, width: wOf(c), ...(LOOK === 'v2' ? { height: cardSize(c.text, c.kind).h } : {}) }}
+            style={{ left: c.x, top: c.y, width: wOf(c), ...(LOOK === 'v2' ? { height: cardSize(c.text, c.kind).h } : {}), ...(LOOK === 'v3' && CHROMIUM && c.kind !== 'A' && !ghost ? glassStyle(box.w, box.h) : {}) }}
             onPointerDown={(e) => {
               if (editCard === c.id || (e.target as HTMLElement).closest('button,input')) return
               if (picking) return pickCard(c)
