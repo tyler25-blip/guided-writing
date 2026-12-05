@@ -1,6 +1,6 @@
 // node src/v3/size.check.ts
 import assert from 'node:assert/strict'
-import { cardSize, MAX_W, MIN_W } from './size.ts'
+import { cardSize, CELL, MAX_W, MIN_W } from './size.ts'
 
 const short = cardSize('hurt', 'C')
 assert.equal(short.w, MIN_W) // a word is never a sliver: the card keeps a minimum width
@@ -13,4 +13,10 @@ assert.ok(fact.w > thought.w) // facts are wider than the rest (Figma)
 assert.ok(cardSize(long + long, 'A').h > fact.h) // more text, taller card
 const mid = cardSize('they don’t actually like me', 'B')
 assert.ok(mid.w > MIN_W && mid.w < MAX_W.B) // in between: the width follows the text
+// look=v2: the shapes sit on 252px cells, like the old /map
+const v2 = (t: string, k: Parameters<typeof cardSize>[1]) => cardSize(t, k, 'v2')
+assert.deepEqual(v2('hurt', 'C'), { w: CELL, h: CELL })
+assert.deepEqual(v2(long + long, 'B'), { w: 2 * CELL, h: CELL }) // too long for one cell: two wide
+assert.deepEqual(v2('ask Jonas', 'NEXT'), { w: 2 * CELL, h: 2 * CELL }) // a next step is always 2×2
+assert.deepEqual(cardSize('hurt', 'C', 'v3'), cardSize('hurt', 'C', 'base')) // the glass look keeps the live sizes
 console.log('size ok')

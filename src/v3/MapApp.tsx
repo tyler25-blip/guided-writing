@@ -236,7 +236,7 @@ export default function MapApp() {
       // the cards on the canvas are measured, the new one through an invisible copy with the same text and width
       const layer = document.querySelector('.tm-layer')
       const probe = Object.assign(document.createElement('div'), { className: 'tm-card tm3-card is-A' })
-      Object.assign(probe.style, { visibility: 'hidden', width: `${wOf(card)}px`, left: '-9999px', top: '0' })
+      Object.assign(probe.style, { visibility: 'hidden', width: `${wOf(card)}px`, ...(LOOK === 'v2' ? { height: `${cardSize(card.text, card.kind).h}px` } : {}), left: '-9999px', top: '0' })
       probe.innerHTML = `<span class="tm-text"></span><button class="tm-kind">${TAG.A}</button>`
       probe.firstElementChild!.textContent = card.text
       layer?.append(probe)
@@ -1403,7 +1403,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             data-card={c.id}
             ref={(el) => void (el ? refs.current.set(c.id, el) : refs.current.delete(c.id))}
             className={`tm-card tm3-card is-${c.kind ?? 'none'}${walk && ((walk.step < walk.plan.path.length && c.id === walk.plan.path[walk.step]) || (walk.step === walk.st.rest && c.kind === other)) ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${picking && (comment!.on === c.id || comment!.fact === c.id) ? ' is-picked' : ''}`}
-            style={{ left: c.x, top: c.y, width: wOf(c) }}
+            style={{ left: c.x, top: c.y, width: wOf(c), ...(LOOK === 'v2' ? { height: cardSize(c.text, c.kind).h } : {}) }}
             onPointerDown={(e) => {
               if (editCard === c.id || (e.target as HTMLElement).closest('button,input')) return
               if (picking) return pickCard(c)
