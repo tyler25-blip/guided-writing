@@ -3,6 +3,7 @@
 // The AI calls go through brain.ts (checked there). If there is no key or no answer passes, the stubs below stand in.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { isCrisis } from '../triggers.ts'
+import { keepLook, LOOK } from './look.ts'
 import { DevPanel } from './dev.tsx'
 import { loops } from './graph.ts'
 import { afterNaming, demoBreak, demoComment, DEMO_CUSTOM, DEMO_OUTCOME, demoNewKind, demoSide, demoState, demoLines, demoMade, demoNotes, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
@@ -20,6 +21,7 @@ import { getConsent, newSid, saveConsent, upload, type Consent } from './cloud.t
 import { file as fileMap, open as openOld, readHistory, writeHistory } from './history.ts'
 import { ConsentModal, HistoryPanel, SharePanel } from './Study.tsx'
 import './map.css'
+import './looks.css'
 
 type Src = 'you' | 'ai' | 'side' // 'ai' only exists in older saved maps; 'side' = a side comment the person invited (Part 2), never their own words
 type Step = { when: string; will: string } // a Next step card: "When {when}, I will {will}."
@@ -199,7 +201,7 @@ export default function MapApp() {
   // a next step made anywhere (the chat's cards, the walk, a loop line, a kept side comment) gets its check-in date
   if (undated(s.cards)) setS((p) => ({ ...p, cards: dated(p.cards) })) // adjusting state while rendering, before anything is drawn
   useEffect(() => {
-    if (ENTER_DEMO) history.replaceState(null, '', location.pathname)
+    if (ENTER_DEMO) history.replaceState(null, '', location.pathname + keepLook(location.search))
   }, [])
   const [toast, setToast] = useState('')
   const [crisis, setCrisis] = useState(false)
@@ -401,7 +403,7 @@ export default function MapApp() {
   const onMap = plan && s.walk ? s.cards.filter((c) => c.side || plan.path.slice(0, s.walk!.step + 1).includes(c.id)) : s.cards
   const finish = () => (s.risk || s.cards.some((c) => c.kind === 'NEXT' && !c.side) ? end() : setAsking(true))
   return (
-    <div className={`tm${s.phase === 'map' ? (talk ? ' talk-open' : '') : ' solo'}${panel ? ' has-panel' : ''}`}>
+    <div className={`tm${LOOK === 'base' ? '' : ` look-${LOOK}`}${s.phase === 'map' ? (talk ? ' talk-open' : '') : ' solo'}${panel ? ' has-panel' : ''}`}>
       <aside className={`tm-left${talk || s.phase !== 'map' ? '' : ' shut'}`} aria-label="Conversation" style={s.phase === 'map' ? { width: paneW } : undefined}>
         <Chat s={s} set={set} risky={risky} onRisk={() => setCrisis(true)} say={say} ro={s.phase !== 'chat'} focus={focus} notice={s.phase === 'chat' && notice} />
         {s.phase === 'map' && <div className="tm-resize" role="separator" aria-orientation="vertical" aria-label="Drag to resize the conversation" onPointerDown={resize} />}
