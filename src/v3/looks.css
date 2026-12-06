@@ -158,12 +158,3 @@
 /* ---------- both looks: legible small text ---------- */
 .tm:is(.look-v2, .look-v3) .tm-demotag { font-size: 11px; }
 
-/* ---------- both looks, zoomed out: each card shows its first words, big enough to read; the tag and the rest step back (the card keeps its size) ---------- */
-.tm:is(.look-v2, .look-v3) .tm-far { display: none; }
-.tm:is(.look-v2, .look-v3) .tm-layer.far .tm-far { position: absolute; left: 12%; right: 12%; top: 50%; transform: translateY(-50%); pointer-events: none;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
-  font: 600 calc(15px / var(--z)) / 1.2 Geist, Inter, system-ui, sans-serif; color: var(--on-card, var(--ink)); }
-.tm:is(.look-v2, .look-v3) .tm-layer.far .tm-card > :not(.tm-far, .tm-shape) { visibility: hidden; }
-.tm.look-v3 .tm-layer.far .tm-card.is-A .tm-far { color: #FFFFFF; }
-.tm.look-v3 .tm-layer.far .tm-far { left: 16px; right: 16px; -webkit-line-clamp: 3; font-size: calc(12px / var(--z)); } /* v3 cards are narrower than a v2 cell */
-.tm.look-v2 .tm-layer.far .tm-card.is-side .tm-far { color: var(--ink); }

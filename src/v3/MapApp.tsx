@@ -1,7 +1,7 @@
 // Thought map v2 (/map): chat (separate what happened / what you told yourself / what you felt, name the feeling, see it another way)
 // → cards laid out on a canvas → connect them yourself → a summary built from your own cards. Greyscale on purpose.
 // The AI calls go through brain.ts (checked there). If there is no key or no answer passes, the stubs below stand in.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { isCrisis } from '../triggers.ts'
 import { keepLook, LOOK } from './look.ts'
 import { GlassDefs, glassStyle } from './Glass.tsx'
@@ -27,8 +27,6 @@ import { ConsentModal, HistoryPanel, SharePanel } from './Study.tsx'
 import './map.css'
 import './looks.css'
 
-// the looks only: zoomed out past this, a card shows just its first words, big enough to read (base unchanged)
-const FAR = LOOK === 'base' ? 0 : 0.6
 
 type Src = 'you' | 'ai' | 'side' // 'ai' only exists in older saved maps; 'side' = a side comment the person invited (Part 2), never their own words
 type Step = { when: string; will: string } // a Next step card: "When {when}, I will {will}."
@@ -1336,7 +1334,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
       }}
     >
       {LOOK === 'v3' && CHROMIUM && <GlassDefs sizes={shown.filter((c) => c.kind !== 'A').map((c) => ({ w: wOf(c), h: hOf(c.id) }))} />}
-      <div className={`tm-layer${relaid ? ' relaid' : ''}${FAR && view.z < FAR ? ' far' : ''}`} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})`, ...(FAR ? { '--z': view.z } : {}) } as CSSProperties}>
+      <div className={`tm-layer${relaid ? ' relaid' : ''}`} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
         <svg className="tm3-lines" width="6000" height="6000" viewBox="-2000 -2000 6000 6000">
           <defs>
             {(['', '-loop'] as const).map((k) => (
@@ -1484,7 +1482,6 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             ) : (
               <span className="tm-text">{c.text}</span>
             )}
-            {FAR && <span className="tm-far" aria-hidden="true">{c.text}</span>}
             {c.side && (
               <>
                 <span className="tm3-sidetag">{sideLabel(c.side.persona, c.side.custom)}</span>
