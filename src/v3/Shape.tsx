@@ -13,6 +13,7 @@ type Spec = { c: Circle[]; r: Rect[]; notch?: Rect }
 const sizeOf = (w: number, h: number): Cell => (h > CELL ? '2x2' : w > CELL ? '2x1' : '1x1')
 export const sizeClass = (w: number, h: number) => `s-${sizeOf(w, h)}` as 's-1x1' | 's-2x1' | 's-2x2'
 
+// look=v2 (Tyler 2026-12-06, Figma 233:4842): what happened is the white notched square, told myself the cream flower — the reverse of the old /map
 function spec(kind: Kind | undefined, size: Cell): Spec {
   const two = size !== '1x1'
   if (kind === 'NEXT') {
@@ -20,7 +21,7 @@ function spec(kind: Kind | undefined, size: Cell): Spec {
     const at = [[163.33, 0], [0, 163.33], [44.72, 272.22], [44.72, 54.44], [280, 54.44], [163.33, 163.33], [163.33, 326.67], [326.67, 163.33], [301.39, 256.67]]
     return { c: at.map(([x, y]) => [x + 7, y + 7, d] as Circle), r: [[88.67, 88.67, 340.28, 326.67, 0]] }
   }
-  if (kind === 'A') {
+  if (kind === 'B') {
     const c: Circle[] = []
     for (let i = 0; i < (two ? 6 : 3); i++) for (let j = 0; j < 3; j++) c.push([i * 84, j * 84, 84])
     return { c, r: [[42, 42, two ? 420 : 175, 168, 0]] }
@@ -35,9 +36,9 @@ function spec(kind: Kind | undefined, size: Cell): Spec {
     const r: Rect = two ? [5, 5, 494, 242, 121] : [5, 5, 242, 242, 121]
     return { c: [], r: [r], notch: r }
   }
-  // Told myself (and a card with no kind yet): a rounded square
+  // What happened (and a card with no kind yet): a rounded square
   const r: Rect = two ? [4, 8, 497, 236, 29] : [4, 8, 245, 236, 29]
-  return { c: [], r: [r], notch: kind === 'B' ? r : undefined }
+  return { c: [], r: [r], notch: kind === 'A' ? r : undefined }
 }
 
 // a triangle cut into the middle of each side (20px wide at the edge, 20px deep); a wide card has one per cell on its long sides
