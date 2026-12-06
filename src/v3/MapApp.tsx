@@ -13,7 +13,7 @@ import { ExplainPanel } from './ExplainPanel.tsx'
 import { ask, askClose, askOther, askVia, askWhere, candidates, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
 import { arrange, lay, makeCards } from './build.ts'
 const laySpine = arrange // MapApp has its own `arrange` (the loose cards)
-import { CELL, sizeOf } from './size.ts'
+import { sizeOf } from './size.ts'
 import { CardShape, sizeClass } from './Shape.tsx'
 import { curve, routes, spine, type Box } from './spine.ts'
 import { grid, heads, nextTo, ringRoom, snap } from './grid.ts'
@@ -1109,8 +1109,6 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   const V2_HEAD = 'M12.5308 1.5C13.6855 -0.499998 16.5722 -0.500001 17.7269 1.5L29.8513 22.5C31.006 24.5 29.5626 27 27.2532 27H3.00448C0.695077 27 -0.748302 24.5 0.406399 22.5L12.5308 1.5Z'
   // every line is a soft curve between the two cards as they lie now (spine.ts `curve`), worked out at each render
   const boxOf = (c: Card): Box => ({ x: c.x, y: c.y, w: wOf(c), h: hOf(c.id) })
-  // look=v3: a link that runs past two or more cards on the spine is drawn faint, so the long rails don't cut the thoughts off their facts
-  const far = (x: Edge) => Math.abs(center(card(x.from)).x - center(card(x.to)).x) > 2 * CELL
   const live = s.edges.filter((x) => find(x.from) && find(x.to) && visible(x))
   // how the lines run (spine.ts `routes`): straight arrows along the spine, the loop as arcs of its circle (known from every line, even one
   // the walk has not shown yet), every other line around the cards; recomputed from where the cards lie now
@@ -1118,7 +1116,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   const R = routes(
     shown.map((c) => ({ ...c, ...boxOf(c) })),
     live,
-    { ringEdges: s.edges.filter((e) => shownSet.has(e.from) && shownSet.has(e.to)), anchor: spine(s.cards, s.edges, sizeOf).anchor },
+    { ringEdges: s.edges.filter((e) => shownSet.has(e.from) && shownSet.has(e.to)), anchor: spine(s.cards, s.edges, sizeOf).anchor, untangle: LOOK !== 'base' },
   )
   const pathOf = (x: Edge) => R.lines[x.id]?.d ?? curve(boxOf(card(x.from)), boxOf(card(x.to)))
   // the middle of a line, for the popovers and hints that sit on it
@@ -1351,7 +1349,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             const d = pathOf(x)
             return (
               <g key={x.id} className={`tm3-edge${click ? ' can-click' : ''}`} onClick={click}>
-                <path className={'tm3-line' + (loop ? ' is-loop' : '') + (x.by === 'ai' ? ' is-waiting' : '') + (x.cut ? ' is-cut' : '') + (LOOK === 'v3' && !loop && far(x) ? ' is-far' : '')} d={d} markerEnd={`url(#tm3-arrow${loop ? '-loop' : ''})`} />
+                <path className={'tm3-line' + (loop ? ' is-loop' : '') + (x.by === 'ai' ? ' is-waiting' : '') + (x.cut ? ' is-cut' : '')} d={d} markerEnd={`url(#tm3-arrow${loop ? '-loop' : ''})`} />
                 {click && (
                   <path className="tm3-hit" d={d}>
                     <title>{cut ? cut.label : loop ? 'Write one thing you could do here' : x.by === 'ai' ? 'Drawn for you. Click to keep or remove it' : 'Click to remove this line'}</title>

@@ -242,7 +242,7 @@ const insideRound = (p: Pt, b: Box, r: number) => {
 const inside = (p: Pt, b: Box, m = 1) => p.x > b.x + m && p.x < b.x + b.w - m && p.y > b.y + m && p.y < b.y + b.h - m
 
 // a shape: from one card edge to another; how the curve bends between them
-type Shape = { a: string; ea: Edge4; b: string; eb: Edge4; kind: 'facing' | 'corner' | 'arc'; level?: number }
+type Shape = { a: string; ea: Edge4; b: string; eb: Edge4; kind: 'facing' | 'corner' | 'arc'; level?: number; tb?: number } // level: where the run across sits (arc always; facing when untangling); tb: where on b's edge it lands (untangling)
 // A line drawn like a subway map: straight runs joined by round corners. It turns early, just after it leaves its card, runs level,
 // then turns once more and drops straight into the other card, so it never swings round at the last moment.
 //   facing: leave a's edge, turn into a channel TURN out from a, cross, turn, straight in to b
@@ -294,7 +294,7 @@ function shapePath(sh: Shape, p0: Pt, p1: Pt): Route {
   if (Math.abs(c1 - c0) < 1) return runs(p0, [], p1) // straight across the gap
   // the channel: early, TURN out from a (never past halfway, so the drop into b stays the longer run); for arc, at its level
   const out = v ? dirOf[sh.ea].y : dirOf[sh.ea].x
-  const ch = sh.kind === 'arc' ? sh.level! : a0 + out * Math.min(TURN, Math.max(0, (Math.abs(a1 - a0) - STUB) / 2))
+  const ch = sh.level ?? a0 + out * Math.min(TURN, Math.max(0, (Math.abs(a1 - a0) - STUB) / 2))
   const pt = (al: number, ac: number): Pt => (v ? { x: ac, y: al } : { x: al, y: ac })
   return runs(p0, [{ at: pt(ch, c0), r: TURN }, { at: pt(ch, c1), r: TURN }], p1)
 }
@@ -383,7 +383,46 @@ function arcRoute(c: { cx: number; cy: number; r: number }, a: Box, b: Box, othe
 // The loop's lines are arcs of its circle. Every other line takes the first shape that crosses no card:
 //   facing edges (up / down) · from the fact it would cross (a branch, like the Figma) · facing edges (sideways) · an elbow · an arc over / under everything.
 // A fact's left and right edges belong to the spine arrows. Several ends on one card edge are spread along it.
-export function routes(cards: RCard[], edges: SE[], opt: { ringEdges?: SE[]; anchor?: Record<string, string> } = {}): Routes {
+// untangle: keep lines off each other. Lines are laid shortest first; each one, among the shapes that cross no card, takes the one that runs
+// least along or across the lines already drawn (a few levels and lanes are tried for the run across), with a little weight on length.
+const LANE = 12 // between two lines that run side by side
+const NEAR = 7 // closer than this to a drawn line counts as touching it
+const resample = (pts: Pt[], step = 6): Pt[] => {
+  const out: Pt[] = pts.length ? [pts[0]] : []
+  for (let i = 1; i < pts.length; i++) {
+    const [p, q] = [pts[i - 1], pts[i]]
+    const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / step))
+    for (let j = 1; j <= n; j++) out.push({ x: p.x + ((q.x - p.x) * j) / n, y: p.y + ((q.y - p.y) * j) / n })
+  }
+  return out
+}
+class Drawn {
+  private cells = new Map<string, Pt[]>()
+  private key = (x: number, y: number) => `${Math.floor(x / NEAR)} ${Math.floor(y / NEAR)}`
+  add(pts: Pt[]) {
+    for (const p of resample(pts)) {
+      const k = this.key(p.x, p.y)
+      ;(this.cells.get(k) ?? this.cells.set(k, []).get(k)!).push(p)
+    }
+  }
+  // how many of the line's points touch a drawn line, leaving out the stretch next to its own ends (lines meet at a card anyway)
+  touches(pts: Pt[], ends: Pt[], limit = Infinity): number {
+    let n = 0
+    for (const p of resample(pts)) {
+      if (n >= limit) return n
+      if (ends.some((e) => Math.hypot(p.x - e.x, p.y - e.y) < 26)) continue
+      const [cx, cy] = [Math.floor(p.x / NEAR), Math.floor(p.y / NEAR)]
+      search: for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++)
+          for (const q of this.cells.get(`${cx + i} ${cy + j}`) ?? [])
+            if (Math.hypot(p.x - q.x, p.y - q.y) < NEAR) { n++; break search }
+    }
+    return n
+  }
+}
+const lengthOf = (pts: Pt[]) => pts.reduce((s, p, i) => (i ? s + Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) : 0), 0)
+
+export function routes(cards: RCard[], edges: SE[], opt: { ringEdges?: SE[]; anchor?: Record<string, string>; untangle?: boolean } = {}): Routes {
   const ringEdges = opt.ringEdges ?? edges
   const by = new Map(cards.map((c) => [c.id, c]))
   const out: Routes = { lines: {}, spine: [] }
@@ -415,12 +454,19 @@ export function routes(cards: RCard[], edges: SE[], opt: { ringEdges?: SE[]; anc
   }
   const isFact = (id: string) => by.get(id)?.kind === 'A'
   const sideOk = (id: string, e: Edge4) => !(isFact(id) && (e === 'left' || e === 'right'))
+  const centre = (id: string) => ({ x: by.get(id)!.x + by.get(id)!.w / 2, y: by.get(id)!.y + by.get(id)!.h / 2 })
   const chosen: { id: string; sh: Shape }[] = []
-  for (const e of edges) {
+  const drawn = new Drawn()
+  if (opt.untangle) for (const r of out.spine) drawn.add(r.pts)
+  const dist = (e: SE) => (by.has(e.from) && by.has(e.to) ? Math.hypot(centre(e.from).x - centre(e.to).x, centre(e.from).y - centre(e.to).y) : 0)
+  const isArc = (e: SE) => !!circle && ord.includes(e.from) && next(e.from) === e.to
+  const order = opt.untangle ? [...edges.filter(isArc), ...edges.filter((e) => !isArc(e)).sort((p, q) => dist(p) - dist(q))] : edges
+  for (const e of order) {
     if (absorbed.has(e.id) || !by.has(e.from) || !by.has(e.to)) continue
     const [a, b] = [by.get(e.from)!, by.get(e.to)!]
     if (circle && ord.includes(e.from) && next(e.from) === e.to) {
       out.lines[e.id] = arcRoute(circle, a, b, ord.filter((id) => id !== e.from && id !== e.to).map((id) => by.get(id)!), radiusOf(a), radiusOf(b))
+      if (opt.untangle) drawn.add(out.lines[e.id].pts)
       continue
     }
     const skip = [a.id, b.id]
@@ -454,18 +500,75 @@ export function routes(cards: RCard[], edges: SE[], opt: { ringEdges?: SE[]; anc
     cands.push({ sh: { a: a.id, ea: 'top', b: b.id, eb: 'top', kind: 'arc', level: top - 40 }, skip })
     cands.push({ sh: { a: a.id, ea: 'bottom', b: b.id, eb: 'bottom', kind: 'arc', level: bottom + 40 }, skip })
     const ok = cands.filter((c) => sideOk(c.sh.a, c.sh.ea) && sideOk(c.sh.b, c.sh.eb))
-    const pick = ok.find((c) => clear(c.sh, c.skip)) ?? ok[0] ?? cands[0]
+    let pick = ok.find((c) => clear(c.sh, c.skip)) ?? ok[0] ?? cands[0]
+    if (opt.untangle) {
+      // more levels for a run across: just past each card in between, and lanes beside every level
+      const more: { sh: Shape; skip: string[] }[] = []
+      for (const c of ok) {
+        if (c.sh.kind === 'corner') {
+          // a corner's long run lands on b's side: lanes there are places along that side
+          const b = by.get(c.sh.b)!
+          const len = c.sh.eb === 'top' || c.sh.eb === 'bottom' ? b.w : b.h
+          for (const k of [0, -1, 1, -2, 2]) {
+            const tb = 0.5 + (k * LANE) / len
+            if (tb * len >= CORNER && (1 - tb) * len >= CORNER) more.push({ sh: { ...c.sh, tb }, skip: c.skip })
+          }
+          continue
+        }
+        const pa = onEdge(by.get(c.sh.a)!, c.sh.ea), pb = onEdge(by.get(c.sh.b)!, c.sh.eb)
+        const v = c.sh.ea === 'top' || c.sh.ea === 'bottom'
+        const sgn = v ? dirOf[c.sh.ea].y : dirOf[c.sh.ea].x
+        const [a0, a1] = v ? [pa.y, pb.y] : [pa.x, pb.x]
+        const [lo, hi] = v ? [Math.min(pa.x, pb.x), Math.max(pa.x, pb.x)] : [Math.min(pa.y, pb.y), Math.max(pa.y, pb.y)]
+        const base = c.sh.level ?? a0 + sgn * Math.min(TURN, Math.max(0, (Math.abs(a1 - a0) - STUB) / 2))
+        const levels = [base]
+        for (const o of cards) {
+          if (c.skip.includes(o.id)) continue
+          const [o0, o1] = v ? [o.x, o.x + o.w] : [o.y, o.y + o.h]
+          if (o1 < lo || o0 > hi) continue
+          const [n0, n1] = v ? [o.y, o.y + o.h] : [o.x, o.x + o.w]
+          levels.push(sgn < 0 ? n0 - 20 : n1 + 20) // just past it, on the far side from a
+        }
+        const seen = new Set<number>()
+        for (const l of levels)
+          for (const k of [0, -1, 1, -2, 2]) {
+            const lv = l + sgn * k * LANE
+            if (seen.has(Math.round(lv / 4))) continue
+            seen.add(Math.round(lv / 4))
+            // a facing line's run across stays between its two cards, with room for the turns
+            if (c.sh.kind === 'facing' && (sgn * (lv - a0) < 6 || sgn * (a1 - lv) < STUB + 6)) continue
+            // an arc's run across lies beyond both cards (it leaves and comes back on the same side)
+            if (c.sh.kind === 'arc' && (sgn * (lv - a0) < 6 || sgn * (lv - a1) < STUB + 6)) continue
+            more.push({ sh: { ...c.sh, level: lv }, skip: c.skip })
+          }
+      }
+      // shortest first, so a long detour is only measured when it could still win
+      const tried = more.map((c) => {
+        const p0 = onEdge(by.get(c.sh.a)!, c.sh.ea), p1 = onEdge(by.get(c.sh.b)!, c.sh.eb, c.sh.tb)
+        const r = shapePath(c.sh, p0, p1)
+        return { c, r, ends: [p0, p1], len: lengthOf(r.pts) * 0.002 }
+      }).sort((p, q) => p.len - q.len)
+      let best = Infinity
+      for (const x of tried) {
+        if (x.len >= best - 1e-6) break
+        if (!cards.every((o) => x.c.skip.includes(o.id) || x.r.pts.every((p) => !inside(p, o, 1)))) continue
+        const cost = x.len + drawn.touches(x.r.pts, x.ends, Math.ceil(best - x.len))
+        if (cost < best - 1e-6) [best, pick] = [cost, x.c]
+      }
+      const p0 = onEdge(by.get(pick.sh.a)!, pick.sh.ea), p1 = onEdge(by.get(pick.sh.b)!, pick.sh.eb, pick.sh.tb)
+      drawn.add(shapePath(pick.sh, p0, p1).pts)
+    }
     chosen.push({ id: e.id, sh: pick.sh })
   }
 
   // spread the ends that share one card edge, in the order of where their other ends are
   const ends = new Map<string, { id: string; end: 0 | 1; other: Pt }[]>()
-  const centre = (id: string) => ({ x: by.get(id)!.x + by.get(id)!.w / 2, y: by.get(id)!.y + by.get(id)!.h / 2 })
+  const t = new Map<string, number>()
   for (const { id, sh } of chosen) {
     ;(ends.get(`${sh.a} ${sh.ea}`) ?? ends.set(`${sh.a} ${sh.ea}`, []).get(`${sh.a} ${sh.ea}`)!).push({ id, end: 0, other: centre(sh.b) })
-    ;(ends.get(`${sh.b} ${sh.eb}`) ?? ends.set(`${sh.b} ${sh.eb}`, []).get(`${sh.b} ${sh.eb}`)!).push({ id, end: 1, other: centre(sh.a) })
+    if (sh.tb === undefined) (ends.get(`${sh.b} ${sh.eb}`) ?? ends.set(`${sh.b} ${sh.eb}`, []).get(`${sh.b} ${sh.eb}`)!).push({ id, end: 1, other: centre(sh.a) })
+    else t.set(`${id} 1`, sh.tb)
   }
-  const t = new Map<string, number>()
   for (const [k, list] of ends) {
     const [cid, e] = k.split(' ') as [string, Edge4]
     const c = by.get(cid)!

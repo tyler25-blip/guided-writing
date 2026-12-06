@@ -161,6 +161,31 @@ assert.deepEqual(storyOrder(mixed).map((c) => c.id), ['mar', 'baby', 'asks', 'an
 // no facts at all: still a place for everyone, in one row
 const none = spine([{ id: 'x', text: 'hurt', kind: 'C' }, { id: 'y', text: 'they hate me', kind: 'B' }], [], size)
 assert.ok(none.pos.x && none.pos.y && none.pos.x.x < none.pos.y.x)
+// --- untangle (the looks): no line runs along or across another, away from the cards they meet at; still through no card ---
+const touching = (rs: { pts: Pt[] }[]) => {
+  const fill = (pts: Pt[]) => pts.flatMap((p, i) => {
+    if (!i) return [p]
+    const q = pts[i - 1], n = Math.max(1, Math.ceil(Math.hypot(p.x - q.x, p.y - q.y) / 4))
+    return Array.from({ length: n }, (_, k) => ({ x: q.x + ((p.x - q.x) * (k + 1)) / n, y: q.y + ((p.y - q.y) * (k + 1)) / n }))
+  })
+  const dense = rs.map((x) => fill(x.pts))
+  let n = 0
+  for (let i = 0; i < dense.length; i++)
+    for (let j = 0; j < dense.length; j++) {
+      if (i === j) continue
+      const [a, b] = [dense[i], dense[j]]
+      const ends = [a[0], a[a.length - 1], b[0], b[b.length - 1]]
+      if (a.some((p) => !ends.some((e) => Math.hypot(p.x - e.x, p.y - e.y) < 26) && b.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 5))) n++
+    }
+  return n / 2
+}
+const all = (x: typeof r) => [...new Set([...Object.values(x.lines), ...x.spine])]
+const ru = routes(rc, sl, { anchor: ss.anchor, untangle: true })
+assert.equal(touching(all(ru)), 0, 'untangled lines keep off each other')
+for (const x of sl) for (const c of story) if (c.id !== x.from && c.id !== x.to && c.id !== ss.anchor[x.to]) assert.ok(ru.lines[x.id].pts.every((p) => !inside(p, box(c.id))), `untangled: line ${x.id} runs through ${c.id}`)
+// the base look keeps its old lines, which do touch here (the long rails along the spine cross the thoughts' stems)
+assert.ok(touching(all(r)) > 0, 'base lines unchanged')
+
 // curve: from the bottom of the upper card to the top of the lower one
 const d = curve({ x: 0, y: 0, w: 100, h: 50 }, { x: 0, y: 200, w: 100, h: 50 })
 assert.ok(d.startsWith('M 50 50 ') && d.endsWith(' 50 200'), d)
