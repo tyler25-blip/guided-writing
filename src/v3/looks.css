@@ -99,7 +99,7 @@
     #FFFFFF; }
 .tm.look-v3 .tm-card { --glass-pad-top: 58px; padding: calc(var(--glass-pad-top) + 1px) 23px 23px; border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 18px;
   background: var(--glass); -webkit-backdrop-filter: blur(6px) saturate(1.6); backdrop-filter: blur(6px) saturate(1.6);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 12px rgba(255, 255, 255, 0.55), 0 8px 24px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.06); }
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 12px rgba(255, 255, 255, 0.55), 0 0 18px rgba(0, 0, 0, 0.13), 0 0 3px rgba(0, 0, 0, 0.06); }
 /* (1px border instead of 2px, so +1px padding keeps the card box and the text position identical to the base look) */
 /* the tag moves to the top-left (Figma 310:4587); the card keeps the same height, the room just moves from the bottom to the top */
 .tm.look-v3 .tm-card .tm-kind, .tm.look-v3 .tm-card .tm-kind:disabled { top: 16px; bottom: auto; left: 16px;
@@ -120,11 +120,11 @@
   var(--glass); }
 /* what happened: the one solid, saturated thing on the screen */
 .tm.look-v3 .tm-card.is-A { background: #1A6FE6; border-color: #1A6FE6; color: #FFFFFF; -webkit-backdrop-filter: none; backdrop-filter: none;
-  box-shadow: 0 10px 24px rgba(26, 111, 230, 0.28); }
+  box-shadow: 0 0 18px rgba(26, 111, 230, 0.33); }
 .tm.look-v3 .tm-card.is-A .tm-text, .tm.look-v3 .tm-card.is-A textarea { color: #FFFFFF; }
 .tm.look-v3 .tm-card.is-A .tm-kind, .tm.look-v3 .tm-card.is-A .tm-kind:disabled { background: rgba(255, 255, 255, 0.2); color: #FFFFFF; border: 0;
   text-transform: none; letter-spacing: normal; font-size: 11px; } /* the same capsule as every other tag (Tyler 2026-12-06) */
-.tm.look-v3 .tm-card:is(:hover, .sel) { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px rgba(26, 111, 230, 0.45), 0 12px 28px rgba(0, 0, 0, 0.1); }
+.tm.look-v3 .tm-card:is(:hover, .sel) { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px rgba(26, 111, 230, 0.45), 0 0 22px rgba(0, 0, 0, 0.15); }
 .tm.look-v3 .tm3-line { stroke: var(--edge); stroke-opacity: 0.85; }
 .tm.look-v3 .tm3-line.is-far { stroke-opacity: 0.22; } /* a link that runs past two or more cards: a faint rail, so the thoughts stay with their facts */
 .tm.look-v3 :is(.tm3-arrow, .tm3-arrow-loop) path { stroke: var(--edge); stroke-opacity: 0.85; }
@@ -132,13 +132,13 @@
 .tm.look-v3 :is(.tm-pop, .tm-guide, .tm-summary, .tm-ask, .tm-input, .tm-propose, .tm-msg.ai, .tm-msg.you, .tm-pill, .tm-zoom, .tm-kindmenu) {
   border: 1px solid rgba(255, 255, 255, 0.85); box-shadow: inset 0 1px 0 #FFFFFF, 0 8px 24px rgba(0, 0, 0, 0.08); }
 /* card states on glass: the glass rule above is more specific than the base states, so each one is restated here */
-.tm.look-v3 .tm-card.dragging { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px rgba(26, 111, 230, 0.45), 0 18px 32px rgba(0, 0, 0, 0.14); }
-.tm.look-v3 .tm-card.lit { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 3px var(--accent), 0 10px 24px rgba(26, 111, 230, 0.25); }
-.tm.look-v3 .tm-card.tail { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px var(--edge), 0 10px 24px rgba(0, 0, 0, 0.12); }
-.tm.look-v3 .tm-card.is-pickable { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px rgba(26, 111, 230, 0.55), 0 8px 20px rgba(26, 111, 230, 0.14); }
-.tm.look-v3 .tm-card.is-picked { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 3px var(--accent), 0 10px 24px rgba(26, 111, 230, 0.28); }
+.tm.look-v3 .tm-card.dragging { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px rgba(26, 111, 230, 0.45), 0 0 26px rgba(0, 0, 0, 0.19); }
+.tm.look-v3 .tm-card.lit { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 3px var(--accent), 0 0 18px rgba(26, 111, 230, 0.30); }
+.tm.look-v3 .tm-card.tail { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px var(--edge), 0 0 18px rgba(0, 0, 0, 0.17); }
+.tm.look-v3 .tm-card.is-pickable { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px rgba(26, 111, 230, 0.55), 0 0 16px rgba(26, 111, 230, 0.19); }
+.tm.look-v3 .tm-card.is-picked { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 3px var(--accent), 0 0 18px rgba(26, 111, 230, 0.33); }
 .tm.look-v3 .tm-card.pickable:hover { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 3px var(--accent), 0 0 20px rgba(26, 111, 230, 0.45); }
-.tm.look-v3 .tm-card.stacked, .tm.look-v3 .tm-card.stacked.sel { box-shadow: 6px 6px 0 -2px rgba(255, 255, 255, 0.6), 6px 6px 0 0 rgba(255, 255, 255, 0.95), 7px 9px 14px rgba(0, 0, 0, 0.07), 0 8px 24px rgba(0, 0, 0, 0.08); }
+.tm.look-v3 .tm-card.stacked, .tm.look-v3 .tm-card.stacked.sel { box-shadow: 6px 6px 0 -2px rgba(255, 255, 255, 0.6), 6px 6px 0 0 rgba(255, 255, 255, 0.95), 6px 6px 14px rgba(0, 0, 0, 0.07), 0 0 18px rgba(0, 0, 0, 0.13); }
 /* the ghost (where the next card will land during the guided walk): a dashed outline, no fill */
 .tm.look-v3 .tm-card.ghost { border: 1.5px dashed rgba(26, 111, 230, 0.5); background: rgba(255, 255, 255, 0.25); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
