@@ -41,7 +41,7 @@ export function storyOrder<T extends SC>(facts: T[]): T[] {
 }
 
 // the loop's cards in the order the loop runs (the first loop found), starting anywhere
-function ringOrder(edges: SE[]): string[] {
+export function ringOrder(edges: SE[]): string[] {
   const cyc = loops(edges)[0]
   if (!cyc) return []
   const ring = edges.filter((e) => cyc.includes(e.id))

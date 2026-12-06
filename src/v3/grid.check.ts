@@ -1,0 +1,55 @@
+// node src/v3/grid.check.ts
+import assert from 'node:assert/strict'
+import { CARDS, demoLines } from './demo.ts'
+import { cellOf, grid, touch, type Cell } from './grid.ts'
+import { sizeOf } from './size.ts'
+
+// touch
+assert.equal(touch({ c: 0, r: 0, w: 1, h: 1 }, { c: 1, r: 0, w: 1, h: 1 }), 'side')
+assert.equal(touch({ c: 0, r: 0, w: 1, h: 1 }, { c: 1, r: 1, w: 1, h: 1 }), 'corner')
+assert.equal(touch({ c: 0, r: 0, w: 1, h: 1 }, { c: 2, r: 0, w: 1, h: 1 }), null)
+assert.equal(touch({ c: 0, r: 0, w: 2, h: 1 }, { c: 1, r: 0, w: 1, h: 1 }), null) // overlapping is not touching
+assert.equal(touch({ c: 0, r: 1, w: 2, h: 2 }, { c: 1, r: 0, w: 1, h: 1 }), 'side')
+assert.deepEqual(cellOf({ x: 252, y: -504, w: 504, h: 252 }), { c: 1, r: -2, w: 2, h: 1 })
+assert.equal(cellOf({ x: 10, y: 0, w: 252, h: 252 }), null)
+
+// the demo story (keys as ids; from = the script step, so the order said is kept)
+const cards = CARDS.map((c) => ({ id: c.key, text: c.text, kind: c.kind, from: c.step, at: c.at }))
+const edges = demoLines(cards).map((l, i) => ({ id: `e${i}`, ...l }))
+const sz = (c: { text: string; kind?: (typeof cards)[number]['kind']; side?: unknown }) => sizeOf(c, 'v2')
+const g = grid(cards, edges, sz)
+const cell = (id: string): Cell => cellOf({ ...g.pos[id], ...sz(cards.find((c) => c.id === id)!) })!
+
+// every card on the grid, none overlapping
+for (const c of cards) assert.ok(cell(c.id), `${c.id} on the grid`)
+for (const a of cards) for (const b of cards) if (a.id < b.id) assert.ok(touch(cell(a.id), cell(b.id)) !== null || !overlapsAny(cell(a.id), cell(b.id)), `${a.id} / ${b.id} overlap`)
+function overlapsAny(a: Cell, b: Cell) {
+  return a.c < b.c + b.w && b.c < a.c + a.w && a.r < b.r + b.h && b.r < a.r + a.h
+}
+
+// the spine: row 0, story order, no gaps
+const spine = ['A_mar', 'A_baby', 'A_asks', 'A_anna', 'A_talk', 'A_replay']
+spine.forEach((id, i) => assert.deepEqual([cell(id).c, cell(id).r], [i, 0], id))
+
+// the circle rests on "replaying" (col 5): I'm next on the left, the feeling on the right, the middle cell above the fact empty
+assert.deepEqual([cell('B_next').c, cell('B_next').r], [4, -1])
+assert.deepEqual([cell('C_chest').c, cell('C_chest').r], [6, -1])
+assert.deepEqual(g.ring, { cx: 5 * 252 + 126, cy: -126, r: 252, ids: ['A_replay', 'B_next', 'C_chest'] })
+const keptEmpty: Cell[] = [{ c: 5, r: -1, w: 1, h: 1 }, { c: 5, r: -2, w: 1, h: 1 }, { c: 4, r: -2, w: 1, h: 1 }, { c: 6, r: -2, w: 1, h: 1 }, { c: 6, r: 0, w: 1, h: 1 }]
+for (const k of keptEmpty) for (const c of cards) assert.ok(!overlapsAny(k, cell(c.id)), `${c.id} sits in the circle's room`)
+
+// thoughts above their facts; another way touching I'm next where there is room; the next step below "replaying", touching it
+assert.deepEqual([cell('B_cost').c, cell('B_cost').r], [1, -1])
+assert.deepEqual([cell('B_case').c, cell('B_case').r], [2, -1])
+assert.equal(touch(cell('DE_mar'), cell('B_next')), 'side')
+assert.equal(touch(cell('DE_bill'), cell('B_next')), 'corner')
+assert.ok(cell('DE_verdict').r < 0)
+assert.equal(touch(cell('NX'), cell('A_replay')), 'side')
+assert.ok(cell('NX').r > 0)
+// nothing but facts in row 0 inside the spine
+for (const c of cards) if (c.kind !== 'A') assert.ok(cell(c.id).r + cell(c.id).h <= 0 || cell(c.id).r > 0 || cell(c.id).c >= 6, `${c.id} in the spine row`)
+
+// no facts: one row
+const loose = grid([{ id: 'x', text: 'a thought', kind: 'B' }, { id: 'y', text: 'a feeling', kind: 'C' }], [], sz)
+assert.deepEqual([loose.pos.x, loose.pos.y], [{ x: 0, y: 0 }, { x: 252, y: 0 }])
+console.log('grid ok')
