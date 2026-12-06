@@ -92,10 +92,10 @@
 .tm.look-v3 { --edge: #1C1C1E; --line: rgba(0, 0, 0, 0.1); --mid: #4A4F57; --soft: #6E737B;
   --accent: #1A6FE6; --glass: rgba(255, 255, 255, 0.4); --paper: rgba(255, 255, 255, 0.6); --blur: 18px;
   --tag-grey: #E6E7E9; --tag-another: #FFC56B; --tag-next: #D4F28A; /* one step lighter than Figma: the glow at the bottom of the card carries the colour (Tyler 2026-12-06) */
-  /* the clouds are fixed to the screen (.tm is position: fixed) and sit behind the middle, where a fitted map lands, so the glass has colour to bend (Tyler 2026-12-06; Figma had them in the bottom corners) */
+  /* the clouds are fixed to the screen: .tm is position: fixed, the canvas moves inside it (Figma Ellipse 79/80 centres). Tried them behind the middle of the map: too busy (Tyler 2026-12-06) */
   background:
-    radial-gradient(44vw 50vh at 30% 64%, #E9F9CA 0%, rgba(233, 249, 202, 0.6) 45%, rgba(233, 249, 202, 0) 100%),
-    radial-gradient(48vw 56vh at 72% 46%, #D1EAFF 0%, rgba(209, 234, 255, 0.6) 45%, rgba(209, 234, 255, 0) 100%),
+    radial-gradient(38vw 46vh at 30% 108%, #E9F9CA 0%, rgba(233, 249, 202, 0.6) 45%, rgba(233, 249, 202, 0) 100%),
+    radial-gradient(46vw 60vh at 78% 118%, #D1EAFF 0%, rgba(209, 234, 255, 0.6) 45%, rgba(209, 234, 255, 0) 100%),
     #FFFFFF; }
 .tm.look-v3 .tm-card { --glass-pad-top: 58px; padding: calc(var(--glass-pad-top) + 1px) 23px 23px; border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 18px;
   background: var(--glass); -webkit-backdrop-filter: blur(6px) saturate(1.6); backdrop-filter: blur(6px) saturate(1.6);
