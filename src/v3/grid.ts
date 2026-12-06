@@ -49,14 +49,14 @@ export const loose = (b: Box): Cell => {
 export const wantOf = (kind?: Kind) => (kind === 'NEXT' ? 1 : kind === 'DE' ? 0 : -1)
 // what a spot costs (lower is better): only a corner touching 3, the wrong side of the spine 4, covering row 0 2,
 // then half a point per row away from the spine and 0.3 per column away from the card it hangs from
-function cost(b: Cell, p: Cell, want: number, t: 'side' | 'corner' | null): number {
+function cost(b: Cell, p: Cell, want: number, t: 'side' | 'corner' | null, colW = 0.3): number {
   const mid = b.r + (b.h - 1) / 2
   const side = want || Math.sign(p.r + (p.h - 1) / 2) || -1
   const row0 = b.r <= 0 && b.r + b.h > 0
-  return (t === 'corner' ? 3 : 0) + (!row0 && Math.sign(mid) !== side ? 4 : 0) + (row0 ? 2 : 0) + Math.abs(mid) * 0.5 + Math.abs(b.c + b.w / 2 - (p.c + p.w / 2)) * 0.3
+  return (t === 'corner' ? 3 : 0) + (!row0 && Math.sign(mid) !== side ? 4 : 0) + (row0 ? 2 : 0) + Math.abs(mid) * 0.5 + Math.abs(b.c + b.w / 2 - (p.c + p.w / 2)) * colW
 }
 // the cheapest free spot for a card d cells big next to one of `near`: touching it if any spot is free, else the nearest free spot
-export function best(d: { w: number; h: number }, near: Cell[], want: number, free: (b: Cell) => boolean): Cell {
+export function best(d: { w: number; h: number }, near: Cell[], want: number, free: (b: Cell) => boolean, colW = 0.3): Cell {
   let pick: Cell | null = null
   let low = Infinity
   for (const p of near)
@@ -65,7 +65,7 @@ export function best(d: { w: number; h: number }, near: Cell[], want: number, fr
         const b = { c, r, ...d }
         const t = touch(b, p)
         if (!t || !free(b)) continue
-        const k = cost(b, p, want, t)
+        const k = cost(b, p, want, t, colW)
         if (k < low) [pick, low] = [b, k]
       }
   if (pick) return pick
@@ -75,7 +75,7 @@ export function best(d: { w: number; h: number }, near: Cell[], want: number, fr
       for (let c = p.c - d.w - g; c <= p.c + p.w + g; c++) {
         const b = { c, r, ...d }
         if (overlaps(b, p) || !free(b)) continue
-        const k = cost(b, p, want, null)
+        const k = cost(b, p, want, null, colW)
         if (k < low) [pick, low] = [b, k]
       }
     if (pick) return pick
@@ -181,8 +181,16 @@ export function grid(cards: GC[], edges: GE[], sizeOf: (c: GC) => Size): Spine {
     .map((x) => x.c)
   for (const c of rest) {
     anchor[c.id] = anchorOf(c)
-    const near = [...new Set(nbrs(c.id))].filter((id) => at[id]).map((id) => at[id])
-    const k = best(dim(c.id), near.length ? near : [at[anchor[c.id]]], wantOf(c.kind), free)
+    let near = [...new Set(nbrs(c.id))].filter((id) => at[id]).map((id) => at[id])
+    // another way (not a side comment) goes below the spine, in its card's column, stacking down (Tyler 2026-12-06: "往下排", not squeezed in above):
+    // it hangs from the spine cell under each card it answers, and from the other ways already placed for the same card
+    const below = c.kind === 'DE' && !c.side
+    if (below) {
+      const of = new Set(nbrs(c.id))
+      const sibs = rest.filter((x) => x.kind === 'DE' && !x.side && at[x.id] && nbrs(x.id).some((n) => of.has(n))).map((x) => at[x.id])
+      near = [...near.map((p) => (p.r + p.h <= 0 ? { c: p.c, r: 0, w: 1, h: 1 } : p)), ...sibs]
+    }
+    const k = best(dim(c.id), near.length ? near : [at[anchor[c.id]]], below ? 1 : c.side ? -1 : wantOf(c.kind), free, below ? 1 : 0.3)
     at[c.id] = k
     side[c.id] = k.r < 0 ? 'up' : c.kind === 'NEXT' ? 'next' : 'down'
   }

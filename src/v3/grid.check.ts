@@ -43,9 +43,11 @@ for (const k of keptEmpty) for (const c of cards) assert.ok(!overlapsAny(k, cell
 // thoughts above their facts; another way touching I'm next where there is room; the next step below "replaying", touching it
 assert.deepEqual([cell('B_cost').c, cell('B_cost').r], [1, -1])
 assert.deepEqual([cell('B_case').c, cell('B_case').r], [2, -1])
-assert.equal(touch(cell('DE_mar'), cell('B_next')), 'side')
-assert.equal(touch(cell('DE_bill'), cell('B_next')), 'corner')
-assert.ok(cell('DE_verdict').r < 0)
+// another way goes below the spine, under the talk (the fact under I'm next), stacking down (Tyler: 往下排)
+assert.deepEqual([cell('DE_mar').c, cell('DE_mar').r], [4, 1])
+assert.equal(touch(cell('DE_bill'), cell('DE_mar')), 'side')
+assert.equal(touch(cell('DE_verdict'), cell('DE_mar')), 'side')
+for (const k of ['DE_mar', 'DE_bill', 'DE_verdict']) assert.ok(cell(k).r > 0, `${k} below the spine`)
 assert.equal(touch(cell('NX'), cell('A_replay')), 'side')
 assert.ok(cell('NX').r > 0)
 // nothing but facts in row 0 inside the spine
@@ -59,10 +61,10 @@ const boxes = cards.map((c) => ({ ...c, ...g.pos[c.id], ...sz(c) }))
 const loopIds = new Set(edges.filter((e) => g.loop.has(e.id)).map((e) => e.id))
 const hs = heads(boxes, edges, loopIds)
 const head = (from: string, to: string) => hs.find((h) => h.edge === edges.find((e) => e.from === from && e.to === to)?.id)
-assert.equal(hs.length, 11) // 7 joined touching pairs + 4 spine seams not already a line (anna-talk is line e7); verdict does not touch I'm next
+assert.equal(hs.length, 9) // 5 joined touching pairs (thoughts on their facts, anna→talk, replaying→next step) + 4 spine seams; another way is below the spine, so no head from I'm next
 assert.deepEqual(head('A_talk', 'B_next'), { id: head('A_talk', 'B_next')!.id, edge: head('A_talk', 'B_next')!.edge, x: 4.5 * 315, y: 0, angle: -90 }) // up, in the seam between the talk and I'm next
 assert.equal(head('A_anna', 'A_talk')!.angle, 0)
-assert.equal(head('B_next', 'DE_bill')!.angle, -135) // corner to corner, up and left
+assert.equal(head('B_next', 'DE_bill'), undefined) // another way sits below the spine, away from its thought: no head
 assert.equal(head('A_replay', 'NX')!.angle, 90)
 assert.equal(head('A_mar', 'B_next'), undefined) // far apart: no head, no line (Tyler)
 assert.ok(hs.some((h) => h.id === 'spine-A_mar-A_baby' && h.angle === 0 && h.x === 315 && h.y === 157.5))

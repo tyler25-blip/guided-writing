@@ -1290,7 +1290,9 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   const gap = gaps[0]
   const open = openLoop !== null ? groups[openLoop] : undefined
   // look=v2: a head between every two touching joined cards (no lines but the loop's)
-  const v2Heads = LOOK === 'v2' ? heads(shown.map((c) => ({ ...c, ...sizeOf(c) })), live, inLoop) : []
+  // (the loop's lines: on a loop now, or marked as on the circle when the map was laid out — during the walk the circle is not closed yet)
+  const v2Loop = new Set([...inLoop, ...s.edges.filter((e) => e.loop).map((e) => e.id)])
+  const v2Heads = LOOK === 'v2' ? heads(shown.map((c) => ({ ...c, ...sizeOf(c) })), live, v2Loop) : []
 
   return (
     <main
@@ -1325,7 +1327,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             ))}
           </defs>
           {live.map((x) => {
-            if (LOOK === 'v2' && !inLoop.has(x.id) && !x.cut) return null // look=v2: no lines but the loop's (the rest are heads)
+            if (LOOK === 'v2' && !v2Loop.has(x.id) && !x.cut) return null // look=v2: no lines but the loop's (the rest are heads)
             const loop = inLoop.has(x.id)
             const cut = walk && walk.step === walk.st.pick ? walk.plan.options.find((o) => o.edge === x.id) : undefined // the walk asks where to break it: a line of the circle can be clicked
             const click = cut ? () => breakAt(cut.edge, cut.kind) : !ro && !walk ? () => (loop && !s.risk ? (setOpenLoop(null), setLineMenu(null), setBreaking(x.id)) : (setBreaking(null), setLineMenu(lineMenu === x.id ? null : x.id))) : undefined
