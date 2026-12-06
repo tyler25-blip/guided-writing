@@ -1,8 +1,11 @@
 // Thought map v2 (/map): chat (separate what happened / what you told yourself / what you felt, name the feeling, see it another way)
 // → cards laid out on a canvas → connect them yourself → a summary built from your own cards. Greyscale on purpose.
 // The AI calls go through brain.ts (checked there). If there is no key or no answer passes, the stubs below stand in.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { isCrisis } from '../triggers.ts'
+import { keepLook, LOOK } from './look.ts'
+import { GlassDefs, glassStyle } from './Glass.tsx'
+import { CHROMIUM } from './glass.ts'
 import { DevPanel } from './dev.tsx'
 import { loops } from './graph.ts'
 import { afterNaming, demoBreak, demoComment, DEMO_CUSTOM, DEMO_OUTCOME, demoNewKind, demoSide, demoState, demoLines, demoMade, demoNotes, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
@@ -10,8 +13,10 @@ import { ExplainPanel } from './ExplainPanel.tsx'
 import { ask, askClose, askOther, askVia, askWhere, candidates, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
 import { arrange, lay, makeCards } from './build.ts'
 const laySpine = arrange // MapApp has its own `arrange` (the loose cards)
-import { cardSize } from './size.ts'
+import { CELL, sizeOf } from './size.ts'
+import { CardShape, sizeClass } from './Shape.tsx'
 import { curve, routes, spine, type Box } from './spine.ts'
+import { grid, heads, nextTo, ringRoom, snap } from './grid.ts'
 import { answerCard, checkFor, DAY, dueSteps, icsFor, markAsked, snooze, type Check } from './checkin.ts'
 import { cleanCustom, draftCard, keepCard, MAX_ABOUT, MAX_NAME, PERSONAS, personaName, sideLabel, type Comment, type Custom, type Persona, type Preset, type SideMeta } from './side.ts'
 import { ai, getKey, hasServer, NEED_KEY, setDemo, setKey } from './link.ts'
@@ -20,6 +25,10 @@ import { getConsent, newSid, saveConsent, upload, type Consent } from './cloud.t
 import { file as fileMap, open as openOld, readHistory, writeHistory } from './history.ts'
 import { ConsentModal, HistoryPanel, SharePanel } from './Study.tsx'
 import './map.css'
+import './looks.css'
+
+// the looks only: zoomed out past this, a card shows just its first words, big enough to read (base unchanged)
+const FAR = LOOK === 'base' ? 0 : 0.6
 
 type Src = 'you' | 'ai' | 'side' // 'ai' only exists in older saved maps; 'side' = a side comment the person invited (Part 2), never their own words
 type Step = { when: string; will: string } // a Next step card: "When {when}, I will {will}."
@@ -55,7 +64,7 @@ type Entry = Log extends infer L ? (L extends Log ? Omit<L, 'at'> : never) : nev
 const logIt = (set: Set, e: Entry) => set((p) => ({ ...p, log: [...(p.log ?? []), { ...e, at: Date.now() } as Log] }))
 
 // a card's width follows its text (size.ts); its height is measured once drawn
-const wOf = (c: { text: string; kind?: Kind }) => cardSize(c.text, c.kind).w
+const wOf = (c: { text: string; kind?: Kind; side?: unknown }) => sizeOf(c).w
 // the guided walk's question box: docked on the right only when the board is at least this wide; the picking box's height when docked at the bottom
 const WIDE = 1100
 const PICK_H = 300
@@ -172,7 +181,7 @@ export function arrangeLoose(st: State, size: { w: number; h: number }): State |
   const rows = new Map<string, number>()
   for (const c of loose) rows.set(c.kind ?? 'A', Math.min(rows.get(c.kind ?? 'A') ?? Infinity, pos[c.id].y))
   const areas = [...(fixed.length ? (st.areas ?? []) : []), ...[...rows].map(([k, y]) => ({ name: LABEL[k as Kind], x: ox - LBL + 16, y }))]
-  const boxes = [...cards.map((c) => ({ x: c.x, y: c.y, ...cardSize(c.text, c.kind) })), ...areas.map((a) => ({ x: a.x, y: a.y, w: 0, h: 0 }))]
+  const boxes = [...cards.map((c) => ({ x: c.x, y: c.y, ...sizeOf(c) })), ...areas.map((a) => ({ x: a.x, y: a.y, w: 0, h: 0 }))]
   return { ...st, cards, areas, piles: cards.some((c) => c.pile) ? st.piles : undefined, view: { ...fitView(boxes, size.w, size.h), n: Date.now() } }
 }
 
@@ -199,7 +208,7 @@ export default function MapApp() {
   // a next step made anywhere (the chat's cards, the walk, a loop line, a kept side comment) gets its check-in date
   if (undated(s.cards)) setS((p) => ({ ...p, cards: dated(p.cards) })) // adjusting state while rendering, before anything is drawn
   useEffect(() => {
-    if (ENTER_DEMO) history.replaceState(null, '', location.pathname)
+    if (ENTER_DEMO) history.replaceState(null, '', location.pathname + keepLook(location.search))
   }, [])
   const [toast, setToast] = useState('')
   const [crisis, setCrisis] = useState(false)
@@ -234,13 +243,13 @@ export default function MapApp() {
       // the cards on the canvas are measured, the new one through an invisible copy with the same text and width
       const layer = document.querySelector('.tm-layer')
       const probe = Object.assign(document.createElement('div'), { className: 'tm-card tm3-card is-A' })
-      Object.assign(probe.style, { visibility: 'hidden', width: `${wOf(card)}px`, left: '-9999px', top: '0' })
+      Object.assign(probe.style, { visibility: 'hidden', width: `${wOf(card)}px`, ...(LOOK === 'v2' ? { height: `${sizeOf(card).h}px` } : {}), left: '-9999px', top: '0' })
       probe.innerHTML = `<span class="tm-text"></span><button class="tm-kind">${TAG.A}</button>`
       probe.firstElementChild!.textContent = card.text
       layer?.append(probe)
       const newH = layer ? probe.offsetHeight : undefined
       probe.remove()
-      const real = (cid: string) => (cid === card.id ? newH : document.querySelector<HTMLElement>(`[data-card="${cid}"]`)?.offsetHeight) || cardSize(st.cards.find((c) => c.id === cid)?.text ?? card.text, st.cards.find((c) => c.id === cid)?.kind ?? 'A').h
+      const real = (cid: string) => (cid === card.id ? newH : document.querySelector<HTMLElement>(`[data-card="${cid}"]`)?.offsetHeight) || sizeOf(st.cards.find((c) => c.id === cid) ?? card).h
       const next = laySpine({ ...st, cards: [...st.cards.map((c) => (c.id === id ? { ...c, check: { ...c.check!, answer: ans, note: note.trim(), done: now } } : c)), card], edges: [...st.edges, { id: uid(), from: id, to: card.id }] }, real)
       const boxes = next.cards.map((c) => ({ x: c.x, y: c.y, w: wOf(c), h: real(c.id) }))
       const board = document.querySelector<HTMLElement>('.tm-board') // the canvas as it is now (the conversation pane and the demo panel take room)
@@ -401,7 +410,7 @@ export default function MapApp() {
   const onMap = plan && s.walk ? s.cards.filter((c) => c.side || plan.path.slice(0, s.walk!.step + 1).includes(c.id)) : s.cards
   const finish = () => (s.risk || s.cards.some((c) => c.kind === 'NEXT' && !c.side) ? end() : setAsking(true))
   return (
-    <div className={`tm${s.phase === 'map' ? (talk ? ' talk-open' : '') : ' solo'}${panel ? ' has-panel' : ''}`}>
+    <div className={`tm${LOOK === 'base' ? '' : ` look-${LOOK}`}${s.phase === 'map' ? (talk ? ' talk-open' : '') : ' solo'}${panel ? ' has-panel' : ''}`}>
       <aside className={`tm-left${talk || s.phase !== 'map' ? '' : ' shut'}`} aria-label="Conversation" style={s.phase === 'map' ? { width: paneW } : undefined}>
         <Chat s={s} set={set} risky={risky} onRisk={() => setCrisis(true)} say={say} ro={s.phase !== 'chat'} focus={focus} notice={s.phase === 'chat' && notice} />
         {s.phase === 'map' && <div className="tm-resize" role="separator" aria-orientation="vertical" aria-label="Drag to resize the conversation" onPointerDown={resize} />}
@@ -774,6 +783,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   const [openStack, setOpenStack] = useState<string | null>(null)
   const [openLoop, setOpenLoop] = useState<number | null>(null)
   const [over, setOver] = useState<string | null>(null) // the card under the pointer while they choose where the open line leads
+  const [hov, setHov] = useState<string | null>(null) // look=v2: the card under the pointer (its other way / its thought light up)
   const [beside, setBeside] = useState<{ id: string; side: 'l' | 'r' } | null>(null) // adding a card beside this one, on that side (during the guided walk)
   const [relaid, setRelaid] = useState(0) // the map was just laid out again: the cards glide to their places and the view follows
   const [breaking, setBreaking] = useState<string | null>(null) // the loop line the person clicked to write a step for
@@ -854,7 +864,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   const moreHelp = () => walkTo({ step: walk!.step, hint: 2, added: walk!.added, via })
   const closedAt = (how: 'tap' | 'new' | 'offered', to: string) => guess && logIt(set, { t: 'close', level: hint, how, from: guess.from, to, guess: guess.to })
   // heights for laying out: the real one once a card has been drawn, a guess before
-  const hLay = (id: string) => h[id] ?? (find(id) ? cardSize(find(id)!.text, find(id)!.kind).h : 90)
+  const hLay = (id: string) => h[id] ?? (find(id) ? sizeOf(find(id)!).h : 90)
   // the circle is closed: the map is laid out again on the spine, and the walk goes on to where to break it
   const closed = (st: State): State => {
     const next = arrange(st, hLay)
@@ -965,6 +975,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   }
   const partner = pairOf(holding)
   const hOf = hLay
+  // look=v2: the square round the circle; cards added or dropped later keep clear of it
+  const ringKeep = LOOK === 'v2' ? ringRoom(grid(s.cards, s.edges, sizeOf).ring) : []
   // card heights for edge geometry
   useLayoutEffect(() => {
     const next: Record<string, number> = {}
@@ -1047,7 +1059,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
       }
       if (drag.kind === 'move' && moved.current) {
         const p = pt(e)
-        moveTo(drag.id, p.x - drag.dx, p.y - drag.dy)
+        const to = LOOK === 'v2' ? snap(s.cards.filter((c) => c.id !== drag.id).map(boxOf), p.x - drag.dx, p.y - drag.dy, sizeOf(card(drag.id)), ringKeep) : { x: p.x - drag.dx, y: p.y - drag.dy }
+        moveTo(drag.id, to.x, to.y)
         if (partner && under.includes(partner)) stack(drag.id, partner) // only the lit partner takes a stack
       }
       setDrag(null)
@@ -1092,8 +1105,14 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   // the arrowhead's outer point, in canvas units (markerUnits userSpaceOnUse: every head the same size, whatever the line): the chevron M 0 1 L 7 4 L 0 7
   // stroked 1.5 wide with a mitred join reaches 0.75 / sin(atan(3/7)) past its vertex (7, 4). That point sits on the line's end, so the tip lands on the card's edge
   const ARROW_TIP = 7 + (0.75 * Math.sqrt(58)) / 3
+  const ARROW_K = LOOK === 'v2' ? 4.5 : 1 // look=v2 draws thick white lines: a bigger head, same tip-on-the-edge maths (refX is in the marker's own units)
+  // look=v2's head is the Figma rounded triangle (Polygon 17, 30×27 on the 2× canvas), drawn 6 × 5.4 marker units (15 × 13.5 px at ARROW_K 2.5), tip at x 7.
+  // refX sits 1.4 units behind the tip: the thick line stops 3.5 px short, so it never pokes out of the rounded point, and the point still touches the card
+  const V2_HEAD = 'M12.5308 1.5C13.6855 -0.499998 16.5722 -0.500001 17.7269 1.5L29.8513 22.5C31.006 24.5 29.5626 27 27.2532 27H3.00448C0.695077 27 -0.748302 24.5 0.406399 22.5L12.5308 1.5Z'
   // every line is a soft curve between the two cards as they lie now (spine.ts `curve`), worked out at each render
   const boxOf = (c: Card): Box => ({ x: c.x, y: c.y, w: wOf(c), h: hOf(c.id) })
+  // look=v3: a link that runs past two or more cards on the spine is drawn faint, so the long rails don't cut the thoughts off their facts
+  const far = (x: Edge) => Math.abs(center(card(x.from)).x - center(card(x.to)).x) > 2 * CELL
   const live = s.edges.filter((x) => find(x.from) && find(x.to) && visible(x))
   // how the lines run (spine.ts `routes`): straight arrows along the spine, the loop as arcs of its circle (known from every line, even one
   // the walk has not shown yet), every other line around the cards; recomputed from where the cards lie now
@@ -1101,7 +1120,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   const R = routes(
     shown.map((c) => ({ ...c, ...boxOf(c) })),
     live,
-    { ringEdges: s.edges.filter((e) => shownSet.has(e.from) && shownSet.has(e.to)), anchor: spine(s.cards, s.edges, (c) => cardSize(c.text, c.kind)).anchor },
+    { ringEdges: s.edges.filter((e) => shownSet.has(e.from) && shownSet.has(e.to)), anchor: spine(s.cards, s.edges, sizeOf).anchor },
   )
   const pathOf = (x: Edge) => R.lines[x.id]?.d ?? curve(boxOf(card(x.from)), boxOf(card(x.to)))
   // the middle of a line, for the popovers and hints that sit on it
@@ -1173,7 +1192,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     const m = mid(edge)
     const c = nextCard(when, will, 0, 0)
     const src = find(edge.from) ?? { x: m.x, y: m.y, id: '' }
-    const at = spotFor(src.x, src.y, h[edge.from] ?? 90, c.text)
+    const at = LOOK === 'v2' && find(edge.from) ? nextTo(shown.map(boxOf), boxOf(find(edge.from)!), sizeOf(c), 'NEXT', ringKeep) : spotFor(src.x, src.y, h[edge.from] ?? 90, c.text)
     c.x = at.x
     c.y = at.y
     logIt(set, { t: 'break', edge: edge.id, question: g.question, example: `${g.when_example} / ${g.will_example}`, card: c.id, what: c.step!.will, when: c.step!.when, where: '' })
@@ -1194,7 +1213,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     if ([fit, other].some((t) => risky(t, 'another way to see it'))) return setGuide(null)
     const text = [fit.trim().replace(/[.]+$/, ''), other.trim()].filter(Boolean).join('. ')
     const id = uid()
-    const at = spotFor(b.x, b.y, h[b.id] ?? 90, text)
+    const at = LOOK === 'v2' ? nextTo(shown.map(boxOf), boxOf(b), sizeOf({ text, kind: 'DE' }), 'DE', ringKeep) : spotFor(b.x, b.y, h[b.id] ?? 90, text)
     const lid = uid()
     set((st) => ({ ...st, cards: [...st.cards, { id, text, src: 'you', kind: 'DE', x: at.x, y: at.y, stack: [], t: Date.now() }], edges: [...st.edges, { id: lid, from: b.id, to: id, t: Date.now() }] }))
     setGuide(null)
@@ -1250,9 +1269,10 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     logIt(set, { t: 'comment', persona: custom ? `own voice: ${custom.name}` : persona, on: on.text, fact: fact.text, text: r?.text, trap: r?.trap, failed: failed ?? undefined })
     if (failed) return setComment({ ...comment, step: 'error' })
     const c = r as Comment
-    const w = wOf({ text: c.text, kind: c.kind })
-    const dh = cardSize(c.text, c.kind).h + 70 // the tag, the "Noticed" line and Keep / Discard
-    const d = draftCard(c, { persona, ...(custom && { custom }), on: on.id, fact: fact.id }, sideSpot(on, w, dh))
+    const sz = sizeOf({ text: c.text, kind: c.kind, side: true })
+    const w = sz.w
+    const dh = LOOK === 'v2' ? sz.h : sz.h + 70 // the tag, the "Noticed" line and Keep / Discard (look=v2: they sit inside the fixed shape)
+    const d = draftCard(c, { persona, ...(custom && { custom }), on: on.id, fact: fact.id }, LOOK === 'v2' ? nextTo(shown.map(boxOf), boxOf(on), sz, c.kind, ringKeep) : sideSpot(on, w, dh))
     set((st) => ({ ...st, cards: [...st.cards, d], edges: [...st.edges, { id: uid(), from: on.id, to: d.id, by: 'ai' }] }))
     setComment(null)
     setSel(d.id)
@@ -1275,11 +1295,28 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     .sort((a, b) => b.t - a.t)
   const gap = gaps[0]
   const open = openLoop !== null ? groups[openLoop] : undefined
+  // look=v2: a head between every two touching joined cards (no lines but the loop's)
+  // (the loop's lines: on a loop now, or marked as on the circle when the map was laid out — during the walk the circle is not closed yet)
+  const v2Loop = new Set([...inLoop, ...s.edges.filter((e) => e.loop).map((e) => e.id)])
+  // look=v2: another way lies below the spine, away from the thought it answers; pointing at (or selecting) one lights up the other (Tyler 2026-12-06)
+  const v2Pair = (() => {
+    const f = LOOK === 'v2' ? find(hov ?? sel ?? '') : undefined
+    if (!f || f.side || !f.kind || !['B', 'C', 'DE'].includes(f.kind)) return new Set<string>()
+    const ok = (k?: Kind) => (f.kind === 'DE' ? k === 'B' || k === 'C' : k === 'DE')
+    const joined = s.edges.flatMap((e) => (e.from === f.id ? [e.to] : e.to === f.id ? [e.from] : []))
+    return new Set<string>(joined.filter((id) => {
+      const x = find(id)
+      return !!x && !x.side && ok(x.kind)
+    }))
+  })()
+  const v2Heads = LOOK === 'v2' ? heads(shown.map((c) => ({ ...c, ...sizeOf(c) })), live, v2Loop) : []
 
   return (
     <main
       className={`tm-board${ro ? ' ro' : ''}${pan ? ' panning' : ''}`}
       ref={board}
+      // the board clips its overflow; focusing a card off-screen would still scroll it and shift the whole map (the looks only, base unchanged)
+      onScroll={LOOK !== 'base' ? (e) => ((e.currentTarget.scrollLeft = 0), (e.currentTarget.scrollTop = 0)) : undefined}
       onPointerDown={(e) => {
         if (e.target !== board.current) return
         setSel(null)
@@ -1293,27 +1330,30 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
         const p = pt(e)
         const id = uid()
         added.current.add(id)
-        set((st) => ({ ...st, cards: [...st.cards, { id, text: '', src: 'you', x: p.x - wOf({ text: '' }) / 2, y: p.y - 20, stack: [], t: Date.now() }] }))
+        const at = LOOK === 'v2' ? snap(s.cards.map(boxOf), p.x - wOf({ text: '' }) / 2, p.y - 20, sizeOf({ text: '' }), ringKeep) : { x: p.x - wOf({ text: '' }) / 2, y: p.y - 20 }
+        set((st) => ({ ...st, cards: [...st.cards, { id, text: '', src: 'you', x: at.x, y: at.y, stack: [], t: Date.now() }] }))
         setEditCard(id)
       }}
     >
-      <div className={`tm-layer${relaid ? ' relaid' : ''}`} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
+      {LOOK === 'v3' && CHROMIUM && <GlassDefs sizes={shown.filter((c) => c.kind !== 'A').map((c) => ({ w: wOf(c), h: hOf(c.id) }))} />}
+      <div className={`tm-layer${relaid ? ' relaid' : ''}${FAR && view.z < FAR ? ' far' : ''}`} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})`, ...(FAR ? { '--z': view.z } : {}) } as CSSProperties}>
         <svg className="tm3-lines" width="6000" height="6000" viewBox="-2000 -2000 6000 6000">
           <defs>
             {(['', '-loop'] as const).map((k) => (
-              <marker key={k} id={`tm3-arrow${k}`} className={`tm3-arrow${k}`} viewBox="0 0 8 8" refX={ARROW_TIP} refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto" overflow="visible">
-                <path d="M 0 1 L 7 4 L 0 7" fill="none" strokeWidth="1.5" strokeLinejoin="miter" />
+              <marker key={k} id={`tm3-arrow${k}`} className={`tm3-arrow${k}`} viewBox="0 0 8 8" refX={LOOK === 'v2' ? 5.6 : ARROW_TIP} refY="4" markerWidth={8 * ARROW_K} markerHeight={8 * ARROW_K} color={LOOK === 'v2' ? '#FFFFFF' : undefined} markerUnits="userSpaceOnUse" orient="auto" overflow="visible">
+                {LOOK === 'v2' ? <path d={V2_HEAD} transform="translate(7 0.97) rotate(90) scale(0.2)" fill="currentColor" /> : <path d="M 0 1 L 7 4 L 0 7" fill="none" strokeWidth="1.5" strokeLinejoin="miter" />}
               </marker>
             ))}
           </defs>
           {live.map((x) => {
+            if (LOOK === 'v2' && !v2Loop.has(x.id) && !x.cut) return null // look=v2: no lines but the loop's (the rest are heads)
             const loop = inLoop.has(x.id)
             const cut = walk && walk.step === walk.st.pick ? walk.plan.options.find((o) => o.edge === x.id) : undefined // the walk asks where to break it: a line of the circle can be clicked
             const click = cut ? () => breakAt(cut.edge, cut.kind) : !ro && !walk ? () => (loop && !s.risk ? (setOpenLoop(null), setLineMenu(null), setBreaking(x.id)) : (setBreaking(null), setLineMenu(lineMenu === x.id ? null : x.id))) : undefined
             const d = pathOf(x)
             return (
               <g key={x.id} className={`tm3-edge${click ? ' can-click' : ''}`} onClick={click}>
-                <path className={'tm3-line' + (loop ? ' is-loop' : '') + (x.by === 'ai' ? ' is-waiting' : '') + (x.cut ? ' is-cut' : '')} d={d} markerEnd={`url(#tm3-arrow${loop ? '-loop' : ''})`} />
+                <path className={'tm3-line' + (loop ? ' is-loop' : '') + (x.by === 'ai' ? ' is-waiting' : '') + (x.cut ? ' is-cut' : '') + (LOOK === 'v3' && !loop && far(x) ? ' is-far' : '')} d={d} markerEnd={`url(#tm3-arrow${loop ? '-loop' : ''})`} />
                 {click && (
                   <path className="tm3-hit" d={d}>
                     <title>{cut ? cut.label : loop ? 'Write one thing you could do here' : x.by === 'ai' ? 'Drawn for you. Click to keep or remove it' : 'Click to remove this line'}</title>
@@ -1323,10 +1363,13 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             )
           })}
           {R.spine
-            .filter((x) => !x.edge)
+            .filter((x) => !x.edge && LOOK !== 'v2')
             .map((x) => (
               <path key={x.id} className="tm3-line is-spine" d={x.d} markerEnd="url(#tm3-arrow)" />
             ))}
+          {v2Heads.map((hd) => (
+            <path key={hd.id} className={`tm3-head${hd.edge && s.edges.find((e) => e.id === hd.edge)?.by === 'ai' ? ' is-waiting' : ''}`} d={V2_HEAD} transform={`translate(${hd.x} ${hd.y}) rotate(${hd.angle + 90}) scale(0.9) translate(-15.13 -13.5)`} />
+          ))}
           {openLines.map((o) => (
             <path key={o.key} className="tm3-line is-open" d={o.d} markerEnd={o.key === 'via' ? 'url(#tm3-arrow)' : undefined} />
           ))}
@@ -1395,13 +1438,16 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             const c = find(walk.plan.path[walk.step])!
             return <button key={side} className={`tm-side ${side}`} style={{ left: c.x + (side === 'r' ? wOf(c) : 0), top: c.y + hOf(c.id) / 2 }} aria-label="Add a card beside this one" title="Add a card beside this one" onClick={() => setBeside({ id: c.id, side })} />
           })}
-        {shown.map((c) => (
+        {shown.map((c) => {
+          const ghost = !!walk && ((walk.step < walk.plan.path.length && c.id === walk.plan.path[walk.step]) || (walk.step === walk.st.rest && c.kind === other))
+          const box = { w: wOf(c), h: LOOK === 'v2' ? sizeOf(c).h : hOf(c.id) }
+          return (
           <div
             key={c.id}
             data-card={c.id}
             ref={(el) => void (el ? refs.current.set(c.id, el) : refs.current.delete(c.id))}
-            className={`tm-card tm3-card is-${c.kind ?? 'none'}${walk && ((walk.step < walk.plan.path.length && c.id === walk.plan.path[walk.step]) || (walk.step === walk.st.rest && c.kind === other)) ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${picking && (comment!.on === c.id || comment!.fact === c.id) ? ' is-picked' : ''}`}
-            style={{ left: c.x, top: c.y, width: wOf(c) }}
+            className={`tm-card tm3-card is-${c.kind ?? 'none'}${ghost ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${picking && (comment!.on === c.id || comment!.fact === c.id) ? ' is-picked' : ''}${LOOK === 'v2' ? ' ' + sizeClass(box.w, box.h) : ''}${v2Pair.has(c.id) ? ' is-pair' : ''}`}
+            style={{ left: c.x, top: c.y, width: box.w, ...(LOOK === 'v2' ? { height: box.h } : {}), ...(LOOK === 'v3' && CHROMIUM && c.kind !== 'A' && !ghost ? glassStyle(box.w, box.h) : {}) }}
             onPointerDown={(e) => {
               if (editCard === c.id || (e.target as HTMLElement).closest('button,input')) return
               if (picking) return pickCard(c)
@@ -1414,11 +1460,12 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
               setKindMenu(null)
               setDrag({ kind: 'move', id: c.id, dx: p.x - c.x, dy: p.y - c.y })
             }}
-            onPointerEnter={() => choosing && setOver(c.id)}
-            onPointerLeave={() => setOver((o) => (o === c.id ? null : o))}
+            onPointerEnter={() => (choosing && setOver(c.id), LOOK === 'v2' && setHov(c.id))}
+            onPointerLeave={() => (setOver((o) => (o === c.id ? null : o)), LOOK === 'v2' && setHov((o) => (o === c.id ? null : o)))}
             onClick={() => !picking && choosing && !moved.current && (setOver(null), linkTo(c.id))}
             onDoubleClick={() => !ro && !choosing && !picking && !c.side && setEditCard(c.id)}
           >
+            {LOOK === 'v2' && <CardShape kind={c.kind} w={box.w} h={box.h} ghost={ghost} />}
             {editCard === c.id ? (
               <textarea
                 autoFocus
@@ -1437,6 +1484,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             ) : (
               <span className="tm-text">{c.text}</span>
             )}
+            {FAR && <span className="tm-far" aria-hidden="true">{c.text}</span>}
             {c.side && (
               <>
                 <span className="tm3-sidetag">{sideLabel(c.side.persona, c.side.custom)}</span>
@@ -1518,7 +1566,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
                 />
               ))}
           </div>
-        ))}
+          )})}
 
         {guide && find(guide.id) && !ro && <Guide at={guide} add={(a, b) => addDE(find(guide.id)!, a, b)} cancel={() => setGuide(null)} />}
       </div>
