@@ -5,7 +5,8 @@ import type { Msg, Notes, State } from './MapApp.tsx'
 import { arrange, lay, makeCards } from './build.ts'
 import type { Kind } from './place.ts'
 import { draftCard, keepCard, type Comment, type Custom, type Persona } from './side.ts'
-import { cardSize } from './size.ts'
+import { cardSize, sizeOf } from './size.ts'
+import { grid, nextTo, ringRoom } from './grid.ts'
 import { LOOK } from './look.ts'
 import { walkPlan, type Why } from './walk.ts'
 
@@ -200,8 +201,10 @@ function withSide(st: State): State {
   const c = DEMO_COMMENTS[DEMO_SIDE_PERSONA]
   const { w, h } = cardSize(c.text, c.kind, LOOK, true)
   const ow = cardSize(on.text, on.kind).w
-  // straight above the thought, clear of the circle's arcs (the side tag and the "Noticed" line add about 50 px)
-  const at = { x: on.x + ow / 2 - w / 2, y: Math.min(...st.cards.map((x) => x.y)) - h - 50 - 120 }
+  // look=v2: touching the thought where there is room, clear of the circle; otherwise straight above the thought, clear of the circle's arcs
+  const at = LOOK === 'v2'
+    ? nextTo(st.cards.map((x) => ({ x: x.x, y: x.y, ...sizeOf(x) })), { x: on.x, y: on.y, ...sizeOf(on) }, { w, h }, c.kind, ringRoom(grid(st.cards, st.edges, (x) => sizeOf(x)).ring))
+    : { x: on.x + ow / 2 - w / 2, y: Math.min(...st.cards.map((x) => x.y)) - h - 50 - 120 }
   const card = { ...keepCard(draftCard(c, { persona: DEMO_SIDE_PERSONA, on: on.id, fact: fact.id }, at)), t: 0 }
   return { ...st, cards: [...st.cards, card], edges: [...st.edges, { id: `side-${card.id}`, from: on.id, to: card.id }] }
 }

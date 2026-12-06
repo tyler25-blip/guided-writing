@@ -1,6 +1,8 @@
 // Turning the person's words into cards and putting them on the canvas (plain code, no AI). Shared by the layout step and the demo's jump buttons.
 import type { Card, Edge, Msg, State } from './MapApp.tsx'
 import { fitView, namesFor, personIdx, pilesLayout, type Kind } from './place.ts'
+import { grid } from './grid.ts'
+import { LOOK, type Look } from './look.ts'
 import { sizeOf } from './size.ts'
 import { spine } from './spine.ts'
 
@@ -22,12 +24,13 @@ export function makeCards(msgs: Msg[], got: { text: string; kind: string; from: 
 type Laid = Pick<State, 'cards' | 'edges' | 'areas' | 'piles' | 'view'>
 // Put the cards on the fact spine (spine.ts). The lines are drawn at render time from the cards' boxes (spine.ts `curve`); a line on the circle is marked.
 // hOf: the cards' real heights once they have been drawn.
-export function arrange<T extends Pick<State, 'cards' | 'edges'>>(st: T, hOf?: (id: string) => number): T {
+// look=v2: the grid (grid.ts) instead; every card's size is fixed by its cells, so hOf is not used.
+export function arrange<T extends Pick<State, 'cards' | 'edges'>>(st: T, hOf?: (id: string) => number, look: Look = LOOK): T {
   const size = (c: { id: string; text: string; kind?: Kind; side?: unknown }) => {
-    const s = sizeOf(c)
-    return hOf ? { w: s.w, h: hOf(c.id) } : s
+    const s = sizeOf(c, look)
+    return hOf && look !== 'v2' ? { w: s.w, h: hOf(c.id) } : s
   }
-  const sp = spine(st.cards, st.edges, size)
+  const sp = look === 'v2' ? grid(st.cards, st.edges, size) : spine(st.cards, st.edges, size)
   const cards = st.cards.map((c) => ({ ...c, ...sp.pos[c.id], pile: undefined }))
   const edges = st.edges.map((e) => ({ ...e, loop: sp.loop.has(e.id) || undefined }))
   return { ...st, cards, edges }

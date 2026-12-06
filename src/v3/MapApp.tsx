@@ -16,6 +16,7 @@ const laySpine = arrange // MapApp has its own `arrange` (the loose cards)
 import { sizeOf } from './size.ts'
 import { CardShape, sizeClass } from './Shape.tsx'
 import { curve, routes, spine, type Box } from './spine.ts'
+import { grid, heads, nextTo, ringRoom, snap } from './grid.ts'
 import { answerCard, checkFor, DAY, dueSteps, icsFor, markAsked, snooze, type Check } from './checkin.ts'
 import { cleanCustom, draftCard, keepCard, MAX_ABOUT, MAX_NAME, PERSONAS, personaName, sideLabel, type Comment, type Custom, type Persona, type Preset, type SideMeta } from './side.ts'
 import { ai, getKey, hasServer, NEED_KEY, setDemo, setKey } from './link.ts'
@@ -970,6 +971,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   }
   const partner = pairOf(holding)
   const hOf = hLay
+  // look=v2: the square round the circle; cards added or dropped later keep clear of it
+  const ringKeep = LOOK === 'v2' ? ringRoom(grid(s.cards, s.edges, sizeOf).ring) : []
   // card heights for edge geometry
   useLayoutEffect(() => {
     const next: Record<string, number> = {}
@@ -1052,7 +1055,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
       }
       if (drag.kind === 'move' && moved.current) {
         const p = pt(e)
-        moveTo(drag.id, p.x - drag.dx, p.y - drag.dy)
+        const to = LOOK === 'v2' ? snap(s.cards.filter((c) => c.id !== drag.id).map(boxOf), p.x - drag.dx, p.y - drag.dy, sizeOf(card(drag.id)), ringKeep) : { x: p.x - drag.dx, y: p.y - drag.dy }
+        moveTo(drag.id, to.x, to.y)
         if (partner && under.includes(partner)) stack(drag.id, partner) // only the lit partner takes a stack
       }
       setDrag(null)
@@ -1182,7 +1186,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     const m = mid(edge)
     const c = nextCard(when, will, 0, 0)
     const src = find(edge.from) ?? { x: m.x, y: m.y, id: '' }
-    const at = spotFor(src.x, src.y, h[edge.from] ?? 90, c.text)
+    const at = LOOK === 'v2' && find(edge.from) ? nextTo(shown.map(boxOf), boxOf(find(edge.from)!), sizeOf(c), 'NEXT', ringKeep) : spotFor(src.x, src.y, h[edge.from] ?? 90, c.text)
     c.x = at.x
     c.y = at.y
     logIt(set, { t: 'break', edge: edge.id, question: g.question, example: `${g.when_example} / ${g.will_example}`, card: c.id, what: c.step!.will, when: c.step!.when, where: '' })
@@ -1203,7 +1207,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     if ([fit, other].some((t) => risky(t, 'another way to see it'))) return setGuide(null)
     const text = [fit.trim().replace(/[.]+$/, ''), other.trim()].filter(Boolean).join('. ')
     const id = uid()
-    const at = spotFor(b.x, b.y, h[b.id] ?? 90, text)
+    const at = LOOK === 'v2' ? nextTo(shown.map(boxOf), boxOf(b), sizeOf({ text, kind: 'DE' }), 'DE', ringKeep) : spotFor(b.x, b.y, h[b.id] ?? 90, text)
     const lid = uid()
     set((st) => ({ ...st, cards: [...st.cards, { id, text, src: 'you', kind: 'DE', x: at.x, y: at.y, stack: [], t: Date.now() }], edges: [...st.edges, { id: lid, from: b.id, to: id, t: Date.now() }] }))
     setGuide(null)
@@ -1262,7 +1266,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     const sz = sizeOf({ text: c.text, kind: c.kind, side: true })
     const w = sz.w
     const dh = LOOK === 'v2' ? sz.h : sz.h + 70 // the tag, the "Noticed" line and Keep / Discard (look=v2: they sit inside the fixed shape)
-    const d = draftCard(c, { persona, ...(custom && { custom }), on: on.id, fact: fact.id }, sideSpot(on, w, dh))
+    const d = draftCard(c, { persona, ...(custom && { custom }), on: on.id, fact: fact.id }, LOOK === 'v2' ? nextTo(shown.map(boxOf), boxOf(on), sz, c.kind, ringKeep) : sideSpot(on, w, dh))
     set((st) => ({ ...st, cards: [...st.cards, d], edges: [...st.edges, { id: uid(), from: on.id, to: d.id, by: 'ai' }] }))
     setComment(null)
     setSel(d.id)
@@ -1285,6 +1289,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     .sort((a, b) => b.t - a.t)
   const gap = gaps[0]
   const open = openLoop !== null ? groups[openLoop] : undefined
+  // look=v2: a head between every two touching joined cards (no lines but the loop's)
+  const v2Heads = LOOK === 'v2' ? heads(shown.map((c) => ({ ...c, ...sizeOf(c) })), live, inLoop) : []
 
   return (
     <main
@@ -1303,7 +1309,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
         const p = pt(e)
         const id = uid()
         added.current.add(id)
-        set((st) => ({ ...st, cards: [...st.cards, { id, text: '', src: 'you', x: p.x - wOf({ text: '' }) / 2, y: p.y - 20, stack: [], t: Date.now() }] }))
+        const at = LOOK === 'v2' ? snap(s.cards.map(boxOf), p.x - wOf({ text: '' }) / 2, p.y - 20, sizeOf({ text: '' }), ringKeep) : { x: p.x - wOf({ text: '' }) / 2, y: p.y - 20 }
+        set((st) => ({ ...st, cards: [...st.cards, { id, text: '', src: 'you', x: at.x, y: at.y, stack: [], t: Date.now() }] }))
         setEditCard(id)
       }}
     >
@@ -1318,6 +1325,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             ))}
           </defs>
           {live.map((x) => {
+            if (LOOK === 'v2' && !inLoop.has(x.id) && !x.cut) return null // look=v2: no lines but the loop's (the rest are heads)
             const loop = inLoop.has(x.id)
             const cut = walk && walk.step === walk.st.pick ? walk.plan.options.find((o) => o.edge === x.id) : undefined // the walk asks where to break it: a line of the circle can be clicked
             const click = cut ? () => breakAt(cut.edge, cut.kind) : !ro && !walk ? () => (loop && !s.risk ? (setOpenLoop(null), setLineMenu(null), setBreaking(x.id)) : (setBreaking(null), setLineMenu(lineMenu === x.id ? null : x.id))) : undefined
@@ -1334,10 +1342,13 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             )
           })}
           {R.spine
-            .filter((x) => !x.edge)
+            .filter((x) => !x.edge && LOOK !== 'v2')
             .map((x) => (
               <path key={x.id} className="tm3-line is-spine" d={x.d} markerEnd="url(#tm3-arrow)" />
             ))}
+          {v2Heads.map((hd) => (
+            <path key={hd.id} className={`tm3-head${hd.edge && s.edges.find((e) => e.id === hd.edge)?.by === 'ai' ? ' is-waiting' : ''}`} d={V2_HEAD} transform={`translate(${hd.x} ${hd.y}) rotate(${hd.angle + 90}) scale(0.9) translate(-15.13 -13.5)`} />
+          ))}
           {openLines.map((o) => (
             <path key={o.key} className="tm3-line is-open" d={o.d} markerEnd={o.key === 'via' ? 'url(#tm3-arrow)' : undefined} />
           ))}

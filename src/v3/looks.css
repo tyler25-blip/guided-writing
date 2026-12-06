@@ -58,7 +58,9 @@
 
 /* ---------- look=v2: thick white lines, big filled heads, dark panels ---------- */
 .tm.look-v2 .tm3-line { stroke: #FFFFFF; stroke-opacity: 1; stroke-width: 4; }
-.tm.look-v2 .tm3-line.is-waiting { stroke-dasharray: 10 12; stroke-opacity: 0.7; }
+.tm.look-v2 .tm3-line.is-waiting { stroke-opacity: 0.5; } /* no dashed "AI waiting" lines in v2: only the loop's lines remain, solid */
+.tm.look-v2 .tm3-head { fill: #FFFFFF; } /* the rounded triangle in the seam between two touching cards (Figma Polygon 17) */
+.tm.look-v2 .tm3-head.is-waiting { opacity: 0.45; }
 .tm.look-v2 .tm3-line.is-cut { opacity: 0.25; stroke-width: 2; stroke-dasharray: 6 10; }
 .tm.look-v2 .tm3-line.is-open { stroke: var(--accent); stroke-dasharray: 10 10; }
 .tm.look-v2 :is(.tm3-arrow, .tm3-arrow-loop) path { stroke: none; } /* a filled rounded triangle (Figma Polygon 17), no outline */

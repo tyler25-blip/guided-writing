@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict'
 import { CARDS, demoLines } from './demo.ts'
 import { cellOf, grid, heads, nextTo, ringRoom, snap, touch, type Cell } from './grid.ts'
+import { arrange } from './build.ts'
 import { sizeOf } from './size.ts'
+import { spine as spineOf } from './spine.ts'
 
 // touch
 assert.equal(touch({ c: 0, r: 0, w: 1, h: 1 }, { c: 1, r: 0, w: 1, h: 1 }), 'side')
@@ -80,4 +82,14 @@ assert.deepEqual(ringRoom(undefined), [])
 assert.deepEqual(snap(boxes, 7 * 252 + 30, -2 * 252 - 40, { w: 252, h: 252 }), { x: 7 * 252, y: -2 * 252 })
 const s2 = snap(boxes, 0, 0, { w: 252, h: 252 }) // on "March": the nearest free cell
 assert.ok(!cards.some((c) => overlapsAny(cell(c.id), cellOf({ ...s2, w: 252, h: 252 })!)))
+
+// arrange: look=v2 uses the grid; base and v3 still use the spine, exactly as before
+const st = { cards: cards.map((c) => ({ ...c, src: 'you' as const, x: 0, y: 0, stack: [] })), edges }
+const v2 = arrange(st, undefined, 'v2')
+for (const c of v2.cards) assert.deepEqual({ x: c.x, y: c.y }, g.pos[c.id])
+for (const look of ['base', 'v3'] as const) {
+  const lay = arrange(st, undefined, look)
+  const ref = spineOf(st.cards, st.edges, (c) => sizeOf(c, look))
+  for (const c of lay.cards) assert.deepEqual({ x: c.x, y: c.y }, ref.pos[c.id], `${look} ${c.id}`)
+}
 console.log('grid ok')
