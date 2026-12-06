@@ -12,7 +12,7 @@ assert.equal(touch({ c: 0, r: 0, w: 1, h: 1 }, { c: 1, r: 1, w: 1, h: 1 }), 'cor
 assert.equal(touch({ c: 0, r: 0, w: 1, h: 1 }, { c: 2, r: 0, w: 1, h: 1 }), null)
 assert.equal(touch({ c: 0, r: 0, w: 2, h: 1 }, { c: 1, r: 0, w: 1, h: 1 }), null) // overlapping is not touching
 assert.equal(touch({ c: 0, r: 1, w: 2, h: 2 }, { c: 1, r: 0, w: 1, h: 1 }), 'side')
-assert.deepEqual(cellOf({ x: 252, y: -504, w: 504, h: 252 }), { c: 1, r: -2, w: 2, h: 1 })
+assert.deepEqual(cellOf({ x: 315 + 63, y: -630 + 31.5, w: 504, h: 252 }), { c: 1, r: -2, w: 2, h: 1 })
 assert.equal(cellOf({ x: 10, y: 0, w: 252, h: 252 }), null)
 
 // the demo story (keys as ids; from = the script step, so the order said is kept)
@@ -36,7 +36,7 @@ spine.forEach((id, i) => assert.deepEqual([cell(id).c, cell(id).r], [i, 0], id))
 // the circle rests on "replaying" (col 5): I'm next on the left, the feeling on the right, the middle cell above the fact empty
 assert.deepEqual([cell('B_next').c, cell('B_next').r], [4, -1])
 assert.deepEqual([cell('C_chest').c, cell('C_chest').r], [6, -1])
-assert.deepEqual(g.ring, { cx: 5 * 252 + 126, cy: -126, r: 252, ids: ['A_replay', 'B_next', 'C_chest'] })
+assert.deepEqual(g.ring, { cx: 5 * 315 + 157.5, cy: -157.5, r: 315, ids: ['A_replay', 'B_next', 'C_chest'] })
 const keptEmpty: Cell[] = [{ c: 5, r: -1, w: 1, h: 1 }, { c: 5, r: -2, w: 1, h: 1 }, { c: 4, r: -2, w: 1, h: 1 }, { c: 6, r: -2, w: 1, h: 1 }, { c: 6, r: 0, w: 1, h: 1 }]
 for (const k of keptEmpty) for (const c of cards) assert.ok(!overlapsAny(k, cell(c.id)), `${c.id} sits in the circle's room`)
 
@@ -53,25 +53,25 @@ for (const c of cards) if (c.kind !== 'A') assert.ok(cell(c.id).r + cell(c.id).h
 
 // no facts: one row
 const loose = grid([{ id: 'x', text: 'a thought', kind: 'B' }, { id: 'y', text: 'a feeling', kind: 'C' }], [], sz)
-assert.deepEqual([loose.pos.x, loose.pos.y], [{ x: 0, y: 0 }, { x: 252, y: 0 }])
+assert.deepEqual([loose.pos.x, loose.pos.y], [{ x: 31.5, y: 31.5 }, { x: 346.5, y: 31.5 }]) // 252px cards in the middle of 315px cells
 // heads: the demo after the walk — every joined pair that touches, plus the spine; loop lines keep their arcs (no head)
 const boxes = cards.map((c) => ({ ...c, ...g.pos[c.id], ...sz(c) }))
 const loopIds = new Set(edges.filter((e) => g.loop.has(e.id)).map((e) => e.id))
 const hs = heads(boxes, edges, loopIds)
 const head = (from: string, to: string) => hs.find((h) => h.edge === edges.find((e) => e.from === from && e.to === to)?.id)
 assert.equal(hs.length, 11) // 7 joined touching pairs + 4 spine seams not already a line (anna-talk is line e7); verdict does not touch I'm next
-assert.deepEqual(head('A_talk', 'B_next'), { id: head('A_talk', 'B_next')!.id, edge: head('A_talk', 'B_next')!.edge, x: 4.5 * 252, y: 0, angle: -90 }) // up, in the seam between the talk and I'm next
+assert.deepEqual(head('A_talk', 'B_next'), { id: head('A_talk', 'B_next')!.id, edge: head('A_talk', 'B_next')!.edge, x: 4.5 * 315, y: 0, angle: -90 }) // up, in the seam between the talk and I'm next
 assert.equal(head('A_anna', 'A_talk')!.angle, 0)
 assert.equal(head('B_next', 'DE_bill')!.angle, -135) // corner to corner, up and left
 assert.equal(head('A_replay', 'NX')!.angle, 90)
 assert.equal(head('A_mar', 'B_next'), undefined) // far apart: no head, no line (Tyler)
-assert.ok(hs.some((h) => h.id === 'spine-A_mar-A_baby' && h.angle === 0 && h.x === 252 && h.y === 126))
+assert.ok(hs.some((h) => h.id === 'spine-A_mar-A_baby' && h.angle === 0 && h.x === 315 && h.y === 157.5))
 assert.ok(!hs.some((h) => h.edge && loopIds.has(h.edge)))
 assert.deepEqual(heads([{ id: 'p', text: 'x', kind: 'B', x: 3, y: 0, w: 252, h: 252 }, { id: 'q', text: 'y', kind: 'C', x: 255, y: 0, w: 252, h: 252 }], [{ id: 'e', from: 'p', to: 'q' }]), []) // off the grid: no head
 
 // nextTo: a card added later touches its card where there is room, never inside the circle's room
 const nb = nextTo(boxes, { ...g.pos.B_cost, w: 252, h: 252 }, { w: 252, h: 252 }, 'DE', ringRoom(g.ring))
-assert.deepEqual(nb, { x: 0, y: -252 }) // beside the thought, above "March" (cheaper than straight above: closer to the spine)
+assert.deepEqual(nb, { x: 31.5, y: -283.5 }) // beside the thought, above "March" (cheaper than straight above: closer to the spine)
 const side = nextTo(boxes, { ...g.pos.B_next, w: 252, h: 252 }, { w: 504, h: 252 }, 'DE', ringRoom(g.ring))
 const sc = cellOf({ ...side, w: 504, h: 252 })!
 for (const c of cards) assert.ok(!overlapsAny(sc, cell(c.id)))
@@ -79,7 +79,7 @@ for (const k of keptEmpty) assert.ok(!overlapsAny(sc, k))
 assert.deepEqual(ringRoom(undefined), [])
 
 // snap: the nearest free cell to a drop; an occupied cell sends it next door
-assert.deepEqual(snap(boxes, 7 * 252 + 30, -2 * 252 - 40, { w: 252, h: 252 }), { x: 7 * 252, y: -2 * 252 })
+assert.deepEqual(snap(boxes, 7 * 315 + 30, -2 * 315 - 40, { w: 252, h: 252 }), { x: 7 * 315 + 31.5, y: -2 * 315 + 31.5 })
 const s2 = snap(boxes, 0, 0, { w: 252, h: 252 }) // on "March": the nearest free cell
 assert.ok(!cards.some((c) => overlapsAny(cell(c.id), cellOf({ ...s2, w: 252, h: 252 })!)))
 

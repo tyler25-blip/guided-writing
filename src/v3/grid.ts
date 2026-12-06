@@ -1,4 +1,4 @@
-// look=v2 only (spec 2026-12-05-v3-looks-design.md §6, Tyler 2026-12-06): the cards lie on 252px cells, a nine-square grid that grows outward. Plain code, no AI.
+// look=v2 only (spec 2026-12-05-v3-looks-design.md §6, Tyler 2026-12-06): the cards lie on a grid of 315px cells (a 252px card in the middle of each: 80% of it, as in the Figma), a nine-square grid that grows outward. Plain code, no AI.
 //   the spine: the facts, one row (row 0), left to right in story time, side by side; inside the spine, row 0 is for facts only
 //   the circle: a loop of 3–4 cards with at most one fact rings the empty cell above that fact: the fact at the bottom, then left, (top,) right,
 //   in the order the loop runs. Its middle, its top (three cards) and the four corner cells round the middle stay empty, so the arcs show
@@ -15,6 +15,12 @@ type GE = { id: string; from: string; to: string }
 export type Cell = { c: number; r: number; w: number; h: number } // column, row, width, height, in cells
 const LATE = 1e9
 
+// the grid's pitch: a card (252px a cell) sits in the middle of a 315px cell, so it fills 80% of it and the cards breathe, like the Figma (Tyler 2026-12-06)
+export const PITCH = 315
+const P = PITCH
+// where a card d cells big and w × h px lies when it takes cell k: in the middle of its cells
+const inset = (n: number, px: number) => (n * P - px) / 2
+export const toPx = (k: Cell, s: Size) => ({ x: k.c * P + inset(k.w, s.w), y: k.r * P + inset(k.h, s.h) })
 export const dims = (s: Size) => ({ w: Math.max(1, Math.round(s.w / CELL)), h: Math.max(1, Math.round(s.h / CELL)) })
 export const overlaps = (a: Cell, b: Cell) => a.c < b.c + b.w && b.c < a.c + a.w && a.r < b.r + b.h && b.r < a.r + a.h
 // how two cells touch: 'side' (they share part of an edge), 'corner' (only a corner), else null (apart, or overlapping)
@@ -27,15 +33,16 @@ export function touch(a: Cell, b: Cell): 'side' | 'corner' | null {
 }
 // a card's box (px) as cells; null when it is not on the grid
 export function cellOf(b: Box): Cell | null {
-  const v = [b.x, b.y, b.w, b.h].map((n) => n / CELL)
+  const { w, h } = dims(b)
+  const v = [(b.x - inset(w, b.w)) / P, (b.y - inset(h, b.h)) / P]
   if (v.some((n) => Math.abs(n - Math.round(n)) > 0.01)) return null
-  const [c, r, w, h] = v.map(Math.round)
+  const [c, r] = v.map(Math.round)
   return { c, r, w, h }
 }
 // every cell a box (px) covers, even off the grid
 export const loose = (b: Box): Cell => {
-  const [c, r] = [Math.floor(b.x / CELL + 0.01), Math.floor(b.y / CELL + 0.01)]
-  return { c, r, w: Math.max(1, Math.ceil((b.x + b.w) / CELL - 0.01) - c), h: Math.max(1, Math.ceil((b.y + b.h) / CELL - 0.01) - r) }
+  const [c, r] = [Math.floor(b.x / P + 0.01), Math.floor(b.y / P + 0.01)]
+  return { c, r, w: Math.max(1, Math.ceil((b.x + b.w) / P - 0.01) - c), h: Math.max(1, Math.ceil((b.y + b.h) / P - 0.01) - r) }
 }
 
 // which side of the spine a card wants: -1 above (thoughts, feelings, side comments, no kind), 1 below (next steps), 0 the side of the card it touches (another way)
@@ -87,7 +94,7 @@ export function grid(cards: GC[], edges: GE[], sizeOf: (c: GC) => Size): Spine {
   let ring: Ring | undefined
   const keep: Cell[] = [] // cells no card may take: row 0 inside the spine, the circle's room
   const free = (b: Cell) => keep.every((k) => !overlaps(k, b)) && Object.values(at).every((k) => !overlaps(k, b))
-  const out = (): Spine => ({ pos: Object.fromEntries(Object.entries(at).map(([id, k]) => [id, { x: k.c * CELL, y: k.r * CELL }])), side, anchor, loop, ring })
+  const out = (): Spine => ({ pos: Object.fromEntries(Object.entries(at).map(([id, k]) => [id, toPx(k, sizeOf(byId.get(id)!))])), side, anchor, loop, ring })
 
   const facts = storyOrder(sorted.filter((c) => c.kind === 'A'))
   if (!facts.length) {
@@ -150,7 +157,7 @@ export function grid(cards: GC[], edges: GE[], sizeOf: (c: GC) => Size): Spine {
       keep.push({ c: h.c, r: cy, w: 1, h: 1 })
       if (order.length === 3) keep.push({ c: h.c, r: cy - 1, w: 1, h: 1 })
       for (const [dc, dr] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) keep.push({ c: h.c + dc, r: cy + dr, w: 1, h: 1 })
-      ring = { cx: h.c * CELL + CELL / 2, cy: cy * CELL + CELL / 2, r: CELL, ids: order }
+      ring = { cx: h.c * P + P / 2, cy: cy * P + P / 2, r: P, ids: order }
     }
   }
 
@@ -204,7 +211,7 @@ export function heads(cards: HC[], edges: GE[], skip: Set<string> = new Set()): 
     const oy = [Math.max(a.r, b.r), Math.min(a.r + a.h, b.r + b.h)]
     const [dx, dy] = [Math.sign(2 * b.c + b.w - 2 * a.c - a.w), Math.sign(2 * b.r + b.h - 2 * a.r - a.h)]
     const angle = ox[0] === ox[1] && oy[0] === oy[1] ? (Math.atan2(dy, dx) * 180) / Math.PI : ox[0] === ox[1] ? (dx > 0 ? 0 : 180) : dy > 0 ? 90 : -90
-    out.push({ id, edge, x: ((ox[0] + ox[1]) / 2) * CELL, y: ((oy[0] + oy[1]) / 2) * CELL, angle })
+    out.push({ id, edge, x: ((ox[0] + ox[1]) / 2) * P, y: ((oy[0] + oy[1]) / 2) * P, angle })
   }
   for (const e of edges) if (!skip.has(e.id)) add(e.id, e.from, e.to, e.id)
   const facts = storyOrder(cards.filter((c) => c.kind === 'A'))
@@ -219,14 +226,14 @@ export const ringRoom = (ring?: Ring): Box[] => (ring ? [{ x: ring.cx - ring.r, 
 export function nextTo(boxes: Box[], to: Box, size: Size, kind?: Kind, avoid: Box[] = []): { x: number; y: number } {
   const taken = [...boxes, ...avoid].map(loose)
   const k = best(dims(size), [loose(to)], wantOf(kind), (b) => taken.every((t) => !overlaps(t, b)))
-  return { x: k.c * CELL, y: k.r * CELL }
+  return toPx(k, size)
 }
 
 // the free cell nearest to where a card was dropped (its top-left at x, y)
 export function snap(boxes: Box[], x: number, y: number, size: Size, avoid: Box[] = []): { x: number; y: number } {
   const taken = [...boxes, ...avoid].map(loose)
   const d = dims(size)
-  const [c0, r0] = [Math.round(x / CELL), Math.round(y / CELL)]
+  const [c0, r0] = [Math.round((x - inset(d.w, size.w)) / P), Math.round((y - inset(d.h, size.h)) / P)]
   for (let g = 0; g < 40; g++) {
     let pick: Cell | null = null
     let low = Infinity
@@ -235,10 +242,11 @@ export function snap(boxes: Box[], x: number, y: number, size: Size, avoid: Box[
         if (Math.max(Math.abs(r - r0), Math.abs(c - c0)) !== g) continue
         const b = { c, r, ...d }
         if (taken.some((t) => overlaps(t, b))) continue
-        const k = Math.hypot(c * CELL - x, r * CELL - y)
+        const q = toPx(b, size)
+        const k = Math.hypot(q.x - x, q.y - y)
         if (k < low) [pick, low] = [b, k]
       }
-    if (pick) return { x: pick.c * CELL, y: pick.r * CELL }
+    if (pick) return toPx(pick, size)
   }
-  return { x: c0 * CELL, y: r0 * CELL }
+  return toPx({ c: c0, r: r0, ...d }, size)
 }
