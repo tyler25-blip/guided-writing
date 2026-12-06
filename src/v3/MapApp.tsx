@@ -780,6 +780,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   const [openStack, setOpenStack] = useState<string | null>(null)
   const [openLoop, setOpenLoop] = useState<number | null>(null)
   const [over, setOver] = useState<string | null>(null) // the card under the pointer while they choose where the open line leads
+  const [hov, setHov] = useState<string | null>(null) // look=v2: the card under the pointer (its other way / its thought light up)
   const [beside, setBeside] = useState<{ id: string; side: 'l' | 'r' } | null>(null) // adding a card beside this one, on that side (during the guided walk)
   const [relaid, setRelaid] = useState(0) // the map was just laid out again: the cards glide to their places and the view follows
   const [breaking, setBreaking] = useState<string | null>(null) // the loop line the person clicked to write a step for
@@ -1292,6 +1293,17 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   // look=v2: a head between every two touching joined cards (no lines but the loop's)
   // (the loop's lines: on a loop now, or marked as on the circle when the map was laid out — during the walk the circle is not closed yet)
   const v2Loop = new Set([...inLoop, ...s.edges.filter((e) => e.loop).map((e) => e.id)])
+  // look=v2: another way lies below the spine, away from the thought it answers; pointing at (or selecting) one lights up the other (Tyler 2026-12-06)
+  const v2Pair = (() => {
+    const f = LOOK === 'v2' ? find(hov ?? sel ?? '') : undefined
+    if (!f || f.side || !f.kind || !['B', 'C', 'DE'].includes(f.kind)) return new Set<string>()
+    const ok = (k?: Kind) => (f.kind === 'DE' ? k === 'B' || k === 'C' : k === 'DE')
+    const joined = s.edges.flatMap((e) => (e.from === f.id ? [e.to] : e.to === f.id ? [e.from] : []))
+    return new Set<string>(joined.filter((id) => {
+      const x = find(id)
+      return !!x && !x.side && ok(x.kind)
+    }))
+  })()
   const v2Heads = LOOK === 'v2' ? heads(shown.map((c) => ({ ...c, ...sizeOf(c) })), live, v2Loop) : []
 
   return (
@@ -1427,7 +1439,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             key={c.id}
             data-card={c.id}
             ref={(el) => void (el ? refs.current.set(c.id, el) : refs.current.delete(c.id))}
-            className={`tm-card tm3-card is-${c.kind ?? 'none'}${ghost ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${picking && (comment!.on === c.id || comment!.fact === c.id) ? ' is-picked' : ''}${LOOK === 'v2' ? ' ' + sizeClass(box.w, box.h) : ''}`}
+            className={`tm-card tm3-card is-${c.kind ?? 'none'}${ghost ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${picking && (comment!.on === c.id || comment!.fact === c.id) ? ' is-picked' : ''}${LOOK === 'v2' ? ' ' + sizeClass(box.w, box.h) : ''}${v2Pair.has(c.id) ? ' is-pair' : ''}`}
             style={{ left: c.x, top: c.y, width: box.w, ...(LOOK === 'v2' ? { height: box.h } : {}), ...(LOOK === 'v3' && CHROMIUM && c.kind !== 'A' && !ghost ? glassStyle(box.w, box.h) : {}) }}
             onPointerDown={(e) => {
               if (editCard === c.id || (e.target as HTMLElement).closest('button,input')) return
@@ -1441,8 +1453,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
               setKindMenu(null)
               setDrag({ kind: 'move', id: c.id, dx: p.x - c.x, dy: p.y - c.y })
             }}
-            onPointerEnter={() => choosing && setOver(c.id)}
-            onPointerLeave={() => setOver((o) => (o === c.id ? null : o))}
+            onPointerEnter={() => (choosing && setOver(c.id), LOOK === 'v2' && setHov(c.id))}
+            onPointerLeave={() => (setOver((o) => (o === c.id ? null : o)), LOOK === 'v2' && setHov((o) => (o === c.id ? null : o)))}
             onClick={() => !picking && choosing && !moved.current && (setOver(null), linkTo(c.id))}
             onDoubleClick={() => !ro && !choosing && !picking && !c.side && setEditCard(c.id)}
           >
