@@ -21,21 +21,22 @@
 .tm.look-v2 .tm-card.is-C .tm-shape-fill { fill: var(--k-C); }
 .tm.look-v2 .tm-card.is-DE .tm-shape-fill { fill: var(--k-DE); }
 .tm.look-v2 .tm-card.is-NEXT .tm-shape-fill { fill: var(--k-NEXT); }
-.tm.look-v2 .tm-card .tm-text, .tm.look-v2 .tm-card textarea { color: var(--on-card); font-size: 14px; line-height: 20px; }
-.tm.look-v2 .tm-card .tm-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; overflow-wrap: anywhere; }
-.tm.look-v2 .tm-card.is-C .tm-text { -webkit-line-clamp: 5; }
+.tm.look-v2 .tm-card .tm-text, .tm.look-v2 .tm-card textarea { color: var(--on-card); font-size: 16px; line-height: 22px; }
+.tm.look-v2 .tm-card .tm-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; overflow-wrap: anywhere; }
+.tm.look-v2 .tm-card.is-C .tm-text { -webkit-line-clamp: 4; }
 .tm.look-v2 .tm-card.is-NEXT .tm-text { -webkit-line-clamp: 12; }
-/* where the tag starts and how wide the sentence is (numbers from src/map/map.css) */
+/* how far in the tag and sentence start and how wide the sentence is (numbers from src/map/map.css); the group sits on the shape's vertical centre (Tyler 2026-12-06) */
+.tm.look-v2 .tm-card { justify-content: center; }
 /* events wear the notched square, thoughts the flower (spec 2026-12-06) */
-.tm.look-v2 .tm-card.is-B.s-1x1 { padding: 42px 0 0 50px; }
-.tm.look-v2 .tm-card.is-B.s-2x1 { padding: 75px 0 0 91px; }
-.tm.look-v2 .tm-card:is(.is-A, .is-none).s-1x1 { padding: 39px 0 0 43px; }
-.tm.look-v2 .tm-card:is(.is-A, .is-none).s-2x1 { padding: 41px 0 0 51px; }
-.tm.look-v2 .tm-card.is-C.s-1x1 { padding: 47px 0 0 49px; }
-.tm.look-v2 .tm-card.is-C.s-2x1 { padding: 46px 0 0 76px; }
-.tm.look-v2 .tm-card.is-DE.s-1x1 { padding: 46px 0 0 52px; }
-.tm.look-v2 .tm-card.is-DE.s-2x1 { padding: 52px 0 0 53px; }
-.tm.look-v2 .tm-card.is-NEXT { padding: 113px 0 0 106px; }
+.tm.look-v2 .tm-card.is-B.s-1x1 { padding: 0 0 0 50px; }
+.tm.look-v2 .tm-card.is-B.s-2x1 { padding: 0 0 0 91px; }
+.tm.look-v2 .tm-card:is(.is-A, .is-none).s-1x1 { padding: 0 0 0 43px; }
+.tm.look-v2 .tm-card:is(.is-A, .is-none).s-2x1 { padding: 0 0 0 51px; }
+.tm.look-v2 .tm-card.is-C.s-1x1 { padding: 0 0 0 49px; }
+.tm.look-v2 .tm-card.is-C.s-2x1 { padding: 0 0 0 76px; }
+.tm.look-v2 .tm-card.is-DE.s-1x1 { padding: 0 0 0 52px; }
+.tm.look-v2 .tm-card.is-DE.s-2x1 { padding: 0 0 0 53px; }
+.tm.look-v2 .tm-card.is-NEXT { padding: 0 0 0 106px; }
 .tm.look-v2 .tm-card.s-1x1 :is(.tm-text, textarea) { width: 159px; }
 .tm.look-v2 .tm-card.is-B.s-2x1 :is(.tm-text, textarea) { width: 329px; }
 .tm.look-v2 .tm-card:is(.is-A, .is-none).s-2x1 :is(.tm-text, textarea) { width: 411px; }
@@ -57,7 +58,7 @@
 .tm.look-v2 .tm-card.ghost > .tm-shape { visibility: visible; }
 
 /* ---------- look=v2: thick white lines, big filled heads, dark panels ---------- */
-.tm.look-v2 .tm3-line { stroke: #FFFFFF; stroke-opacity: 1; stroke-width: 4; }
+.tm.look-v2 .tm3-line { stroke: #FFFFFF; stroke-opacity: 1; stroke-width: 6; } /* as heavy as the heads in the seams (Tyler 2026-12-06) */
 .tm.look-v2 .tm3-line.is-waiting { stroke-opacity: 0.5; } /* no dashed "AI waiting" lines in v2: only the loop's lines remain, solid */
 .tm.look-v2 .tm3-head { fill: #FFFFFF; } /* the rounded triangle in the seam between two touching cards (Figma Polygon 17) */
 .tm.look-v2 .tm3-head.is-waiting { opacity: 0.45; }
@@ -89,12 +90,12 @@
 
 /* ---------- look=v3: white ground, two very blurred colour clouds, glass cards, one solid blue ---------- */
 .tm.look-v3 { --edge: #1C1C1E; --line: rgba(0, 0, 0, 0.1); --mid: #4A4F57; --soft: #6E737B;
-  --accent: #1A73EB; --glass: rgba(255, 255, 255, 0.4); --paper: rgba(255, 255, 255, 0.6); --blur: 18px;
-  --tag-grey: #E6E7E9; --tag-another: #F2A63B; --tag-next: #C3ED66;
-  /* the clouds are fixed to the screen: .tm is position: fixed, the canvas moves inside it (Figma Ellipse 79/80 centres) */
+  --accent: #1A6FE6; --glass: rgba(255, 255, 255, 0.4); --paper: rgba(255, 255, 255, 0.6); --blur: 18px;
+  --tag-grey: #E6E7E9; --tag-another: #FFC56B; --tag-next: #D4F28A; /* one step lighter than Figma: the glow at the bottom of the card carries the colour (Tyler 2026-12-06) */
+  /* the clouds are fixed to the screen (.tm is position: fixed) and sit behind the middle, where a fitted map lands, so the glass has colour to bend (Tyler 2026-12-06; Figma had them in the bottom corners) */
   background:
-    radial-gradient(38vw 46vh at 30% 108%, #E9F9CA 0%, rgba(233, 249, 202, 0.6) 45%, rgba(233, 249, 202, 0) 100%),
-    radial-gradient(46vw 60vh at 78% 118%, #D1EAFF 0%, rgba(209, 234, 255, 0.6) 45%, rgba(209, 234, 255, 0) 100%),
+    radial-gradient(44vw 50vh at 30% 64%, #E9F9CA 0%, rgba(233, 249, 202, 0.6) 45%, rgba(233, 249, 202, 0) 100%),
+    radial-gradient(48vw 56vh at 72% 46%, #D1EAFF 0%, rgba(209, 234, 255, 0.6) 45%, rgba(209, 234, 255, 0) 100%),
     #FFFFFF; }
 .tm.look-v3 .tm-card { --glass-pad-top: 58px; padding: calc(var(--glass-pad-top) + 1px) 23px 23px; border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 18px;
   background: var(--glass); -webkit-backdrop-filter: blur(6px) saturate(1.6); backdrop-filter: blur(6px) saturate(1.6);
@@ -118,26 +119,28 @@
   radial-gradient(70.5% 73% at 74.5% 114%, #E0F8AF 0%, rgba(224, 248, 175, 0.55) 45%, rgba(224, 248, 175, 0) 100%),
   var(--glass); }
 /* what happened: the one solid, saturated thing on the screen */
-.tm.look-v3 .tm-card.is-A { background: #1A73EB; border-color: #1A73EB; color: #FFFFFF; -webkit-backdrop-filter: none; backdrop-filter: none;
-  box-shadow: 0 10px 24px rgba(26, 115, 235, 0.28); }
+.tm.look-v3 .tm-card.is-A { background: #1A6FE6; border-color: #1A6FE6; color: #FFFFFF; -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: 0 10px 24px rgba(26, 111, 230, 0.28); }
 .tm.look-v3 .tm-card.is-A .tm-text, .tm.look-v3 .tm-card.is-A textarea { color: #FFFFFF; }
-.tm.look-v3 .tm-card.is-A .tm-kind, .tm.look-v3 .tm-card.is-A .tm-kind:disabled { background: transparent; color: #FFFFFF; border: 1px solid rgba(255, 255, 255, 0.85); }
-.tm.look-v3 .tm-card:is(:hover, .sel) { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px rgba(26, 115, 235, 0.45), 0 12px 28px rgba(0, 0, 0, 0.1); }
+.tm.look-v3 .tm-card.is-A .tm-kind, .tm.look-v3 .tm-card.is-A .tm-kind:disabled { background: rgba(255, 255, 255, 0.2); color: #FFFFFF; border: 0;
+  text-transform: none; letter-spacing: normal; font-size: 11px; } /* the same capsule as every other tag (Tyler 2026-12-06) */
+.tm.look-v3 .tm-card:is(:hover, .sel) { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px rgba(26, 111, 230, 0.45), 0 12px 28px rgba(0, 0, 0, 0.1); }
 .tm.look-v3 .tm3-line { stroke: var(--edge); stroke-opacity: 0.85; }
+.tm.look-v3 .tm3-line.is-far { stroke-opacity: 0.22; } /* a link that runs past two or more cards: a faint rail, so the thoughts stay with their facts */
 .tm.look-v3 :is(.tm3-arrow, .tm3-arrow-loop) path { stroke: var(--edge); stroke-opacity: 0.85; }
 .tm.look-v3:not(.solo) .tm-left { background: rgba(255, 255, 255, 0.45); }
 .tm.look-v3 :is(.tm-pop, .tm-guide, .tm-summary, .tm-ask, .tm-input, .tm-propose, .tm-msg.ai, .tm-msg.you, .tm-pill, .tm-zoom, .tm-kindmenu) {
   border: 1px solid rgba(255, 255, 255, 0.85); box-shadow: inset 0 1px 0 #FFFFFF, 0 8px 24px rgba(0, 0, 0, 0.08); }
 /* card states on glass: the glass rule above is more specific than the base states, so each one is restated here */
-.tm.look-v3 .tm-card.dragging { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px rgba(26, 115, 235, 0.45), 0 18px 32px rgba(0, 0, 0, 0.14); }
-.tm.look-v3 .tm-card.lit { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 3px var(--accent), 0 10px 24px rgba(26, 115, 235, 0.25); }
+.tm.look-v3 .tm-card.dragging { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px rgba(26, 111, 230, 0.45), 0 18px 32px rgba(0, 0, 0, 0.14); }
+.tm.look-v3 .tm-card.lit { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 3px var(--accent), 0 10px 24px rgba(26, 111, 230, 0.25); }
 .tm.look-v3 .tm-card.tail { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px var(--edge), 0 10px 24px rgba(0, 0, 0, 0.12); }
-.tm.look-v3 .tm-card.is-pickable { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px rgba(26, 115, 235, 0.55), 0 8px 20px rgba(26, 115, 235, 0.14); }
-.tm.look-v3 .tm-card.is-picked { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 3px var(--accent), 0 10px 24px rgba(26, 115, 235, 0.28); }
-.tm.look-v3 .tm-card.pickable:hover { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 3px var(--accent), 0 0 20px rgba(26, 115, 235, 0.45); }
+.tm.look-v3 .tm-card.is-pickable { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px rgba(26, 111, 230, 0.55), 0 8px 20px rgba(26, 111, 230, 0.14); }
+.tm.look-v3 .tm-card.is-picked { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 3px var(--accent), 0 10px 24px rgba(26, 111, 230, 0.28); }
+.tm.look-v3 .tm-card.pickable:hover { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 3px var(--accent), 0 0 20px rgba(26, 111, 230, 0.45); }
 .tm.look-v3 .tm-card.stacked, .tm.look-v3 .tm-card.stacked.sel { box-shadow: 6px 6px 0 -2px rgba(255, 255, 255, 0.6), 6px 6px 0 0 rgba(255, 255, 255, 0.95), 7px 9px 14px rgba(0, 0, 0, 0.07), 0 8px 24px rgba(0, 0, 0, 0.08); }
 /* the ghost (where the next card will land during the guided walk): a dashed outline, no fill */
-.tm.look-v3 .tm-card.ghost { border: 1.5px dashed rgba(26, 115, 235, 0.5); background: rgba(255, 255, 255, 0.25); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.tm.look-v3 .tm-card.ghost { border: 1.5px dashed rgba(26, 111, 230, 0.5); background: rgba(255, 255, 255, 0.25); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* a card still waiting for a yes (a draft side comment) or with no kind yet: the base look's dashed border, which the looks' own borders would otherwise override */
 .tm.look-v3 .tm-card.is-none { border-style: dashed; border-color: var(--ctl); }
@@ -145,3 +148,22 @@
 /* look=v2 has no border, so the same two cards get a paler, outlined shape (opacity on the whole group, so overlapping circles stay one shape) */
 .tm.look-v2 .tm-card:is(.is-draft, .is-none) .tm-shape-fill { opacity: 0.6; }
 .tm.look-v2 .tm-card:is(.is-draft, .is-none):not(:hover, .sel, .lit, .tail, .is-picked, .stacked) .tm-shape { filter: drop-shadow(0 0 1px var(--ring)) drop-shadow(0 0 1px var(--ring)); }
+
+/* ---------- look=v2: a side comment is a voice, not a card kind: a see-through shape, light text, no kind tag (Tyler 2026-12-06) ---------- */
+.tm.look-v2 .tm-card.is-side .tm-shape-fill { opacity: 0.22; }
+.tm.look-v2 .tm-card.is-side:not(.is-draft) .tm-shape { filter: drop-shadow(0 0 1px var(--k-DE)) drop-shadow(0 0 1px var(--k-DE)); }
+.tm.look-v2 .tm-card.is-side :is(.tm-text, .tm3-trap, .tm3-sidetag) { color: var(--ink); }
+.tm.look-v2 .tm-card.is-side .tm-kind { display: none; }
+
+/* ---------- both looks: legible small text ---------- */
+.tm:is(.look-v2, .look-v3) .tm-demotag { font-size: 11px; }
+
+/* ---------- both looks, zoomed out: each card shows its first words, big enough to read; the tag and the rest step back (the card keeps its size) ---------- */
+.tm:is(.look-v2, .look-v3) .tm-far { display: none; }
+.tm:is(.look-v2, .look-v3) .tm-layer.far .tm-far { position: absolute; left: 12%; right: 12%; top: 50%; transform: translateY(-50%); pointer-events: none;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+  font: 600 calc(15px / var(--z)) / 1.2 Geist, Inter, system-ui, sans-serif; color: var(--on-card, var(--ink)); }
+.tm:is(.look-v2, .look-v3) .tm-layer.far .tm-card > :not(.tm-far, .tm-shape) { visibility: hidden; }
+.tm.look-v3 .tm-layer.far .tm-card.is-A .tm-far { color: #FFFFFF; }
+.tm.look-v3 .tm-layer.far .tm-far { left: 16px; right: 16px; -webkit-line-clamp: 3; font-size: calc(12px / var(--z)); } /* v3 cards are narrower than a v2 cell */
+.tm.look-v2 .tm-layer.far .tm-card.is-side .tm-far { color: var(--ink); }

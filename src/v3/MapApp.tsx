@@ -1,7 +1,7 @@
 // Thought map v2 (/map): chat (separate what happened / what you told yourself / what you felt, name the feeling, see it another way)
 // → cards laid out on a canvas → connect them yourself → a summary built from your own cards. Greyscale on purpose.
 // The AI calls go through brain.ts (checked there). If there is no key or no answer passes, the stubs below stand in.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { isCrisis } from '../triggers.ts'
 import { keepLook, LOOK } from './look.ts'
 import { GlassDefs, glassStyle } from './Glass.tsx'
@@ -13,7 +13,7 @@ import { ExplainPanel } from './ExplainPanel.tsx'
 import { ask, askClose, askOther, askVia, askWhere, candidates, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
 import { arrange, lay, makeCards } from './build.ts'
 const laySpine = arrange // MapApp has its own `arrange` (the loose cards)
-import { sizeOf } from './size.ts'
+import { CELL, sizeOf } from './size.ts'
 import { CardShape, sizeClass } from './Shape.tsx'
 import { curve, routes, spine, type Box } from './spine.ts'
 import { grid, heads, nextTo, ringRoom, snap } from './grid.ts'
@@ -26,6 +26,9 @@ import { file as fileMap, open as openOld, readHistory, writeHistory } from './h
 import { ConsentModal, HistoryPanel, SharePanel } from './Study.tsx'
 import './map.css'
 import './looks.css'
+
+// the looks only: zoomed out past this, a card shows just its first words, big enough to read (base unchanged)
+const FAR = LOOK === 'base' ? 0 : 0.6
 
 type Src = 'you' | 'ai' | 'side' // 'ai' only exists in older saved maps; 'side' = a side comment the person invited (Part 2), never their own words
 type Step = { when: string; will: string } // a Next step card: "When {when}, I will {will}."
@@ -1102,12 +1105,14 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   // the arrowhead's outer point, in canvas units (markerUnits userSpaceOnUse: every head the same size, whatever the line): the chevron M 0 1 L 7 4 L 0 7
   // stroked 1.5 wide with a mitred join reaches 0.75 / sin(atan(3/7)) past its vertex (7, 4). That point sits on the line's end, so the tip lands on the card's edge
   const ARROW_TIP = 7 + (0.75 * Math.sqrt(58)) / 3
-  const ARROW_K = LOOK === 'v2' ? 2.5 : 1 // look=v2 draws thick white lines: a bigger head, same tip-on-the-edge maths (refX is in the marker's own units)
+  const ARROW_K = LOOK === 'v2' ? 4.5 : 1 // look=v2 draws thick white lines: a bigger head, same tip-on-the-edge maths (refX is in the marker's own units)
   // look=v2's head is the Figma rounded triangle (Polygon 17, 30×27 on the 2× canvas), drawn 6 × 5.4 marker units (15 × 13.5 px at ARROW_K 2.5), tip at x 7.
   // refX sits 1.4 units behind the tip: the thick line stops 3.5 px short, so it never pokes out of the rounded point, and the point still touches the card
   const V2_HEAD = 'M12.5308 1.5C13.6855 -0.499998 16.5722 -0.500001 17.7269 1.5L29.8513 22.5C31.006 24.5 29.5626 27 27.2532 27H3.00448C0.695077 27 -0.748302 24.5 0.406399 22.5L12.5308 1.5Z'
   // every line is a soft curve between the two cards as they lie now (spine.ts `curve`), worked out at each render
   const boxOf = (c: Card): Box => ({ x: c.x, y: c.y, w: wOf(c), h: hOf(c.id) })
+  // look=v3: a link that runs past two or more cards on the spine is drawn faint, so the long rails don't cut the thoughts off their facts
+  const far = (x: Edge) => Math.abs(center(card(x.from)).x - center(card(x.to)).x) > 2 * CELL
   const live = s.edges.filter((x) => find(x.from) && find(x.to) && visible(x))
   // how the lines run (spine.ts `routes`): straight arrows along the spine, the loop as arcs of its circle (known from every line, even one
   // the walk has not shown yet), every other line around the cards; recomputed from where the cards lie now
@@ -1310,6 +1315,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     <main
       className={`tm-board${ro ? ' ro' : ''}${pan ? ' panning' : ''}`}
       ref={board}
+      // the board clips its overflow; focusing a card off-screen would still scroll it and shift the whole map (the looks only, base unchanged)
+      onScroll={LOOK !== 'base' ? (e) => ((e.currentTarget.scrollLeft = 0), (e.currentTarget.scrollTop = 0)) : undefined}
       onPointerDown={(e) => {
         if (e.target !== board.current) return
         setSel(null)
@@ -1329,7 +1336,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
       }}
     >
       {LOOK === 'v3' && CHROMIUM && <GlassDefs sizes={shown.filter((c) => c.kind !== 'A').map((c) => ({ w: wOf(c), h: hOf(c.id) }))} />}
-      <div className={`tm-layer${relaid ? ' relaid' : ''}`} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
+      <div className={`tm-layer${relaid ? ' relaid' : ''}${FAR && view.z < FAR ? ' far' : ''}`} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})`, ...(FAR ? { '--z': view.z } : {}) } as CSSProperties}>
         <svg className="tm3-lines" width="6000" height="6000" viewBox="-2000 -2000 6000 6000">
           <defs>
             {(['', '-loop'] as const).map((k) => (
@@ -1346,7 +1353,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             const d = pathOf(x)
             return (
               <g key={x.id} className={`tm3-edge${click ? ' can-click' : ''}`} onClick={click}>
-                <path className={'tm3-line' + (loop ? ' is-loop' : '') + (x.by === 'ai' ? ' is-waiting' : '') + (x.cut ? ' is-cut' : '')} d={d} markerEnd={`url(#tm3-arrow${loop ? '-loop' : ''})`} />
+                <path className={'tm3-line' + (loop ? ' is-loop' : '') + (x.by === 'ai' ? ' is-waiting' : '') + (x.cut ? ' is-cut' : '') + (LOOK === 'v3' && !loop && far(x) ? ' is-far' : '')} d={d} markerEnd={`url(#tm3-arrow${loop ? '-loop' : ''})`} />
                 {click && (
                   <path className="tm3-hit" d={d}>
                     <title>{cut ? cut.label : loop ? 'Write one thing you could do here' : x.by === 'ai' ? 'Drawn for you. Click to keep or remove it' : 'Click to remove this line'}</title>
@@ -1477,6 +1484,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             ) : (
               <span className="tm-text">{c.text}</span>
             )}
+            {FAR && <span className="tm-far" aria-hidden="true">{c.text}</span>}
             {c.side && (
               <>
                 <span className="tm3-sidetag">{sideLabel(c.side.persona, c.side.custom)}</span>
