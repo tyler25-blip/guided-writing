@@ -1098,6 +1098,9 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   // stroked 1.5 wide with a mitred join reaches 0.75 / sin(atan(3/7)) past its vertex (7, 4). That point sits on the line's end, so the tip lands on the card's edge
   const ARROW_TIP = 7 + (0.75 * Math.sqrt(58)) / 3
   const ARROW_K = LOOK === 'v2' ? 2.5 : 1 // look=v2 draws thick white lines: a bigger head, same tip-on-the-edge maths (refX is in the marker's own units)
+  // look=v2's head is the Figma rounded triangle (Polygon 17, 30×27 on the 2× canvas), drawn 6 × 5.4 marker units (15 × 13.5 px at ARROW_K 2.5), tip at x 7.
+  // refX sits 1.4 units behind the tip: the thick line stops 3.5 px short, so it never pokes out of the rounded point, and the point still touches the card
+  const V2_HEAD = 'M12.5308 1.5C13.6855 -0.499998 16.5722 -0.500001 17.7269 1.5L29.8513 22.5C31.006 24.5 29.5626 27 27.2532 27H3.00448C0.695077 27 -0.748302 24.5 0.406399 22.5L12.5308 1.5Z'
   // every line is a soft curve between the two cards as they lie now (spine.ts `curve`), worked out at each render
   const boxOf = (c: Card): Box => ({ x: c.x, y: c.y, w: wOf(c), h: hOf(c.id) })
   const live = s.edges.filter((x) => find(x.from) && find(x.to) && visible(x))
@@ -1309,8 +1312,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
         <svg className="tm3-lines" width="6000" height="6000" viewBox="-2000 -2000 6000 6000">
           <defs>
             {(['', '-loop'] as const).map((k) => (
-              <marker key={k} id={`tm3-arrow${k}`} className={`tm3-arrow${k}`} viewBox="0 0 8 8" refX={ARROW_TIP} refY="4" markerWidth={8 * ARROW_K} markerHeight={8 * ARROW_K} color={LOOK === 'v2' ? '#FFFFFF' : undefined} markerUnits="userSpaceOnUse" orient="auto" overflow="visible">
-                <path d="M 0 1 L 7 4 L 0 7" fill={LOOK === 'v2' ? 'currentColor' : 'none'} strokeWidth="1.5" strokeLinejoin="miter" />
+              <marker key={k} id={`tm3-arrow${k}`} className={`tm3-arrow${k}`} viewBox="0 0 8 8" refX={LOOK === 'v2' ? 5.6 : ARROW_TIP} refY="4" markerWidth={8 * ARROW_K} markerHeight={8 * ARROW_K} color={LOOK === 'v2' ? '#FFFFFF' : undefined} markerUnits="userSpaceOnUse" orient="auto" overflow="visible">
+                {LOOK === 'v2' ? <path d={V2_HEAD} transform="translate(7 0.97) rotate(90) scale(0.2)" fill="currentColor" /> : <path d="M 0 1 L 7 4 L 0 7" fill="none" strokeWidth="1.5" strokeLinejoin="miter" />}
               </marker>
             ))}
           </defs>

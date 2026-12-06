@@ -59,7 +59,7 @@
 .tm.look-v2 .tm3-line.is-waiting { stroke-dasharray: 10 12; stroke-opacity: 0.7; }
 .tm.look-v2 .tm3-line.is-cut { opacity: 0.25; stroke-width: 2; stroke-dasharray: 6 10; }
 .tm.look-v2 .tm3-line.is-open { stroke: var(--accent); stroke-dasharray: 10 10; }
-.tm.look-v2 :is(.tm3-arrow, .tm3-arrow-loop) path { stroke: #FFFFFF; stroke-opacity: 1; }
+.tm.look-v2 :is(.tm3-arrow, .tm3-arrow-loop) path { stroke: none; } /* a filled rounded triangle (Figma Polygon 17), no outline */
 .tm.look-v2 .tm-loop { background: #FFFFFF; color: #0A0908; }
 .tm.look-v2 .tm-side { background: var(--bg); border-color: #FFFFFF; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.25); }
 .tm.look-v2 .tm-handle { background: var(--bg); border-color: #FFFFFF; }
@@ -85,8 +85,7 @@
 /* ---------- look=v3: white ground, two very blurred colour clouds, glass cards, one solid blue ---------- */
 .tm.look-v3 { --edge: #1C1C1E; --line: rgba(0, 0, 0, 0.1); --mid: #4A4F57; --soft: #6E737B;
   --accent: #1A73EB; --glass: rgba(255, 255, 255, 0.4); --paper: rgba(255, 255, 255, 0.6); --blur: 18px;
-  --tag-grey: #E6E7E9; --tag-another: #FFA200; --tag-next: #8CD45A;
-  --glow-another: rgba(255, 176, 92, 0.42); --glow-next: rgba(178, 226, 120, 0.5);
+  --tag-grey: #E6E7E9; --tag-another: #F2A63B; --tag-next: #C3ED66;
   /* the clouds are fixed to the screen: .tm is position: fixed, the canvas moves inside it (Figma Ellipse 79/80 centres) */
   background:
     radial-gradient(38vw 46vh at 30% 108%, #E9F9CA 0%, rgba(233, 249, 202, 0.6) 45%, rgba(233, 249, 202, 0) 100%),
@@ -102,8 +101,17 @@
 .tm.look-v3 .tm-card.is-DE .tm-kind { background: var(--tag-another); }
 .tm.look-v3 .tm-card.is-NEXT .tm-kind { background: var(--tag-next); }
 .tm.look-v3 .tm-card.is-B, .tm.look-v3 .tm-card.is-C { background: var(--glass); }
-.tm.look-v3 .tm-card.is-DE { background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 45%, var(--glow-another) 100%); }
-.tm.look-v3 .tm-card.is-NEXT { background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 45%, var(--glow-next) 100%); }
+/* Another way / Next step: not a band but two very blurred ellipses sitting low, partly outside the card, masked by it (Figma 433:250 / 433:251, 421×308 card:
+   Ellipse 81 at 24.8% / 102.4%, Ellipse 82 at 74.5% / 114%, both blurred σ 74.8). A soft radial gradient per ellipse, sized to the blurred extent, in % of the card,
+   so the light scales with each card; backgrounds clip to the rounded border box, so nothing (the kind menu) gets cut off */
+.tm.look-v3 .tm-card.is-DE { background:
+  radial-gradient(61% 70% at 24.8% 102.4%, #FFE6BC 0%, rgba(255, 230, 188, 0.55) 45%, rgba(255, 230, 188, 0) 100%),
+  radial-gradient(70.5% 73% at 74.5% 114%, rgba(255, 185, 93, 0.5) 0%, rgba(255, 185, 93, 0.27) 45%, rgba(255, 185, 93, 0) 100%),
+  var(--glass); }
+.tm.look-v3 .tm-card.is-NEXT { background:
+  radial-gradient(61% 70% at 24.8% 102.4%, #E9F8D1 0%, rgba(233, 248, 209, 0.55) 45%, rgba(233, 248, 209, 0) 100%),
+  radial-gradient(70.5% 73% at 74.5% 114%, #E0F8AF 0%, rgba(224, 248, 175, 0.55) 45%, rgba(224, 248, 175, 0) 100%),
+  var(--glass); }
 /* what happened: the one solid, saturated thing on the screen */
 .tm.look-v3 .tm-card.is-A { background: #1A73EB; border-color: #1A73EB; color: #FFFFFF; -webkit-backdrop-filter: none; backdrop-filter: none;
   box-shadow: 0 10px 24px rgba(26, 115, 235, 0.28); }
