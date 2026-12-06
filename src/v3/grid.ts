@@ -181,3 +181,64 @@ export function grid(cards: GC[], edges: GE[], sizeOf: (c: GC) => Size): Spine {
   }
   return out()
 }
+
+// ---- after the layout ---------------------------------------------------------------------------------------------------
+
+export type Head = { id: string; edge?: string; x: number; y: number; angle: number } // px; angle: where the point faces, degrees (0 right, 90 down)
+type HC = Box & { id: string; text: string; kind?: Kind; from?: number; at?: number; beside?: string }
+// a rounded triangle for every joined pair of cards that touch: at the middle of the seam they share (corner to corner: at the corner),
+// pointing from → to; and between neighbours on the spine, pointing right. skip: the loop's lines (they keep their arcs). One head per pair.
+export function heads(cards: HC[], edges: GE[], skip: Set<string> = new Set()): Head[] {
+  const k = new Map(cards.flatMap((c) => {
+    const x = cellOf(c)
+    return x ? [[c.id, x] as const] : []
+  }))
+  const out: Head[] = []
+  const done = new Set<string>()
+  const add = (id: string, from: string, to: string, edge?: string) => {
+    const [a, b] = [k.get(from), k.get(to)]
+    const pair = [from, to].sort().join(' ')
+    if (!a || !b || done.has(pair) || !touch(a, b)) return
+    done.add(pair)
+    const ox = [Math.max(a.c, b.c), Math.min(a.c + a.w, b.c + b.w)]
+    const oy = [Math.max(a.r, b.r), Math.min(a.r + a.h, b.r + b.h)]
+    const [dx, dy] = [Math.sign(2 * b.c + b.w - 2 * a.c - a.w), Math.sign(2 * b.r + b.h - 2 * a.r - a.h)]
+    const angle = ox[0] === ox[1] && oy[0] === oy[1] ? (Math.atan2(dy, dx) * 180) / Math.PI : ox[0] === ox[1] ? (dx > 0 ? 0 : 180) : dy > 0 ? 90 : -90
+    out.push({ id, edge, x: ((ox[0] + ox[1]) / 2) * CELL, y: ((oy[0] + oy[1]) / 2) * CELL, angle })
+  }
+  for (const e of edges) if (!skip.has(e.id)) add(e.id, e.from, e.to, e.id)
+  const facts = storyOrder(cards.filter((c) => c.kind === 'A'))
+  for (let i = 1; i < facts.length; i++) add(`spine-${facts[i - 1].id}-${facts[i].id}`, facts[i - 1].id, facts[i].id)
+  return out
+}
+
+// the square round the circle that cards added later keep clear of
+export const ringRoom = (ring?: Ring): Box[] => (ring ? [{ x: ring.cx - ring.r, y: ring.cy - ring.r, w: 2 * ring.r, h: 2 * ring.r }] : [])
+
+// a spot for one card added after the layout, joined to `to`: touching it where there is room, else the nearest free spot
+export function nextTo(boxes: Box[], to: Box, size: Size, kind?: Kind, avoid: Box[] = []): { x: number; y: number } {
+  const taken = [...boxes, ...avoid].map(loose)
+  const k = best(dims(size), [loose(to)], wantOf(kind), (b) => taken.every((t) => !overlaps(t, b)))
+  return { x: k.c * CELL, y: k.r * CELL }
+}
+
+// the free cell nearest to where a card was dropped (its top-left at x, y)
+export function snap(boxes: Box[], x: number, y: number, size: Size, avoid: Box[] = []): { x: number; y: number } {
+  const taken = [...boxes, ...avoid].map(loose)
+  const d = dims(size)
+  const [c0, r0] = [Math.round(x / CELL), Math.round(y / CELL)]
+  for (let g = 0; g < 40; g++) {
+    let pick: Cell | null = null
+    let low = Infinity
+    for (let r = r0 - g; r <= r0 + g; r++)
+      for (let c = c0 - g; c <= c0 + g; c++) {
+        if (Math.max(Math.abs(r - r0), Math.abs(c - c0)) !== g) continue
+        const b = { c, r, ...d }
+        if (taken.some((t) => overlaps(t, b))) continue
+        const k = Math.hypot(c * CELL - x, r * CELL - y)
+        if (k < low) [pick, low] = [b, k]
+      }
+    if (pick) return { x: pick.c * CELL, y: pick.r * CELL }
+  }
+  return { x: c0 * CELL, y: r0 * CELL }
+}
