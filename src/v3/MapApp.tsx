@@ -795,6 +795,14 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     }
     // the short versions all share one size: the largest that fits every card (Nicole 2026-12-07)
     for (const el of els) el.style.fontSize = `${least}px`
+    // the tags stay, enlarged to a bit under the text's size and sitting on the card's top edge so the text keeps its room (Nicole 2026-12-07);
+    // every tag shares one size, small enough that the widest tag still fits on its card
+    let tag = (least * 0.8) / 11 // a tag's font is 11px
+    for (const t of layer.current.querySelectorAll<HTMLElement>('.tm-card > .tm-kind')) {
+      const room = (t.parentElement?.offsetWidth ?? 0) - 28
+      if (t.offsetWidth > 0) tag = Math.min(tag, room / t.offsetWidth)
+    }
+    layer.current.style.setProperty('--zt-tag', String(Math.max(1, tag)))
   }, [zl, view.z, s.cards])
   const [pan, setPan] = useState<Pan | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
