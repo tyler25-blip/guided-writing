@@ -145,6 +145,11 @@ export const DEMO_COMMENTS: Record<Persona, Comment> = {
   cat: { kind: 'DE', text: 'You humans. He makes one noise on his way out and you forget dinner. I don’t speak boss. I know you: when Anna left, you stayed.', trap: 'hearing one sentence and filling in the whole ending' },
   kid: { kind: 'DE', text: 'But he didn’t say it was bad. My teacher says “we need to talk” when she wants help. Did he say the bad part, or did you?', trap: 'deciding what he meant before he says it' },
   // "your own voice": the scripted answer comes from the voice the demo offers (DEMO_CUSTOM)
+  // look=v3's four profiles: the survey's cards, word for word (docs: ~/Downloads/thoughtmap_deck_v4/side_comment_survey.md, PHI-STO / PHI-EXI / PSY-ADL / PSY-SFT); the trap lines are new
+  adler: { kind: 'NEXT', text: "Let's separate the tasks. What your boss says tomorrow is his task. How you answer, and how you explain the work you have taken on since Anna left, is yours. All evening you have been replaying how he said it. So let's focus on your own task: which part can you start on tonight?", trap: 'carrying his part of tomorrow as well as your own' },
+  kierkegaard: { kind: 'DE', text: "Your dread is not only fear. It also shows you what you care about. Nobody's chest goes tight over a job that means nothing to them. So before tomorrow's talk, ask yourself: what does this work mean to you, and what would you choose to do with it?", trap: 'hearing the dread only as danger, not as caring' },
+  seneca: { kind: 'DE', text: 'Let us look straight at the worst case, so it loses its power over you. Suppose tomorrow he does let you go. You would still have your skills, and you have just shown you can carry the work of two people. What, exactly, would be left for you to fear?', trap: 'leaving the worst case vague, so it feels bigger' },
+  berg: { kind: 'NEXT', text: '"I\'m next" is one way tomorrow could go, not the only one. Think of a time a hard talk at work went better than you feared. What did you do before or during it that helped? Which small part of that could you do again tomorrow morning?', trap: 'treating one possible ending as the only one' },
   custom: { kind: 'NEXT', text: 'Love, I’ve sat through worse talks than this. You could write down what you’ve done since Anna left and take it in with you.', trap: 'waiting for a verdict instead of asking for the facts' },
 }
 // the voice the demo offers under "Your own voice" (pre-filled; the presenter can change it, the scripted answer stays the same)
@@ -192,9 +197,11 @@ export function demoState(to: 'chat' | 'laid' | 'summary', size = { w: innerWidt
   const done = arrange({ ...st, edges: st.edges.map((e) => ({ ...e, by: undefined, cut: e.id === cut || undefined })), ended: true }) // the circle is closed and cut at the thought
   return withSide(done)
 }
-// the side comment the presenter invites live after the walk (the cat, on "I'm next" + the talk), already kept: so the summary jump shows it too
+// the side comment the presenter invites live after the walk (the cat, on "I'm next" + the talk), already kept: so the summary jump shows it too.
+// look=v3 has no cat (Nicole 2026-12-07): its summary jump holds no side comment.
 export const DEMO_SIDE_PERSONA: Persona = 'cat'
 function withSide(st: State): State {
+  if (LOOK === 'v3') return st
   const on = st.cards.find((c) => c.text === "I'm next")
   const fact = st.cards.find((c) => c.text === CARDS[0].text)
   if (!on || !fact) return st

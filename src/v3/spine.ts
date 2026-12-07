@@ -3,6 +3,7 @@
 //   the circle: the loop's cards sit on one circle that rests on the loop's fact and bulges above the spine; its lines are arcs of that circle
 //   columns: every other card sits in the column of the fact it hangs from. Thoughts and feelings above it, stacked in chain order
 //   (fact → thought → feeling reads bottom to top); another way below it, side by side; a next step below that
+//   deUp (look=v3, Nicole 2026-12-07): another way sits on top of the stack instead, side by side, right above the thought it answers
 //   lines: the first of a few simple shapes that crosses no card; ends that share a card edge are spread along it
 import { loops } from './graph.ts'
 import type { Kind } from './place.ts'
@@ -57,7 +58,7 @@ export function ringOrder(edges: SE[]): string[] {
 
 const apart = (p: Box, q: Box, gap = 0) => p.x + p.w + gap <= q.x || q.x + q.w + gap <= p.x || p.y + p.h + gap <= q.y || q.y + q.h + gap <= p.y
 
-export function spine(cards: SC[], edges: SE[], sizeOf: (c: SC) => Size): Spine {
+export function spine(cards: SC[], edges: SE[], sizeOf: (c: SC) => Size, opt: { deUp?: boolean } = {}): Spine {
   const sorted = cards.map((c, i) => ({ c, i })).sort((a, b) => (a.c.from ?? LATE) - (b.c.from ?? LATE) || a.i - b.i).map((x) => x.c)
   const pos: Spine['pos'] = {}
   const side: Spine['side'] = {}
@@ -196,9 +197,19 @@ export function spine(cards: SC[], edges: SE[], sizeOf: (c: SC) => Size): Spine 
       pos[c.id] = { x: mid[f.id] - s.w / 2, y: top }
       side[c.id] = 'up'
     }
+    // deUp: another way side by side on top of the stack
+    if (opt.deUp && k.de.length) {
+      top -= SY + Math.max(...k.de.map((c) => sizeOf(c).h))
+      let at = mid[f.id] - fan(k.de) / 2
+      for (const c of k.de) {
+        pos[c.id] = { x: at, y: top + Math.max(...k.de.map((d) => sizeOf(d).h)) - sizeOf(c).h }
+        side[c.id] = 'up'
+        at += sizeOf(c).w + SX
+      }
+    }
     // below: another way side by side, then the next steps
     let y = rowH + SY
-    if (k.de.length) {
+    if (k.de.length && !opt.deUp) {
       let at = mid[f.id] - fan(k.de) / 2
       for (const c of k.de) {
         pos[c.id] = { x: at, y }
@@ -383,7 +394,8 @@ function arcRoute(c: { cx: number; cy: number; r: number }, a: Box, b: Box, othe
 // The loop's lines are arcs of its circle. Every other line takes the first shape that crosses no card:
 //   facing edges (up / down) · from the fact it would cross (a branch, like the Figma) · facing edges (sideways) · an elbow · an arc over / under everything.
 // A fact's left and right edges belong to the spine arrows. Several ends on one card edge are spread along it.
-export function routes(cards: RCard[], edges: SE[], opt: { ringEdges?: SE[]; anchor?: Record<string, string> } = {}): Routes {
+// noBranch (look=v3, Nicole 2026-12-07): another way's line leaves from the thought it answers, never from the fact between them
+export function routes(cards: RCard[], edges: SE[], opt: { ringEdges?: SE[]; anchor?: Record<string, string>; noBranch?: boolean } = {}): Routes {
   const ringEdges = opt.ringEdges ?? edges
   const by = new Map(cards.map((c) => [c.id, c]))
   const out: Routes = { lines: {}, spine: [] }
@@ -433,7 +445,7 @@ export function routes(cards: RCard[], edges: SE[], opt: { ringEdges?: SE[]; anc
     if (v) {
       cands.push({ sh: v, skip })
       // a branch: from the fact of b's column (another way under it), when a sits on the other side of the spine
-      const f = opt.anchor?.[b.id] ? by.get(opt.anchor[b.id]) : undefined
+      const f = opt.anchor?.[b.id] && !(opt.noBranch && b.kind === 'DE') ? by.get(opt.anchor[b.id]) : undefined
       if (f && f.kind === 'A' && !skip.includes(f.id) && (below ? f.y >= a.y + a.h && f.y + f.h <= b.y : f.y + f.h <= a.y && f.y >= b.y + b.h)) {
         const br = { sh: (below ? { a: f.id, ea: 'bottom', b: b.id, eb: 'top', kind: 'facing' } : { a: f.id, ea: 'top', b: b.id, eb: 'bottom', kind: 'facing' }) as Shape, skip: [...skip, f.id] }
         if (b.kind === 'DE') cands.unshift(br) // another way always branches from its fact, like the Figma

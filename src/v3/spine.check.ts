@@ -1,6 +1,7 @@
 // node src/v3/spine.check.ts
 import assert from 'node:assert/strict'
-import { curve, fitCircle, routes, spine, storyOrder, SX } from './spine.ts'
+import { oneFact } from './onefact.ts'
+import { curve, fitCircle, routes, spine, storyOrder, SX, SY } from './spine.ts'
 import { cardSize } from './size.ts'
 import type { Kind } from './place.ts'
 
@@ -165,3 +166,20 @@ assert.ok(none.pos.x && none.pos.y && none.pos.x.x < none.pos.y.x)
 const d = curve({ x: 0, y: 0, w: 100, h: 50 }, { x: 0, y: 200, w: 100, h: 50 })
 assert.ok(d.startsWith('M 50 50 ') && d.endsWith(' 50 200'), d)
 console.log('spine ok')
+
+// deUp (look=v3, Nicole 2026-12-07): with one fact per thought, "I'm next" sits above the talk; its three another ways sit side by side right above it
+{
+  const v = oneFact(story, sl)
+  const su = spine(v.cards, v.edges, size, { deUp: true })
+  const b = (id: string) => ({ ...su.pos[id], ...size(v.cards.find((c) => c.id === id)!) })
+  assert.equal(su.side.next, 'up')
+  for (const id of ['dm', 'db', 'dv']) {
+    assert.equal(su.side[id], 'up', id)
+    assert.ok(b(id).y + b(id).h + SY <= b('next').y + 0.5, `${id} above I'm next`)
+  }
+  assert.ok(b('dm').x + b('dm').w + SX <= b('db').x + 0.5 && b('db').x + b('db').w + SX <= b('dv').x + 0.5) // side by side, no overlap
+  const bottom = (id: string) => b(id).y + b(id).h
+  assert.ok(Math.abs(bottom('dm') - bottom('dv')) < 0.5) // one row, bottoms lined up
+  assert.ok(Math.abs((b('dm').x + b('dv').x + b('dv').w) / 2 - (b('next').x + b('next').w / 2)) < 0.5) // centred over the thought
+  assert.ok(b('nx').y >= b('replay').y) // the next step stays below
+}

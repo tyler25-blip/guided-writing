@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { CARDS, demoLines } from './demo.ts'
 import { cellOf, grid, heads, nextTo, ringRoom, snap, touch, type Cell } from './grid.ts'
 import { arrange } from './build.ts'
+import { copyId, oneFact } from './onefact.ts'
 import { sizeOf } from './size.ts'
 import { spine as spineOf } from './spine.ts'
 
@@ -85,13 +86,20 @@ assert.deepEqual(snap(boxes, 7 * 315 + 30, -2 * 315 - 40, { w: 252, h: 252 }), {
 const s2 = snap(boxes, 0, 0, { w: 252, h: 252 }) // on "March": the nearest free cell
 assert.ok(!cards.some((c) => overlapsAny(cell(c.id), cellOf({ ...s2, w: 252, h: 252 })!)))
 
-// arrange: look=v2 uses the grid; base and v3 still use the spine, exactly as before
+// arrange: look=v2 uses the grid; base uses the spine exactly as before; v3 lays out the one-fact view on the spine (onefact.ts, 2026-12-07)
 const st = { cards: cards.map((c) => ({ ...c, src: 'you' as const, x: 0, y: 0, stack: [] })), edges }
 const v2 = arrange(st, undefined, 'v2')
 for (const c of v2.cards) assert.deepEqual({ x: c.x, y: c.y }, g.pos[c.id])
-for (const look of ['base', 'v3'] as const) {
-  const lay = arrange(st, undefined, look)
-  const ref = spineOf(st.cards, st.edges, (c) => sizeOf(c, look))
-  for (const c of lay.cards) assert.deepEqual({ x: c.x, y: c.y }, ref.pos[c.id], `${look} ${c.id}`)
+{
+  const lay = arrange(st, undefined, 'base')
+  const ref = spineOf(st.cards, st.edges, (c) => sizeOf(c, 'base'))
+  for (const c of lay.cards) assert.deepEqual({ x: c.x, y: c.y }, ref.pos[c.id], `base ${c.id}`)
+}
+{
+  const lay = arrange(st, undefined, 'v3')
+  const v = oneFact(st.cards, st.edges)
+  const ref = spineOf(v.cards, v.edges, (c) => sizeOf(c, 'v3'), { deUp: true })
+  for (const c of lay.cards) assert.deepEqual({ x: c.x, y: c.y }, ref.pos[c.id], `v3 ${c.id}`)
+  for (const c of lay.cards) assert.deepEqual(c.ring, v.copies.has(c.id) ? ref.pos[copyId(c.id)] : undefined, `v3 ring ${c.id}`)
 }
 console.log('grid ok')

@@ -4,7 +4,7 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { problems, replyProblems, saysCommon, trimmed } from './mapchecks.ts'
 import { isCrisis } from '../triggers.ts'
-import { cleanCustom, commentProblems, customVoice, PERSONAS, type Comment, type Preset } from './side.ts'
+import { cleanCustom, commentLimit, commentProblems, customVoice, PERSONAS, type Comment, type Preset } from './side.ts'
 
 type Msg = { role: 'you' | 'ai'; text: string; declined?: boolean; naming?: boolean }
 // The AI's private understanding, updated every turn. Never shown in the chat.
@@ -63,8 +63,8 @@ will_example: a short example for the "I will" field (under 12 words, first pers
 No advice beyond that, no "should".
 ${NEVER}`
 
-const COMMENT = (voice: string) => `${voice}
-The person invited you to leave ONE side comment on their thought map. They chose one thing they told themselves or felt, and one thing that happened. Comment only on those, in your voice, in at most 30 words, speaking to them as "you".
+const COMMENT = (voice: string, words = 30) => `${voice}
+The person invited you to leave ONE side comment on their thought map. They chose one thing they told themselves or felt, and one thing that happened. Comment only on those, in your voice, in at most ${words} words, speaking to them as "you".
 Return:
 kind: "DE" if your comment is another way to see the thought; "NEXT" if it is one small, concrete thing they could do soon (in their hands, phrased as an option, never an order).
 text: the comment itself.
@@ -236,9 +236,9 @@ export async function mapRoute(client: Anthropic, model: string, path: string, b
       const content = `What happened: "${String(b.fact.text).slice(0, 300)}"\nWhat they ${b.thought.kind === 'C' ? 'felt' : 'told themselves'}: "${String(b.thought.text).slice(0, 300)}"\nThe rest of their map, for context only:\n${((b.cards ?? []) as Card[]).slice(0, 20).map((c) => `- (${c.kind ?? '?'}) ${String(c.text).slice(0, 200)}`).join('\n')}`
       // lenient: after a failed rewrite, only hurtful words drop the comment (clinical, advice, judging); length and question marks are let through.
       // A dropped comment says why, for the AI report.
-      const c = await ask<Comment>(client, model, COMMENT(voice), content, S({ kind: { type: 'string', enum: ['DE', 'NEXT'] }, text: str, trap: str }), commentProblems, true)
+      const c = await ask<Comment>(client, model, COMMENT(voice, commentLimit(b.persona).words), content, S({ kind: { type: 'string', enum: ['DE', 'NEXT'] }, text: str, trap: str }), (x) => commentProblems(x, b.persona), true)
       if (!c) return { failed: ['the AI gave no answer'] }
-      const hard = commentProblems(c).filter((x) => !/words|questions/.test(x))
+      const hard = commentProblems(c, b.persona).filter((x) => !/words|questions/.test(x))
       return hard.length ? { failed: hard, text: c.text, trap: c.trap } : c
     }
   }

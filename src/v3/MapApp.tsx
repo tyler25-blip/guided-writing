@@ -1,9 +1,11 @@
 // Thought map v2 (/map): chat (separate what happened / what you told yourself / what you felt, name the feeling, see it another way)
 // → cards laid out on a canvas → connect them yourself → a summary built from your own cards. Greyscale on purpose.
 // The AI calls go through brain.ts (checked there). If there is no key or no answer passes, the stubs below stand in.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { isCrisis } from '../triggers.ts'
 import { keepLook, LOOK } from './look.ts'
+import { SHORT_FONT, shortOf, zoomLevel } from './zoomtext.ts'
+import { copyId, isCopy, oneFact, origId } from './onefact.ts'
 import { GlassDefs, glassStyle } from './Glass.tsx'
 import { CHROMIUM } from './glass.ts'
 import { DevPanel } from './dev.tsx'
@@ -13,12 +15,13 @@ import { ExplainPanel } from './ExplainPanel.tsx'
 import { ask, askClose, askOther, askVia, askWhere, candidates, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
 import { arrange, lay, makeCards } from './build.ts'
 const laySpine = arrange // MapApp has its own `arrange` (the loose cards)
-import { CELL, sizeOf } from './size.ts'
+import { sizeOf } from './size.ts'
 import { CardShape, sizeClass } from './Shape.tsx'
 import { curve, routes, spine, type Box } from './spine.ts'
+import { sideSpot as placeSide } from './sidespot.ts'
 import { grid, heads, nextTo, ringRoom, snap } from './grid.ts'
 import { answerCard, checkFor, DAY, dueSteps, icsFor, markAsked, snooze, type Check } from './checkin.ts'
-import { cleanCustom, draftCard, keepCard, MAX_ABOUT, MAX_NAME, PERSONAS, personaName, sideLabel, type Comment, type Custom, type Persona, type Preset, type SideMeta } from './side.ts'
+import { cleanCustom, draftCard, keepCard, MAX_ABOUT, MAX_NAME, OLD, PERSONAS, PROFILE_CARD, PROFILES, personaName, profileImg, sideLabel, type Comment, type Custom, type Persona, type SideMeta } from './side.ts'
 import { ai, getKey, hasServer, NEED_KEY, setDemo, setKey } from './link.ts'
 import { describe, feels, fitView, freeSpot, freeSpotLinked, guessKind, LABEL, optionsFor, segments, summaryOf, tidyPiles, zoomAt, layered, type Kind, type Piles, type View } from './place.ts'
 import { getConsent, newSid, saveConsent, upload, type Consent } from './cloud.ts'
@@ -27,12 +30,9 @@ import { ConsentModal, HistoryPanel, SharePanel } from './Study.tsx'
 import './map.css'
 import './looks.css'
 
-// the looks only: zoomed out past this, a card shows just its first words, big enough to read (base unchanged)
-const FAR = LOOK === 'base' ? 0 : 0.6
-
 type Src = 'you' | 'ai' | 'side' // 'ai' only exists in older saved maps; 'side' = a side comment the person invited (Part 2), never their own words
 type Step = { when: string; will: string } // a Next step card: "When {when}, I will {will}."
-export type Card = { id: string; text: string; src: Src; x: number; y: number; stack: string[]; kind?: Kind; names?: string[]; from?: number; at?: number; step?: Step; t?: number; pile?: Kind; beside?: string; side?: SideMeta; check?: Check } // check = a next step's three-day check-in (Part 3); side = a side comment from an AI persona (draft until kept); pile = the pile it still lies in; from = index into msgs of the message it came from; at = story-time rank of a fact (1 = earliest, from the AI or the script); t = last edited; beside = the walk's card it was added beside (on a level with it)
+export type Card = { id: string; text: string; src: Src; x: number; y: number; stack: string[]; kind?: Kind; names?: string[]; from?: number; at?: number; step?: Step; t?: number; pile?: Kind; beside?: string; side?: SideMeta; check?: Check; ring?: { x: number; y: number } } // ring = look=v3: where its copy sits on the loop's circle (onefact.ts), set by the layout; check = a next step's three-day check-in (Part 3); side = a side comment from an AI persona (draft until kept); pile = the pile it still lies in; from = index into msgs of the message it came from; at = story-time rank of a fact (1 = earliest, from the AI or the script); t = last edited; beside = the walk's card it was added beside (on a level with it)
 export type Edge = { id: string; from: string; to: string; label?: string; by?: 'ai'; t?: number; cut?: boolean; loop?: boolean } // cut: the line the person chose to break the circle at; loop: on the circle when the map was laid out; by: drawn by "Lay it out for me" until the person keeps it; label: older maps only
 // notes: the AI's private understanding after this reply (what material is there, the core, how they're stuck). Never shown in the chat.
 export type Notes = { have: Record<string, boolean>; named?: boolean; deAsked?: number; core: string; stuck: string; help: string; ready: boolean; heard?: { kind: string; text: string }[]; asked_because?: string } // heard / asked_because: for the AI report (/v3/report); older saves lack them
@@ -776,6 +776,26 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   const refs = useRef(new Map<string, HTMLDivElement>())
   const [h, setH] = useState<Record<string, number>>({})
   const [view, setView] = useState<View>(() => s.view ?? { x: 0, y: 0, z: 1 })
+  // look=v3: zoomed out, each card shows a shorter version of its sentence; see zoomtext.ts
+  const layer = useRef<HTMLDivElement>(null)
+  const zl = LOOK === 'v3' ? zoomLevel(view.z) : 'near'
+  useLayoutEffect(() => {
+    if (zl !== 'far' || !layer.current) return
+    // aim for the level's on-screen size, then shrink until the words fit inside the card (no word is ever broken)
+    const els = [...layer.current.querySelectorAll<HTMLElement>('.tm-zt')]
+    let least = Infinity
+    for (const el of els) {
+      let fs = SHORT_FONT / view.z
+      el.style.fontSize = `${fs}px`
+      for (let i = 0; i < 40 && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1); i++) {
+        fs *= 0.92
+        el.style.fontSize = `${fs}px`
+      }
+      least = Math.min(least, fs)
+    }
+    // the short versions all share one size: the largest that fits every card (Nicole 2026-12-07)
+    for (const el of els) el.style.fontSize = `${least}px`
+  }, [zl, view.z, s.cards])
   const [pan, setPan] = useState<Pan | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const [sel, setSel] = useState<string | null>(null)
@@ -815,6 +835,19 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     }
   if (shownIds) for (const c of s.cards) if (c.side) shownIds.add(c.id) // side comments stay on the map while the walk runs (the walk itself skips them)
   const shown = shownIds ? s.cards.filter((c) => shownIds.has(c.id)) : s.cards
+  // look=v3: one fact line per thought / feeling, and a copy of it on the loop's circle (onefact.ts). The copies are drawn where the layout put
+  // them (card.ring); a line is drawn as the view has it: a hidden fact line not at all, a loop line to the copy when that copy is on the map
+  const V = LOOK === 'v3' ? oneFact(s.cards, s.edges) : null
+  const twins: Card[] = V ? shown.filter((c) => c.ring && V.copies.has(c.id)).map((c) => ({ ...c, id: copyId(c.id), x: c.ring!.x, y: c.ring!.y })) : []
+  const vEdge = new Map((V?.edges ?? []).map((e) => [e.id, e]))
+  const viewEdge = (e: Edge): Edge[] => {
+    if (!V) return [e]
+    if (V.hidden.has(e.id)) return []
+    const v = vEdge.get(e.id)
+    const there = (id: string) => !isCopy(id) || twins.some((t) => t.id === id)
+    return [v && there(v.from) && there(v.to) ? { ...e, from: v.from, to: v.to } : e]
+  }
+  const [twinLit, setTwinLit] = useState<string | null>(null) // look=v3: the card (or its copy) under the pointer; both light up
   const visible = (e: Edge) => {
     if (!walk || !shownIds) return true
     if (!shownIds.has(e.from) || !shownIds.has(e.to)) return false
@@ -974,7 +1007,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     return other && s.cards.some((c) => c.id === other) ? other : null
   }
   const partner = pairOf(holding)
-  const hOf = hLay
+  const hOf = (id: string) => hLay(origId(id)) // a copy is as tall as its card
   // look=v2: the square round the circle; cards added or dropped later keep clear of it
   const ringKeep = LOOK === 'v2' ? ringRoom(grid(s.cards, s.edges, sizeOf).ring) : []
   // card heights for edge geometry
@@ -1012,7 +1045,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     const r = board.current!.getBoundingClientRect()
     return { x: (e.clientX - r.left - view.x) / view.z, y: (e.clientY - r.top - view.y) / view.z }
   }
-  const find = (id: string) => s.cards.find((c) => c.id === id)
+  const find = (id: string) => s.cards.find((c) => c.id === id) ?? twins.find((c) => c.id === id)
   const card = (id: string) => find(id)!
   const center = (c: Card) => ({ x: c.x + wOf(c) / 2, y: c.y + hOf(c.id) / 2 })
   const cardsAt = (cx: number, cy: number, except: string) =>
@@ -1111,17 +1144,13 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   const V2_HEAD = 'M12.5308 1.5C13.6855 -0.499998 16.5722 -0.500001 17.7269 1.5L29.8513 22.5C31.006 24.5 29.5626 27 27.2532 27H3.00448C0.695077 27 -0.748302 24.5 0.406399 22.5L12.5308 1.5Z'
   // every line is a soft curve between the two cards as they lie now (spine.ts `curve`), worked out at each render
   const boxOf = (c: Card): Box => ({ x: c.x, y: c.y, w: wOf(c), h: hOf(c.id) })
-  // look=v3: a link that runs past two or more cards on the spine is drawn faint, so the long rails don't cut the thoughts off their facts
-  const far = (x: Edge) => Math.abs(center(card(x.from)).x - center(card(x.to)).x) > 2 * CELL
-  const live = s.edges.filter((x) => find(x.from) && find(x.to) && visible(x))
+  const live = s.edges.filter((x) => find(x.from) && find(x.to) && visible(x)).flatMap(viewEdge)
   // how the lines run (spine.ts `routes`): straight arrows along the spine, the loop as arcs of its circle (known from every line, even one
   // the walk has not shown yet), every other line around the cards; recomputed from where the cards lie now
-  const shownSet = new Set(shown.map((c) => c.id))
-  const R = routes(
-    shown.map((c) => ({ ...c, ...boxOf(c) })),
-    live,
-    { ringEdges: s.edges.filter((e) => shownSet.has(e.from) && shownSet.has(e.to)), anchor: spine(s.cards, s.edges, sizeOf).anchor },
-  )
+  const shownSet = new Set([...shown, ...twins].map((c) => c.id))
+  const rCards = [...shown, ...twins].map((c) => ({ ...c, ...boxOf(c) }))
+  const rOpt = { ringEdges: s.edges.flatMap(viewEdge).filter((e) => shownSet.has(e.from) && shownSet.has(e.to)), anchor: spine(V ? V.cards : s.cards, V ? V.edges : s.edges, sizeOf).anchor, noBranch: LOOK === 'v3' }
+  const R = routes(rCards, live, rOpt)
   const pathOf = (x: Edge) => R.lines[x.id]?.d ?? curve(boxOf(card(x.from)), boxOf(card(x.to)))
   // the middle of a line, for the popovers and hints that sit on it
   const mid = (x: Edge) => {
@@ -1239,17 +1268,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     const ph = b.querySelector<HTMLElement>('.tm3-sidepanel')?.offsetHeight ?? 260
     setView(fitView(shown.map(boxOf), b.clientWidth, b.clientHeight - ph - 32, 60, 1))
   }, [panelStep]) // eslint-disable-line react-hooks/exhaustive-deps
-  // a free spot for the draft near the thought it answers: below, right, left, then above, stepping outward; clear of every card by 24 px
-  const sideSpot = (on: Card, w: number, dh: number) => {
-    const others = shown.map(boxOf)
-    const free = (x: number, y: number) => others.every((b) => x + w + 24 <= b.x || x >= b.x + b.w + 24 || y + dh + 24 <= b.y || y >= b.y + b.h + 24)
-    const o = boxOf(on)
-    for (let k = 0; k < 12; k++) {
-      const d = 40 + k * 60
-      for (const [x, y] of [[o.x, o.y + o.h + d], [o.x + o.w + d, o.y], [o.x - w - d, o.y], [o.x, o.y - dh - d], [o.x + o.w + d, o.y + o.h + d], [o.x - w - d, o.y + o.h + d]]) if (free(x, y)) return { x, y }
-    }
-    return { x: o.x, y: Math.max(...others.map((b) => b.y + b.h)) + 60 }
-  }
+  // a free spot for the draft near the thought it answers (sidespot.ts): clear of every card, and neither its line nor any other line crosses a card or a line
+  const sideSpot = (on: Card, w: number, dh: number, kind: 'DE' | 'NEXT') => placeSide({ ...on, ...boxOf(on) }, { w, h: dh }, rCards, live, rOpt, kind)
   const asking = useRef(0)
   useEffect(() => {
     if (!comment) asking.current++ // the panel was closed
@@ -1272,7 +1292,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     const sz = sizeOf({ text: c.text, kind: c.kind, side: true })
     const w = sz.w
     const dh = LOOK === 'v2' ? sz.h : sz.h + 70 // the tag, the "Noticed" line and Keep / Discard (look=v2: they sit inside the fixed shape)
-    const d = draftCard(c, { persona, ...(custom && { custom }), on: on.id, fact: fact.id }, LOOK === 'v2' ? nextTo(shown.map(boxOf), boxOf(on), sz, c.kind, ringKeep) : sideSpot(on, w, dh))
+    const d = draftCard(c, { persona, ...(custom && { custom }), on: on.id, fact: fact.id }, LOOK === 'v2' ? nextTo(shown.map(boxOf), boxOf(on), sz, c.kind, ringKeep) : sideSpot(on, w, dh, c.kind))
     set((st) => ({ ...st, cards: [...st.cards, d], edges: [...st.edges, { id: uid(), from: on.id, to: d.id, by: 'ai' }] }))
     setComment(null)
     setSel(d.id)
@@ -1336,7 +1356,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
       }}
     >
       {LOOK === 'v3' && CHROMIUM && <GlassDefs sizes={shown.filter((c) => c.kind !== 'A').map((c) => ({ w: wOf(c), h: hOf(c.id) }))} />}
-      <div className={`tm-layer${relaid ? ' relaid' : ''}${FAR && view.z < FAR ? ' far' : ''}`} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})`, ...(FAR ? { '--z': view.z } : {}) } as CSSProperties}>
+      <div ref={layer} className={`tm-layer${relaid ? ' relaid' : ''}${zl === 'far' ? ' zt-far' : ''}`} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
         <svg className="tm3-lines" width="6000" height="6000" viewBox="-2000 -2000 6000 6000">
           <defs>
             {(['', '-loop'] as const).map((k) => (
@@ -1353,7 +1373,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             const d = pathOf(x)
             return (
               <g key={x.id} className={`tm3-edge${click ? ' can-click' : ''}`} onClick={click}>
-                <path className={'tm3-line' + (loop ? ' is-loop' : '') + (x.by === 'ai' ? ' is-waiting' : '') + (x.cut ? ' is-cut' : '') + (LOOK === 'v3' && !loop && far(x) ? ' is-far' : '')} d={d} markerEnd={`url(#tm3-arrow${loop ? '-loop' : ''})`} />
+                <path className={'tm3-line' + (loop ? ' is-loop' : '') + (x.by === 'ai' ? ' is-waiting' : '') + (x.cut ? ' is-cut' : '')} d={d} pathLength={x.cut && LOOK === 'v3' ? 100 : undefined} markerEnd={`url(#tm3-arrow${loop ? '-loop' : ''})`} />
                 {click && (
                   <path className="tm3-hit" d={d}>
                     <title>{cut ? cut.label : loop ? 'Write one thing you could do here' : x.by === 'ai' ? 'Drawn for you. Click to keep or remove it' : 'Click to remove this line'}</title>
@@ -1446,7 +1466,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             key={c.id}
             data-card={c.id}
             ref={(el) => void (el ? refs.current.set(c.id, el) : refs.current.delete(c.id))}
-            className={`tm-card tm3-card is-${c.kind ?? 'none'}${ghost ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${picking && (comment!.on === c.id || comment!.fact === c.id) ? ' is-picked' : ''}${LOOK === 'v2' ? ' ' + sizeClass(box.w, box.h) : ''}${v2Pair.has(c.id) ? ' is-pair' : ''}`}
+            className={`tm-card tm3-card is-${c.kind ?? 'none'}${ghost ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${picking && (comment!.on === c.id || comment!.fact === c.id) ? ' is-picked' : ''}${LOOK === 'v2' ? ' ' + sizeClass(box.w, box.h) : ''}${v2Pair.has(c.id) ? ' is-pair' : ''}${twinLit === c.id ? ' is-twin' : ''}`}
             style={{ left: c.x, top: c.y, width: box.w, ...(LOOK === 'v2' ? { height: box.h } : {}), ...(LOOK === 'v3' && CHROMIUM && c.kind !== 'A' && !ghost ? glassStyle(box.w, box.h) : {}) }}
             onPointerDown={(e) => {
               if (editCard === c.id || (e.target as HTMLElement).closest('button,input')) return
@@ -1460,8 +1480,16 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
               setKindMenu(null)
               setDrag({ kind: 'move', id: c.id, dx: p.x - c.x, dy: p.y - c.y })
             }}
-            onPointerEnter={() => (choosing && setOver(c.id), LOOK === 'v2' && setHov(c.id))}
-            onPointerLeave={() => (setOver((o) => (o === c.id ? null : o)), LOOK === 'v2' && setHov((o) => (o === c.id ? null : o)))}
+            onPointerEnter={() => {
+              if (choosing) setOver(c.id)
+              if (LOOK === 'v2') setHov(c.id)
+              if (V?.copies.has(c.id)) setTwinLit(c.id)
+            }}
+            onPointerLeave={() => {
+              setOver((o) => (o === c.id ? null : o))
+              if (LOOK === 'v2') setHov((o) => (o === c.id ? null : o))
+              setTwinLit((o) => (o === c.id ? null : o))
+            }}
             onClick={() => !picking && choosing && !moved.current && (setOver(null), linkTo(c.id))}
             onDoubleClick={() => !ro && !choosing && !picking && !c.side && setEditCard(c.id)}
           >
@@ -1484,7 +1512,11 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             ) : (
               <span className="tm-text">{c.text}</span>
             )}
-            {FAR && <span className="tm-far" aria-hidden="true">{c.text}</span>}
+            {LOOK === 'v3' && editCard !== c.id && (
+              <span className="tm-zt" aria-hidden="true">
+                {shortOf(c.text, c.kind)}
+              </span>
+            )}
             {c.side && (
               <>
                 <span className="tm3-sidetag">{sideLabel(c.side.persona, c.side.custom)}</span>
@@ -1567,6 +1599,36 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
               ))}
           </div>
           )})}
+        {twins.map((t) => {
+          // look=v3: the copy of a card on the loop's circle — the same card shown a second time (onefact.ts); tapping it is tapping the card
+          const o = card(origId(t.id))
+          return (
+            <div
+              key={t.id}
+              data-copy={o.id}
+              className={`tm-card tm3-card is-${o.kind ?? 'none'} is-copy${twinLit === o.id ? ' is-twin' : ''}${sel === o.id ? ' sel' : ''}`}
+              style={{ left: t.x, top: t.y, width: wOf(o) }}
+              onPointerEnter={() => setTwinLit(o.id)}
+              onPointerLeave={() => setTwinLit((x) => (x === o.id ? null : x))}
+              onPointerDown={() => (picking ? pickCard(o) : (setSel(o.id), onPick(o)))}
+            >
+              <span className="tm-text">{o.text}</span>
+              <span className="tm-zt" aria-hidden="true">
+                {shortOf(o.text, o.kind)}
+              </span>
+              {o.kind === 'C' && !!o.names?.length && (
+                <span className="tm-names">
+                  {o.names.map((n) => (
+                    <span key={n} className="tm-name">
+                      {n}
+                    </span>
+                  ))}
+                </span>
+              )}
+              <span className="tm-kind">{o.kind ? TAG[o.kind] : ''}</span>
+            </div>
+          )
+        })}
 
         {guide && find(guide.id) && !ro && <Guide at={guide} add={(a, b) => addDE(find(guide.id)!, a, b)} cancel={() => setGuide(null)} />}
       </div>
@@ -1631,6 +1693,22 @@ const lastVoice = (): Custom | null => {
   }
 }
 
+// the three tag rows on a profile card (Figma 506:339): suits you (shield + tick), not for you (shield + cross), where it comes from (an open book)
+function TagIcon({ kind }: { kind: 'good' | 'bad' | 'school' }) {
+  return (
+    <svg className="tm3-tagicon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      {kind === 'school' ? (
+        <path d="M12 6.5C10.2 5.2 7.6 4.8 4.5 5v12.5c3.1-.2 5.7.2 7.5 1.5 1.8-1.3 4.4-1.7 7.5-1.5V5c-3.1-.2-5.7.2-7.5 1.5zM12 6.5V19" />
+      ) : (
+        <>
+          <path d="M12 3l7 3v5.5c0 4.3-2.9 8-7 9.5-4.1-1.5-7-5.2-7-9.5V6l7-3z" />
+          {kind === 'good' ? <path d="M9 12l2.2 2.2L15.5 10" /> : <path d="M9.8 9.8l4.4 4.4M14.2 9.8l-4.4 4.4" />}
+        </>
+      )}
+    </svg>
+  )
+}
+
 // inviting a side comment: the persona first (or a voice they describe), then a thought or feeling and a fact on the map
 function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State; set: (c: Commenting | null) => void; run: () => void; at: React.CSSProperties }) {
   const text = (id?: string) => s.cards.find((c) => c.id === id)?.text
@@ -1640,6 +1718,42 @@ function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State
       ×
     </button>
   )
+  // look=v3: the four profiles as big cards in the middle of the screen (Figma 506:339); no "your own voice"
+  if (comment.step === 'persona' && LOOK === 'v3')
+    return (
+      <div className="tm3-profiles-scrim" onPointerDown={(e) => e.target === e.currentTarget && set(null)}>
+        <div className="tm3-profiles" role="dialog" aria-label="Invite a side comment">
+          <p className="tm3-sidehead">
+            <b>Who would you like to hear from?</b>
+            {close}
+          </p>
+          <p className="tm-tip">A second voice on your map. It is always marked, and stays a draft until you keep it.</p>
+          <span className="tm3-profile-row">
+            {PROFILES.map((p) => (
+              <button key={p} className="tm3-profile" onClick={() => set({ step: 'pick', persona: p })}>
+                <img src={profileImg(p)} alt="" draggable={false} />
+                <b>{PERSONAS[p].name}</b>
+                <span className="tm3-profile-line">{PERSONAS[p].blurb}</span>
+                <span className="tm3-tags" aria-label="Good for">
+                  <TagIcon kind="good" />
+                  <span>{PROFILE_CARD[p].good.map((t) => `#${t}`).join(' ')}</span>
+                </span>
+                <span className="tm3-tags-two">
+                  <span className="tm3-tags" aria-label="Not for">
+                    <TagIcon kind="bad" />
+                    <span>{PROFILE_CARD[p].bad.map((t) => `#${t}`).join(' ')}</span>
+                  </span>
+                  <span className="tm3-tags" aria-label="School of thought">
+                    <TagIcon kind="school" />
+                    <span>#{PROFILE_CARD[p].school}</span>
+                  </span>
+                </span>
+              </button>
+            ))}
+          </span>
+        </div>
+      </div>
+    )
   if (comment.step === 'persona')
     return (
       <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label="Invite a side comment">
@@ -1649,7 +1763,7 @@ function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State
         </p>
         <p className="tm-tip">A second voice on your map. It is always marked, and stays a draft until you keep it.</p>
         <span className="tm3-personas">
-          {(Object.keys(PERSONAS) as Preset[]).map((p) => (
+          {OLD.map((p) => (
             <button key={p} className="tm3-persona" onClick={() => set({ step: 'pick', persona: p })}>
               <b>{PERSONAS[p].name}</b>
               <span>{PERSONAS[p].blurb}</span>

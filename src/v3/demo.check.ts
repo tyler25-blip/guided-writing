@@ -74,7 +74,7 @@ assert.ok(sum.edges.some((e) => e.to === sc[0].id && sum.cards.find((c) => c.id 
 assert.equal(laid.cards.filter((c) => c.side).length, 0) // the walk starts without it
 // the scripted side comments pass the same checks as the AI's
 assert.deepEqual(Object.keys(DEMO_COMMENTS), [...Object.keys(PERSONAS), 'custom']) // every ready-made voice, and your own
-for (const p of Object.keys(DEMO_COMMENTS)) assert.deepEqual(commentProblems(DEMO_COMMENTS[p as Persona]), [], p)
+for (const p of Object.keys(DEMO_COMMENTS)) assert.deepEqual(commentProblems(DEMO_COMMENTS[p as Persona], p), [], p)
 assert.deepEqual(cleanCustom(DEMO_CUSTOM), DEMO_CUSTOM) // the offered voice is already tidy and within length
 // the check-in's scripted answer: his words, short enough for one card
 assert.ok(DEMO_OUTCOME.note.split(/\s+/).length <= 40)
