@@ -163,7 +163,11 @@
 .tm.look-v3 .tm-layer.zt-far .tm-zt { position: absolute; inset: 12px 14px; display: flex; align-items: center; overflow: hidden; pointer-events: none;
   font-family: Geist, Inter, system-ui, sans-serif; font-weight: 600; line-height: 1.2; overflow-wrap: normal; word-break: normal; color: var(--ink); }
 .tm.look-v3 .tm-card.is-A .tm-zt { color: #FFFFFF; }
-.tm.look-v3 .tm-layer.zt-far .tm-card > :is(.tm-kind, .tm-names, .tm3-sidetag, .tm3-trap) { visibility: hidden; }
+.tm.look-v3 .tm-layer.zt-far .tm-card > :is(.tm-names, .tm3-trap) { visibility: hidden; }
+/* the tags stay (Nicole 2026-12-07): enlarged (--zt-tag, set in MapApp) and centred on the card's top edge, so the short text keeps the whole card */
+.tm.look-v3 .tm-layer.zt-far .tm-card > .tm-kind { top: calc(-11px * var(--zt-tag, 1)); left: 14px; transform: scale(var(--zt-tag, 1)); transform-origin: 0 0; }
+.tm.look-v3 .tm-layer.zt-far .tm-card.is-A > .tm-kind { background: #1A6FE6; box-shadow: 0 0 0 1px #FFFFFF; } /* half of it is over the page now: solid, not see-through */
+.tm.look-v3 .tm-layer.zt-far .tm-card > .tm3-sidetag { transform: scale(var(--zt-tag, 1)); transform-origin: 0 50%; }
 .tm.look-v3 .tm-layer.zt-far .tm-card > .tm-text { opacity: 0; } /* out of sight, still read out by a screen reader (the short version is aria-hidden) */
 
 /* ---------- look=v3: the copy of a card on the loop's circle (onefact.ts, Nicole 2026-12-07): white with an outline, no glass; it and its card light up together ---------- */
