@@ -5,6 +5,7 @@ import { grid } from './grid.ts'
 import { LOOK, type Look } from './look.ts'
 import { sizeOf } from './size.ts'
 import { spine } from './spine.ts'
+import { copyId, oneFact, origId } from './onefact.ts'
 
 const uid = () => Math.random().toString(36).slice(2, 9)
 
@@ -28,10 +29,12 @@ type Laid = Pick<State, 'cards' | 'edges' | 'areas' | 'piles' | 'view'>
 export function arrange<T extends Pick<State, 'cards' | 'edges'>>(st: T, hOf?: (id: string) => number, look: Look = LOOK): T {
   const size = (c: { id: string; text: string; kind?: Kind; side?: unknown }) => {
     const s = sizeOf(c, look)
-    return hOf && look !== 'v2' ? { w: s.w, h: hOf(c.id) } : s
+    return hOf && look !== 'v2' ? { w: s.w, h: hOf(origId(c.id)) } : s
   }
-  const sp = look === 'v2' ? grid(st.cards, st.edges, size) : spine(st.cards, st.edges, size)
-  const cards = st.cards.map((c) => ({ ...c, ...sp.pos[c.id], pile: undefined }))
+  // look=v3: lay out the view of onefact.ts (one fact line per thought / feeling, a copy on the loop's circle); the copy's place is kept on its card
+  const v = look === 'v3' ? oneFact(st.cards, st.edges) : null
+  const sp = look === 'v2' ? grid(st.cards, st.edges, size) : v ? spine(v.cards, v.edges, size, { deUp: true }) : spine(st.cards, st.edges, size)
+  const cards = st.cards.map((c) => ({ ...c, ...sp.pos[c.id], ring: v?.copies.has(c.id) ? sp.pos[copyId(c.id)] : undefined, pile: undefined }))
   const edges = st.edges.map((e) => ({ ...e, loop: sp.loop.has(e.id) || undefined }))
   return { ...st, cards, edges }
 }

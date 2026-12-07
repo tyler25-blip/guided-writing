@@ -3,9 +3,16 @@
 import { problems } from './mapchecks.ts'
 
 // the ready-made voices, plus 'custom': a voice the person describes themselves (a name and, optionally, a line about it)
-export type Preset = 'friend' | 'philosopher' | 'cat' | 'kid'
+//   look=v2 / base: the first four (friend, philosopher, cat, kid) and 'custom'
+//   look=v3: the four profiles only (Nicole 2026-12-07, Figma 506:339), each from one school of thought; no 'custom'
+export type Old = 'friend' | 'philosopher' | 'cat' | 'kid'
+export type Profile = 'adler' | 'kierkegaard' | 'seneca' | 'berg'
+export type Preset = Old | Profile
 export type Persona = Preset | 'custom'
 export type Custom = { name: string; about: string }
+export const OLD: Old[] = ['friend', 'philosopher', 'cat', 'kid']
+export const PROFILES: Profile[] = ['adler', 'kierkegaard', 'seneca', 'berg']
+export const isProfile = (p?: string): p is Profile => (PROFILES as string[]).includes(p ?? '')
 export const PERSONAS: Record<Preset, { name: string; blurb: string; voice: string }> = {
   friend: {
     name: 'Good friend',
@@ -27,7 +34,37 @@ export const PERSONAS: Record<Preset, { name: string; blurb: string; voice: stri
     blurb: 'Eight, blunt, takes your words literally. Asks what grown-ups skip.',
     voice: 'You are an eight-year-old in primary school: blunt, literal, curious, never unkind. Short sentences, words a child knows, maybe a comparison from school (your teacher, recess, homework). You take their words exactly as said and ask the ONE plain question a grown-up would skip, like "but did he say that, or did you?"',
   },
+  adler: {
+    name: 'Adler',
+    blurb: 'Figure out which problems are yours and which belong to someone else, then put your energy into your half.',
+    voice: 'You speak in the manner of Alfred Adler, warm and practical. Your one move is separating the tasks: in their own situation, name what is someone else\'s task (what another person decides, says or thinks) and what is theirs (how they answer, what they bring, what they do next), then help them put their energy into their half. Everyday words, no textbook terms. End with one concrete question about their own task.',
+  },
+  kierkegaard: {
+    name: 'Kierkegaard',
+    blurb: 'Your anxiety is also telling you what you care about.',
+    voice: 'You speak in the manner of Søren Kierkegaard: earnest, gentle, a little poetic. Your one move: their dread is not only fear, it also shows what they care about, and what they do with it is their own choice. Name what this worry shows they care about, using only what their map says. Never predict how things will turn out. End with one question about what it means to them or what they would choose.',
+  },
+  seneca: {
+    name: 'Seneca',
+    blurb: "Picture the worst case clearly, and you'll find you're still standing.",
+    voice: 'You speak in the manner of Seneca and the Stoics: calm, steady, plain-spoken. Your one move: look straight at the worst case they fear and name it plainly, then point to what they would still have (their skills, their people, what their map shows they have carried), so the fear loses its power. Never promise the worst will not happen. End with one question about what would be left to fear.',
+  },
+  berg: {
+    name: 'Berg',
+    blurb: "You've gotten through hard times before. What worked then can work again.",
+    voice: 'You speak in the manner of Insoo Kim Berg and solution-focused therapy: warm, hopeful, practical. Do not dig into the problem. Your one move: treat their worry as one way things could go, not the only one, and ask about a time something like this went better than they feared and what they did that helped. Then point to one small part of that they could do again. End with a concrete question.',
+  },
 }
+// the v3 picker card (Figma 506:339): who it suits, who it does not, and where it comes from; the picture is in public/profiles/
+export const PROFILE_CARD: Record<Profile, { good: string[]; bad: string[]; school: string }> = {
+  adler: { good: ['OverthinkingOthers', 'ReplayingConversations', 'ReadingIntoTone'], bad: ['ExploringRootCauses'], school: 'AdlerianPsychology' },
+  kierkegaard: { good: ['FindingWhatMatters', 'FacingAChoice', 'FeelingUncertain'], bad: ['NeedStepsRightNow'], school: 'Existentialism' },
+  seneca: { good: ['WhatIfSpirals', 'FearingTheWorst', 'NeedingSolidGround'], bad: ['JustWantComfort'], school: 'Stoicism' },
+  berg: { good: ['FeelingStuck', 'LosingConfidence', 'NeedingASmallWin'], bad: ['FirstTimeFacingThis'], school: 'SolutionFocusedTherapy' },
+}
+export const profileImg = (p: Profile) => `${import.meta.env?.BASE_URL ?? '/'}profiles/${p}.png`
+// how long a comment may be: the profiles speak like the survey cards (about 50 words, up to two questions); the others stay short
+export const commentLimit = (p?: string) => (isProfile(p) ? { words: 60, q: 2 } : { words: 30, q: 1 })
 export const MAX_NAME = 40
 export const MAX_ABOUT = 160
 // the person's own words, tidied: one line each, cut to length; no name → not a usable voice
@@ -53,17 +90,18 @@ const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length
 const unquoted = (s: string) => s.replace(/“[^”]*”|"[^"]*"/g, '…')
 
 // Plain words only: the trap is named the way a friend would say it ("reading his mind before he has said anything"), never as a clinical label.
-export function commentProblems(c: Comment): string[] {
+export function commentProblems(c: Comment, persona?: string): string[] {
+  const lim = commentLimit(persona)
   const out: string[] = []
   if (!c.text.trim()) out.push('empty text')
-  if (words(c.text) > 30) out.push('text over 30 words')
+  if (words(c.text) > lim.words) out.push(`text over ${lim.words} words`)
   if (!c.trap.trim()) out.push('empty trap')
   if (words(c.trap) > 15) out.push('trap over 15 words')
   if (CLINICAL.test(c.text) || CLINICAL.test(c.trap)) out.push('clinical or analysis word')
   if (ADVICE.test(unquoted(c.text)) || ADVICE.test(unquoted(c.trap))) out.push('advice word')
   if (c.kind !== 'DE' && c.kind !== 'NEXT') out.push('bad kind')
   // the shared checks again (judging the person, too many questions); skip what is already reported above
-  const more = [...problems(unquoted(c.text), { maxQ: 1 }), ...problems(unquoted(c.trap), { maxQ: 0 })].filter((p) => !(p.startsWith('strong advice') && out.includes('advice word')) && !((p.startsWith('clinical') || p.startsWith('analysis')) && out.includes('clinical or analysis word')))
+  const more = [...problems(unquoted(c.text), { maxQ: lim.q }), ...problems(unquoted(c.trap), { maxQ: 0 })].filter((p) => !(p.startsWith('strong advice') && out.includes('advice word')) && !((p.startsWith('clinical') || p.startsWith('analysis')) && out.includes('clinical or analysis word')))
   return [...out, ...more]
 }
 

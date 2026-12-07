@@ -126,7 +126,7 @@
   text-transform: none; letter-spacing: normal; font-size: 11px; } /* the same capsule as every other tag (Tyler 2026-12-06) */
 .tm.look-v3 .tm-card:is(:hover, .sel) { box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px rgba(26, 111, 230, 0.45), 0 12px 28px rgba(0, 0, 0, 0.1); }
 .tm.look-v3 .tm3-line { stroke: var(--edge); stroke-opacity: 0.85; }
-.tm.look-v3 .tm3-line.is-far { stroke-opacity: 0.22; } /* a link that runs past two or more cards: a faint rail, so the thoughts stay with their facts */
+.tm.look-v3 .tm3-line.is-cut { opacity: 1; stroke-dasharray: 40 20 40; } /* only two kinds of line (Nicole 2026-12-07): a broken loop line stays a solid arc with a gap in its middle (pathLength 100 in MapApp) */
 .tm.look-v3 :is(.tm3-arrow, .tm3-arrow-loop) path { stroke: var(--edge); stroke-opacity: 0.85; }
 .tm.look-v3:not(.solo) .tm-left { background: rgba(255, 255, 255, 0.45); }
 .tm.look-v3 :is(.tm-pop, .tm-guide, .tm-summary, .tm-ask, .tm-input, .tm-propose, .tm-msg.ai, .tm-msg.you, .tm-pill, .tm-zoom, .tm-kindmenu) {
@@ -158,12 +158,33 @@
 /* ---------- both looks: legible small text ---------- */
 .tm:is(.look-v2, .look-v3) .tm-demotag { font-size: 11px; }
 
-/* ---------- both looks, zoomed out: each card shows its first words, big enough to read; the tag and the rest step back (the card keeps its size) ---------- */
-.tm:is(.look-v2, .look-v3) .tm-far { display: none; }
-.tm:is(.look-v2, .look-v3) .tm-layer.far .tm-far { position: absolute; left: 12%; right: 12%; top: 50%; transform: translateY(-50%); pointer-events: none;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
-  font: 600 calc(15px / var(--z)) / 1.2 Geist, Inter, system-ui, sans-serif; color: var(--on-card, var(--ink)); }
-.tm:is(.look-v2, .look-v3) .tm-layer.far .tm-card > :not(.tm-far, .tm-shape) { visibility: hidden; }
-.tm.look-v3 .tm-layer.far .tm-card.is-A .tm-far { color: #FFFFFF; }
-.tm.look-v3 .tm-layer.far .tm-far { left: 16px; right: 16px; -webkit-line-clamp: 3; font-size: calc(12px / var(--z)); } /* v3 cards are narrower than a v2 cell */
-.tm.look-v2 .tm-layer.far .tm-card.is-side .tm-far { color: var(--ink); }
+/* ---------- look=v3, zoomed out: each card shows a shorter version of its sentence, always inside the card (Nicole 2026-12-07; the size is set and fitted in MapApp) ---------- */
+.tm.look-v3 .tm-zt { display: none; }
+.tm.look-v3 .tm-layer.zt-far .tm-zt { position: absolute; inset: 12px 14px; display: flex; align-items: center; overflow: hidden; pointer-events: none;
+  font-family: Geist, Inter, system-ui, sans-serif; font-weight: 600; line-height: 1.2; overflow-wrap: normal; word-break: normal; color: var(--ink); }
+.tm.look-v3 .tm-card.is-A .tm-zt { color: #FFFFFF; }
+.tm.look-v3 .tm-layer.zt-far .tm-card > :is(.tm-kind, .tm-names, .tm3-sidetag, .tm3-trap) { visibility: hidden; }
+.tm.look-v3 .tm-layer.zt-far .tm-card > .tm-text { opacity: 0; } /* out of sight, still read out by a screen reader (the short version is aria-hidden) */
+
+/* ---------- look=v3: the copy of a card on the loop's circle (onefact.ts, Nicole 2026-12-07): white with an outline, no glass; it and its card light up together ---------- */
+.tm.look-v3 .tm-card.is-copy { background: rgba(255, 255, 255, 0.92); border: 1.5px solid rgba(28, 28, 30, 0.38); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; cursor: pointer; }
+.tm.look-v3 .tm-card.is-twin { box-shadow: 0 0 0 3px rgba(26, 111, 230, 0.45), 0 6px 18px rgba(26, 111, 230, 0.18); }
+
+/* look=v3: choosing who comments (Figma 506:339): four profile cards in the middle of the screen */
+.tm3-profiles-scrim { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 24px; overflow: auto; background: rgba(255, 255, 255, 0.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.tm3-profiles { display: flex; flex-direction: column; gap: 6px; max-width: 1040px; margin: auto; }
+.tm3-profiles .tm3-sidehead { display: flex; align-items: center; justify-content: space-between; margin: 0; font-size: 17px; }
+.tm .tm3-profiles .tm3-close { min-height: 28px; padding: 0 10px; font-size: 20px; }
+.tm3-profiles > .tm-tip { margin: 0 0 10px; }
+.tm3-profile-row { display: grid; grid-template-columns: repeat(4, minmax(0, 236px)); gap: 16px; }
+.tm .tm3-profile { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 14px 18px 18px; text-align: left; border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.9); background: rgba(255, 255, 255, 0.88); box-shadow: 0 2px 4px rgba(28, 28, 30, 0.04), 0 10px 28px rgba(28, 28, 30, 0.1); color: var(--ink); cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.tm .tm3-profile:hover, .tm .tm3-profile:focus-visible { transform: translateY(-3px); box-shadow: 0 0 0 2px rgba(26, 115, 235, 0.55), 0 14px 32px rgba(26, 115, 235, 0.16); }
+.tm3-profile img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: contain; mix-blend-mode: multiply; pointer-events: none; }
+.tm3-profile b { font-size: 21px; line-height: 26px; font-weight: 600; color: var(--ink); }
+.tm3-profile-line { font-size: 12.5px; line-height: 17px; color: var(--ink); min-height: 51px; }
+.tm3-tags { display: flex; align-items: flex-start; gap: 5px; font-size: 11px; line-height: 15px; color: var(--ink); }
+.tm3-tags > span { min-width: 0; overflow-wrap: anywhere; }
+.tm3-tagicon { flex: none; margin-top: 1px; color: var(--ink); }
+.tm3-tags-two { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+@media (max-width: 1000px) { .tm3-profile-row { grid-template-columns: repeat(2, minmax(0, 236px)); } }
+@media (max-width: 520px) { .tm3-profile-row { grid-template-columns: minmax(0, 1fr); } }

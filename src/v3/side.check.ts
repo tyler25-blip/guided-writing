@@ -1,14 +1,25 @@
 // node src/v3/side.check.ts
 import assert from 'node:assert/strict'
-import { cleanCustom, commentProblems, customVoice, draftCard, keepCard, MAX_ABOUT, MAX_NAME, PERSONAS, personaName, sideLabel } from './side.ts'
+import { cleanCustom, commentLimit, commentProblems, customVoice, draftCard, keepCard, MAX_ABOUT, MAX_NAME, OLD, PERSONAS, PROFILE_CARD, PROFILES, personaName, sideLabel } from './side.ts'
 
-assert.deepEqual(Object.keys(PERSONAS), ['friend', 'philosopher', 'cat', 'kid'])
+assert.deepEqual(Object.keys(PERSONAS), [...OLD, ...PROFILES]) // v2 / base offer the first four, v3 the four profiles
+assert.deepEqual(OLD, ['friend', 'philosopher', 'cat', 'kid'])
+assert.deepEqual(PROFILES, ['adler', 'kierkegaard', 'seneca', 'berg'])
+for (const p of PROFILES) assert.ok(PROFILE_CARD[p].good.length && PROFILE_CARD[p].bad.length && PROFILE_CARD[p].school, p)
+assert.equal(sideLabel('seneca'), 'Side comment · Seneca')
+// the profiles may speak longer (the survey cards are about 50 words, up to two questions); the old voices stay at 30 words, one question
+assert.deepEqual(commentLimit('berg'), { words: 60, q: 2 })
+assert.deepEqual(commentLimit('cat'), { words: 30, q: 1 })
 assert.equal(sideLabel('philosopher'), 'Side comment · Philosopher')
 
 const ok = { kind: 'DE' as const, text: 'A talk tomorrow is a question, not an answer yet.', trap: 'reading his mind before he has said anything' }
 assert.deepEqual(commentProblems(ok), [])
 assert.ok(commentProblems({ ...ok, text: '' }).length) // empty
 assert.ok(commentProblems({ ...ok, text: 'word '.repeat(31) }).length) // over 30 words
+assert.deepEqual(commentProblems({ ...ok, text: 'word '.repeat(55) }, 'seneca'), []) // a profile: up to 60
+assert.ok(commentProblems({ ...ok, text: 'word '.repeat(61) }, 'seneca').length)
+assert.deepEqual(commentProblems({ ...ok, text: 'What helped then? Which part could you do again?' }, 'berg'), [])
+assert.ok(commentProblems({ ...ok, text: 'What helped then? Which part could you do again?' }, 'kid').length)
 assert.ok(commentProblems({ ...ok, trap: 'catastrophizing' }).length) // clinical / analysis word
 assert.ok(commentProblems({ ...ok, text: 'You should just ask him.' }).length) // advice word
 assert.ok(commentProblems({ ...ok, trap: 'x '.repeat(16) }).length) // trap over 15 words
