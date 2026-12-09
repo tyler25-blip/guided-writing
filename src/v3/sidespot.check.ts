@@ -49,4 +49,18 @@ assert.ok(ra.some(([a, b]) => rb.some(([c, d]) => alongside(a, b, c, d))))
   const graze = [cs[0], cs[1], { ...cs[2], y: 56 }] // its top 6 px under the line
   assert.equal(tangles(graze, [{ id: 'ab', from: 'a', to: 'b' }]), 1)
 }
+// a conclusion joined from two cards (Nicole 2026-12-08): placed between them, and neither of its two lines crosses a card or a line
+{
+  const v1 = { id: 'v1', text: 'v1', kind: 'DE' as const, x: 0, y: 250, w: 260, h: 300 }
+  const v2 = { id: 'v2', text: 'v2', kind: 'DE' as const, x: 800, y: 250, w: 260, h: 300 }
+  const cs = [...cards, v1, v2]
+  const es = [...edges, { id: 'l1', from: 'a1', to: 'v1' }, { id: 'l2', from: 'a3', to: 'v2' }]
+  const sz = { w: 260, h: 200 }
+  const p = sideSpot(v2, sz, cs, es, {}, 'NEXT', v1)
+  const b = { id: DRAFT, text: '', kind: 'NEXT' as const, x: p.x, y: p.y, ...sz }
+  assert.equal(tangles([...cs, b], [...es, { id: 'c1', from: 'v1', to: DRAFT }, { id: 'c2', from: 'v2', to: DRAFT }]), tangles(cs, es))
+  const [cx, d1, d2] = [p.x + sz.w / 2, Math.hypot(p.x - 130, p.y - 400), Math.hypot(p.x - 930, p.y - 400)]
+  assert.ok(cx > 260 && cx < 800, `between the two (x ${cx})`) // not next to one of them only
+  assert.ok(Math.abs(d1 - d2) < 500)
+}
 console.log('sidespot ok', at)

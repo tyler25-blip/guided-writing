@@ -1,17 +1,21 @@
 // Thought map v2 · the parts that are plain code (no AI): kinds, where cards go, which words were trimmed, the summary's main line.
+import { t } from './lang.ts'
 import { matchIn, tokens } from './mapchecks.ts'
 
 export type Kind = 'A' | 'B' | 'C' | 'DE' | 'NEXT'
 export const KINDS: Kind[] = ['A', 'B', 'C', 'DE', 'NEXT']
-export const LABEL: Record<Kind, string> = { A: 'What happened', B: 'What I told myself', C: 'What I felt', DE: 'Another way to see it', NEXT: 'Next step' }
+export const LABEL: Record<Kind, string> = { A: t('What happened', '發生了什麼'), B: t('What I told myself', '我對自己說的話'), C: t('What I felt', '我的感受'), DE: t('Another way to see it', '另一種看法'), NEXT: t('Next step', '下一步') }
 const COLS: Kind[] = ['A', 'B', 'C', 'DE', 'NEXT']
 
 // no AI: a rough guess at the kind of a short text (stubs, and the fallback for a card added on the canvas)
 const FEEL = /\b(feel|felt|feeling|tight|afraid|scared|anxious|sad|angry|numb|heavy|chest|stomach)/i
-export const feels = (text: string) => FEEL.test(text)
+const FEEL_ZH = /(感覺|覺得很|好累|害怕|怕|焦慮|緊張|難過|生氣|麻木|沉重|胸口|胃|心慌|不安|委屈|失望|羞愧|孤單)/
+const THINK_ZH = /(我覺得|我想|我一直想|我一定|我會|我應該|他一定|他覺得|他們覺得|萬一|要是)/
+export const feels = (text: string) => FEEL.test(text) || FEEL_ZH.test(text)
 export function guessKind(text: string): Kind {
   const t = text.replace(/[’‘]/g, "'")
-  if (FEEL.test(t)) return 'C'
+  if (FEEL.test(t) || FEEL_ZH.test(t)) return 'C'
+  if (THINK_ZH.test(t)) return 'B'
   if (/\b(i think|i keep thinking|i'm going to|i'll|i must|i should|they think|he thinks|she thinks|what if)\b/i.test(t)) return 'B'
   return 'A'
 }
@@ -49,7 +53,7 @@ export function optionsFor(msgs: M[], i: number): string[] {
 
 // the message split into pieces, kept = the words the card kept (normal ink), the rest is shown faded
 export function segments(source: string, card: string): { s: string; keep: boolean }[] {
-  const parts = source.split(/([\p{L}\d'’‘]+)/u)
+  const parts = source.split(/(\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\d'’‘])+)/u) // a Chinese character is a word of its own
   const wordIx = parts.flatMap((_, i) => (i % 2 ? [i] : []))
   const m = matchIn(tokens(card), wordIx.map((i) => tokens(parts[i])[0] ?? ''))
   const hit = new Set((m?.idx ?? []).map((k) => wordIx[k]))
@@ -577,7 +581,7 @@ export function summaryOf(cards: SC[], edges: { id: string; from: string; to: st
   const has = (a: string, b: string) => edges.some((e) => e.from === a && e.to === b)
   const b = of('B').find((x) => has(x.id, c.id)) ?? of('B')[0]
   const a = (b && of('A').find((x) => has(x.id, b.id))) || of('A')[0]
-  const rows = [a && { label: 'WHAT HAPPENED', text: a.text }, b && { label: 'WHAT YOU TOLD YOURSELF', text: b.text }, { label: 'WHAT YOU FELT', text: c.text }].filter((x): x is { label: string; text: string } => !!x)
+  const rows = [a && { label: t('WHAT HAPPENED', '發生了什麼'), text: a.text }, b && { label: t('WHAT YOU TOLD YOURSELF', '你對自己說的話'), text: b.text }, { label: t('WHAT YOU FELT', '你的感受'), text: c.text }].filter((x): x is { label: string; text: string } => !!x)
   // every "another way to see it" card on the main line, in chat order (at most 3); none there → the first one anywhere
   const des = of('DE').slice(0, 3).map((x) => x.text)
   const de = des.length ? des : cards.filter((x) => x.kind === 'DE').slice(0, 1).map((x) => x.text)

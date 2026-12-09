@@ -2,6 +2,7 @@
 // this way, nothing passes through us). Without one: the local server, if it runs here with a key in .env.
 import Anthropic from '@anthropic-ai/sdk'
 import { mapRoute } from './brain.ts'
+import { LANG } from './lang.ts'
 
 const MODEL = 'claude-sonnet-5-5'
 const KEYNAME = 'tm-api-key'
@@ -38,8 +39,9 @@ export const NEED_KEY = 'tm-need-key'
 let demo = false
 export const setDemo = (on: boolean) => void (demo = on)
 
-export async function ai<T>(path: string, body: unknown): Promise<T | null> {
+export async function ai<T>(path: string, input: unknown): Promise<T | null> {
   if (demo) return null
+  const body = { ...(input as object), lang: LANG } // the AI answers in the map's language (Nicole 2026-12-09)
   const key = getKey()
   try {
     if (key) {

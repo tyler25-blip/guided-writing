@@ -13,7 +13,7 @@
 .tm.look-v2 button.solid:hover:not(:disabled) { background: #FFE6BC; }
 
 .tm.look-v2 .tm-card { padding: 0; gap: 11px; border: 0; border-radius: 0; background: transparent; box-shadow: none;
-  -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--on-card); font: 400 14px/20px Geist, Inter, system-ui, sans-serif; }
+  -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--on-card); font: 400 14px/20px Geist, Inter, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; }
 .tm.look-v2 .tm-shape { position: absolute; left: 0; top: 0; z-index: -1; overflow: visible; pointer-events: none; transition: filter 0.15s; }
 .tm.look-v2 .tm-shape-fill { fill: var(--k-A); }
 .tm.look-v2 .tm-card.is-B .tm-shape-fill { fill: var(--k-B); }
@@ -45,7 +45,7 @@
 .tm.look-v2 .tm-card.is-NEXT :is(.tm-text, textarea) { width: 300px; }
 /* the tag: an outlined mono capsule above the sentence (it comes after the text in the DOM, so pull it first) */
 .tm.look-v2 .tm-card .tm-kind, .tm.look-v2 .tm-card .tm-kind:disabled { position: static; order: -1; height: 22px; padding: 0 9px; border-radius: 999px;
-  font: 500 11px/20px 'Geist Mono', 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.07em;
+  font: 500 11px/20px 'Geist Mono', 'IBM Plex Mono', 'PingFang TC', 'Noto Sans TC', monospace; text-transform: uppercase; letter-spacing: 0.07em;
   color: var(--on-card); background: transparent; border: 1px solid var(--on-card); box-shadow: none; }
 /* states live on the shape, not on the (invisible) box */
 .tm.look-v2 .tm-card:is(:hover, .sel) .tm-shape { filter: drop-shadow(0 0 2px var(--ring)) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35)); }
@@ -161,7 +161,7 @@
 /* ---------- look=v3, zoomed out: each card shows a shorter version of its sentence, always inside the card (Nicole 2026-12-07; the size is set and fitted in MapApp) ---------- */
 .tm.look-v3 .tm-zt { display: none; }
 .tm.look-v3 .tm-layer.zt-far .tm-zt { position: absolute; inset: 12px 14px; display: flex; align-items: center; overflow: hidden; pointer-events: none;
-  font-family: Geist, Inter, system-ui, sans-serif; font-weight: 600; line-height: 1.2; overflow-wrap: normal; word-break: normal; color: var(--ink); }
+  font-family: Geist, Inter, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; font-weight: 600; line-height: 1.2; overflow-wrap: normal; word-break: normal; color: var(--ink); }
 .tm.look-v3 .tm-card.is-A .tm-zt { color: #FFFFFF; }
 .tm.look-v3 .tm-layer.zt-far .tm-card > :is(.tm-names, .tm3-trap) { visibility: hidden; }
 /* the tags stay (Nicole 2026-12-07): enlarged (--zt-tag, set in MapApp) and centred on the card's top edge, so the short text keeps the whole card */
@@ -175,20 +175,20 @@
 .tm.look-v3 .tm-card.is-twin { box-shadow: 0 0 0 3px rgba(26, 111, 230, 0.45), 0 6px 18px rgba(26, 111, 230, 0.18); }
 
 /* look=v3: choosing who comments (Figma 506:339): four profile cards in the middle of the screen */
-.tm3-profiles-scrim { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 24px; overflow: auto; background: rgba(255, 255, 255, 0.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.tm3-profiles-scrim { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 24px; overflow: auto; touch-action: pan-y; overscroll-behavior: contain; background: rgba(255, 255, 255, 0.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .tm3-profiles { display: flex; flex-direction: column; gap: 6px; max-width: 1040px; margin: auto; }
 .tm3-profiles .tm3-sidehead { display: flex; align-items: center; justify-content: space-between; margin: 0; font-size: 17px; }
 .tm .tm3-profiles .tm3-close { min-height: 28px; padding: 0 10px; font-size: 20px; }
 .tm3-profiles > .tm-tip { margin: 0 0 10px; }
-.tm3-profile-row { display: grid; grid-template-columns: repeat(4, minmax(0, 236px)); gap: 16px; }
+.tm3-profile-row { display: grid; grid-template-columns: repeat(3, minmax(0, 236px)); gap: 16px; } /* three a row (Nicole 2026-12-09) */
 .tm .tm3-profile { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 14px 18px 18px; text-align: left; border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.9); background: rgba(255, 255, 255, 0.88); box-shadow: 0 2px 4px rgba(28, 28, 30, 0.04), 0 10px 28px rgba(28, 28, 30, 0.1); color: var(--ink); cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
 .tm .tm3-profile:hover, .tm .tm3-profile:focus-visible { transform: translateY(-3px); box-shadow: 0 0 0 2px rgba(26, 115, 235, 0.55), 0 14px 32px rgba(26, 115, 235, 0.16); }
 .tm3-profile img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: contain; mix-blend-mode: multiply; pointer-events: none; }
 .tm3-profile b { font-size: 21px; line-height: 26px; font-weight: 600; color: var(--ink); }
 .tm3-profile-line { font-size: 12.5px; line-height: 17px; color: var(--ink); min-height: 51px; }
-.tm3-tags { display: flex; align-items: flex-start; gap: 5px; font-size: 11px; line-height: 15px; color: var(--ink); }
-.tm3-tags > span { min-width: 0; overflow-wrap: anywhere; }
-.tm3-tagicon { flex: none; margin-top: 1px; color: var(--ink); }
-.tm3-tags-two { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-@media (max-width: 1000px) { .tm3-profile-row { grid-template-columns: repeat(2, minmax(0, 236px)); } }
+.tm3-profiles .tm3-headbtns { display: flex; align-items: center; gap: 4px; }
+.tm3-profile-group { margin: 6px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink); opacity: 0.7; }
+.tm .tm3-profile.is-suggested { border: 2px solid var(--accent); } /* the three suggested for the card */
+.tm3-profiles .tm3-ranking { margin: 40px 0; text-align: center; }
+@media (max-width: 780px) { .tm3-profile-row { grid-template-columns: repeat(2, minmax(0, 236px)); } }
 @media (max-width: 520px) { .tm3-profile-row { grid-template-columns: minmax(0, 1fr); } }

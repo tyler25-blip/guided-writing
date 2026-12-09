@@ -4,13 +4,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { isCrisis } from '../triggers.ts'
 import { keepLook, LOOK } from './look.ts'
+import { setLang, t, ZH } from './lang.ts'
 import { SHORT_FONT, shortOf, zoomLevel } from './zoomtext.ts'
 import { copyId, isCopy, oneFact, origId } from './onefact.ts'
 import { GlassDefs, glassStyle } from './Glass.tsx'
 import { CHROMIUM } from './glass.ts'
 import { DevPanel } from './dev.tsx'
 import { loops } from './graph.ts'
-import { afterNaming, demoBreak, demoComment, DEMO_CUSTOM, DEMO_OUTCOME, demoNewKind, demoSide, demoState, demoLines, demoMade, demoNotes, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
+import { afterNaming, demoBreak, demoChallenge, demoComment, demoDebate, DEMO_CUSTOM, DEMO_OUTCOME, demoNewKind, demoSide, demoState, demoLines, demoMade, demoNotes, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
 import { ExplainPanel } from './ExplainPanel.tsx'
 import { ask, askClose, askOther, askVia, askWhere, candidates, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
 import { arrange, lay, makeCards } from './build.ts'
@@ -21,10 +22,13 @@ import { curve, routes, spine, type Box } from './spine.ts'
 import { sideSpot as placeSide } from './sidespot.ts'
 import { grid, heads, nextTo, ringRoom, snap } from './grid.ts'
 import { answerCard, checkFor, DAY, dueSteps, icsFor, markAsked, snooze, type Check } from './checkin.ts'
-import { cleanCustom, draftCard, keepCard, MAX_ABOUT, MAX_NAME, OLD, PERSONAS, PROFILE_CARD, PROFILES, personaName, profileImg, sideLabel, type Comment, type Custom, type Persona, type SideMeta } from './side.ts'
+import { blurbOf, cleanCustom, conclusionCard, draftCard, goodTop, keepCard, MAX_ABOUT, MAX_NAME, OLD, personaName, pickerOrder, profileImg, rankByWords, sideLabel, keptPoints, pointsOf, pointsText, tagOf, type ChallengeReply, type Comment, type Custom, type DebateReply, type Persona, type Profile, type Point, type SideMeta, type Turn } from './side.ts'
 import { ai, getKey, hasServer, NEED_KEY, setDemo, setKey } from './link.ts'
 import { describe, feels, fitView, freeSpot, freeSpotLinked, guessKind, LABEL, optionsFor, segments, summaryOf, tidyPiles, zoomAt, layered, type Kind, type Piles, type View } from './place.ts'
 import { getConsent, newSid, saveConsent, upload, type Consent } from './cloud.ts'
+import { act, onAct, type Act } from './acts.ts'
+import { Tour } from './Tour.tsx'
+import { seenTours, tourSteps, type TourId } from './tour.ts'
 import { file as fileMap, open as openOld, readHistory, writeHistory } from './history.ts'
 import { ConsentModal, HistoryPanel, SharePanel } from './Study.tsx'
 import './map.css'
@@ -38,8 +42,9 @@ export type Edge = { id: string; from: string; to: string; label?: string; by?: 
 export type Notes = { have: Record<string, boolean>; named?: boolean; deAsked?: number; core: string; stuck: string; help: string; ready: boolean; heard?: { kind: string; text: string }[]; asked_because?: string } // heard / asked_because: for the AI report (/v3/report); older saves lack them
 export type Msg = { role: 'you' | 'ai'; text: string; propose?: boolean; declined?: boolean; notes?: Notes; options?: string[]; naming?: boolean; why?: Why } // why: the demo presenter's popup for this reply; propose: the AI offers a map; options: two words offered for the feeling; naming: the person's chosen words
 type Phase = 'chat' | 'layout' | 'map'
-// inviting a side comment: choose a persona (or describe one: step 'custom'), then pick a thought/feeling card (on) and a fact (fact) on the map
-export type Commenting = { step: 'persona' | 'custom' | 'pick' | 'thinking' | 'error'; persona?: Persona; custom?: Custom; on?: string; fact?: string }
+// inviting a side comment: choose a persona (or describe one: step 'custom'), then pick one card on the map (on): a thought, a feeling or
+// what happened (Nicole 2026-12-08: one card is enough, it used to take a thought and a fact)
+export type Commenting = { step: 'persona' | 'custom' | 'pick' | 'thinking' | 'error'; persona?: Persona; custom?: Custom; on?: string }
 // risk: something they wrote sounded like hopelessness or self-harm → no map, no summary; support numbers instead
 // log: every AI decision on this map, for the back office (/map/admin). Stays in this browser like the map.
 export type Made = { id: string; text: string; kind: string; from: number; at?: number; why: string }
@@ -52,12 +57,13 @@ export type Log =
   | { t: 'break'; at: number; edge: string; question: string; example: string; card: string; what: string; when: string; where: string }
   | { t: 'summary'; at: number; restate: string; stuck: string; step: string }
   | { t: 'risk'; at: number; where: string; text: string }
-  | { t: 'comment'; at: number; persona: string; on: string; fact: string; text?: string; trap?: string; failed?: string[] } // a side comment asked for; failed = why none came (for the AI report)
+  | { t: 'comment'; at: number; persona: string; on: string; fact?: string; text?: string; trap?: string; failed?: string[] } // a side comment asked for (fact: older maps); failed = why none came (for the AI report)
+  | { t: 'challenge'; at: number; persona: string; with: string; you?: string; turns?: Turn[]; point?: string; conclusion?: string; failed?: string[] } // a voice challenged by the person (with 'you') or set against another voice
   | { t: 'close'; at: number; level: Hint; how: 'tap' | 'new' | 'offered' | 'none'; from: string; to: string; guess: string } // how the circle was closed: at which hint level, and whether it matches the program's guess
 // spreadAt: how many messages had been sent when the cards were made; areas: column titles; mode: how the person chose to arrange
 // demo: the scripted story (/map?demo), demoStep: the next script line; piles: where the piles lie (manual layout); view: pan and zoom
 // walk: the guided map is running (step = its stage, see walk.ts); pick = where the person chose to break the circle; hint = how much help closing the circle has taken so far; added = they already wrote "somewhere new" once (one is the limit, so this step always ends); via = a card they added beside another and then tapped: the open line now starts from it
-export type State = { sid?: string; phase: Phase; msgs: Msg[]; cards: Card[]; edges: Edge[]; ended: boolean; mode?: 'auto' | 'manual'; risk?: boolean; log?: Log[]; spreadAt?: number; areas?: { name: string; x: number; y: number }[]; demo?: boolean; demoStep?: number; piles?: Piles; view?: View; walk?: { step: number; pick?: 'DE' | 'NEXT'; hint?: Hint; added?: boolean; via?: string } }
+export type State = { sid?: string; phase: Phase; msgs: Msg[]; cards: Card[]; edges: Edge[]; ended: boolean; mode?: 'auto' | 'manual'; risk?: boolean; log?: Log[]; acts?: Act[]; spreadAt?: number; areas?: { name: string; x: number; y: number }[]; demo?: boolean; demoStep?: number; piles?: Piles; view?: View; walk?: { step: number; pick?: 'DE' | 'NEXT'; hint?: Hint; added?: boolean; via?: string } }
 export const KEY = 'thought-map-v3'
 type Set = (f: (s: State) => State) => void
 type Entry = Log extends infer L ? (L extends Log ? Omit<L, 'at'> : never) : never
@@ -69,7 +75,7 @@ const wOf = (c: { text: string; kind?: Kind; side?: unknown }) => sizeOf(c).w
 const WIDE = 1100
 const PICK_H = 300
 // the short kind tag on a card (the design system's tags); LABEL stays the long name in menus and row labels
-const TAG: Record<Kind, string> = { A: 'What happened', B: 'Thought', C: 'Felt', DE: 'Another way', NEXT: 'Next step' }
+const TAG: Record<Kind, string> = { A: t('What happened', '發生了什麼'), B: t('Thought', '念頭'), C: t('Felt', '感受'), DE: t('Another way', '另一種看法'), NEXT: t('Next step', '下一步') }
 const uid = () => Math.random().toString(36).slice(2, 9)
 const fresh = (): State => ({ sid: newSid(), phase: 'chat', msgs: [], cards: [], edges: [], ended: false }) // sid: this map's id in the study cloud and the history
 // /map?demo opens the scripted story, fresh; the address is tidied after the first render so a reload keeps going from the saved state
@@ -78,17 +84,24 @@ const load = (): State => {
   if (ENTER_DEMO) return { ...fresh(), demo: true, demoStep: 0 }
   try {
     const st: State = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
-    return { ...st, sid: st.sid ?? newSid(), cards: dated(st.cards) }
+    return { ...st, sid: st.sid ?? newSid(), cards: dated(st.cards), edges: noVoiceLinks(st.cards, st.edges) }
   } catch {
     return fresh()
   }
+}
+
+// two voices that talked it over are joined only through their conclusion card; older saved maps had a line between the two voices.
+// A voice that commented on another voice's card (Nicole 2026-12-09) keeps its line to that card.
+const noVoiceLinks = (cards: Card[], edges: State['edges']) => {
+  const voice = new Map(cards.filter((c) => c.side && !c.side.synth).map((c) => [c.id, c.side!.on]))
+  return edges.filter((e) => !(voice.has(e.from) && voice.has(e.to) && voice.get(e.to) !== e.from))
 }
 
 const plain = (cards: Card[]) => cards.map(({ id, text, kind }) => ({ id, text, kind }))
 export const lastNotes = (msgs: Msg[]) => msgs.findLast((m) => m.notes)?.notes
 const nextCard = (when: string, will: string, x: number, y: number): Card => {
   const [w, i] = [when, will].map((t) => t.trim().replace(/[.,;]+$/, ''))
-  return { id: uid(), text: `When ${w}, I will ${i}.`, src: 'you', kind: 'NEXT', step: { when: w, will: i }, x, y, stack: [], t: Date.now() }
+  return { id: uid(), text: t(`When ${w}, I will ${i}.`, `${w}的時候，我會${i}。`), src: 'you', kind: 'NEXT', step: { when: w, will: i }, x, y, stack: [], t: Date.now() }
 }
 
 // every next step carries its check-in date (three days after it was made); older saved maps get one on load
@@ -106,13 +119,13 @@ function CalButton({ card }: { card: Card }) {
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'did-it-happen.ics' })
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-    setNote(`Reminder saved for ${WEEKDAY[new Date(due).getDay()]} 7 pm`)
+    setNote(t(`Reminder saved for ${WEEKDAY[new Date(due).getDay()]} 7 pm`, `已存好提醒：星期${'日一二三四五六'[new Date(due).getDay()]}晚上 7 點`))
     setTimeout(() => setNote(''), 2000)
   }
   return (
     <span className="tm3-cal">
-      <button onClick={save} title="A reminder in your own calendar, three days from when you made this step">
-        Add to calendar
+      <button onClick={save} title={t("A reminder in your own calendar, three days from when you made this step", "在你自己的行事曆加一個提醒，就在你定下這一步的三天後")}>
+        {t("Add to calendar", "加到行事曆")}
       </button>
       {note && <span className="tm3-calnote">{note}</span>}
     </span>
@@ -121,26 +134,26 @@ function CalButton({ card }: { card: Card }) {
 
 // --- stubs: used when the AI is unavailable ---------------------------------------------------
 // the AI's invitations to see it another way, in order: evidence, logic, a new belief (up to three; the person says every answer themselves)
-const INVITE = /doesn.t quite fit|actually look like|want them to tell themselves/
+const INVITE = /doesn.t quite fit|actually look like|want them to tell themselves|不太吻合|實際上會是什麼樣子|對自己說什麼/
 const stubReply = (msgs: Msg[]): Msg => {
   const mine = msgs.filter((m) => m.role === 'you' && !m.naming)
-  const kinds = new Set(mine.flatMap((m) => m.text.split(/(?<=[.!?])\s+/).map(guessKind)))
+  const kinds = new Set(mine.flatMap((m) => m.text.split(/(?<=[.!?])\s+|(?<=[。！？])/).map(guessKind)))
   const offered = msgs.filter((m) => m.options?.length).length
   const asked = msgs.filter((m) => m.role === 'ai' && INVITE.test(m.text)).length
-  if (msgs.at(-1)?.naming) return { role: 'ai', text: 'Thank you for putting a word to it. Is there anything about this that doesn’t quite fit that thought?' }
+  if (msgs.at(-1)?.naming) return { role: 'ai', text: t("Thank you for putting a word to it. Is there anything about this that doesn’t quite fit that thought?", "謝謝你為它找到一個詞。這件事裡，有沒有什麼和那個念頭不太吻合？") }
   // a feeling in the latest message that has no name yet → two different words to choose from
-  if (feels(mine.at(-1)?.text ?? '') && offered < 2) return { role: 'ai', text: 'That sounds like the feeling underneath all this. If you put a word to it, which is closer?', options: offered ? ['afraid', 'ashamed'] : ['dread', 'overwhelmed'] }
+  if (feels(mine.at(-1)?.text ?? '') && offered < 2) return { role: 'ai', text: t("That sounds like the feeling underneath all this. If you put a word to it, which is closer?", "這聽起來像是這一切底下的感受。如果要找一個詞，哪個比較接近？"), options: offered ? [t('afraid', '害怕'), t('ashamed', '羞愧')] : [t('dread', '恐懼'), t('overwhelmed', '招架不住')] }
   const lastAi = msgs.findLast((m) => m.role === 'ai')?.text ?? ''
   if (asked && INVITE.test(lastAi)) {
-    if (asked === 1) return { role: 'ai', text: 'That is something that does not fit the thought, and it came from you. When you imagine it going wrong, what would that actually look like?' }
-    if (asked === 2) return { role: 'ai', text: 'So that is how it would really look. If a friend had this thought, what would you want them to tell themselves?' }
-    return { role: 'ai', text: 'That is a kinder way to hold it, and it is yours. I think we have enough to lay this out.', propose: true }
+    if (asked === 1) return { role: 'ai', text: t("That is something that does not fit the thought, and it came from you. When you imagine it going wrong, what would that actually look like?", "這是和那個念頭不吻合的地方，而且是你自己說的。當你想像事情搞砸，實際上會是什麼樣子？") }
+    if (asked === 2) return { role: 'ai', text: t("So that is how it would really look. If a friend had this thought, what would you want them to tell themselves?", "所以實際上會是那樣。如果朋友有這個念頭，你會希望他對自己說什麼？") }
+    return { role: 'ai', text: t("That is a kinder way to hold it, and it is yours. I think we have enough to lay this out.", "這是比較溫和的看待方式，而且是你自己的。我想我們已經有足夠的內容可以攤開來看了。"), propose: true }
   }
-  if (asked) return { role: 'ai', text: 'Thanks for adding that. I think we have enough to lay this out.', propose: true }
-  if (kinds.has('A') && kinds.has('B') && kinds.has('C')) return { role: 'ai', text: 'There are quite a few threads here now, and they are all yours. I think we have enough to lay this out.', propose: true }
-  if (!kinds.has('B')) return { role: 'ai', text: 'That is what is coming up for you. When it comes back, what goes through your mind?' }
-  if (!kinds.has('C')) return { role: 'ai', text: 'So there is a thought that keeps returning. How does that leave you feeling?' }
-  return { role: 'ai', text: 'Thank you. What happened right before it started?' }
+  if (asked) return { role: 'ai', text: t("Thanks for adding that. I think we have enough to lay this out.", "謝謝你補充。我想我們已經有足夠的內容可以攤開來看了。"), propose: true }
+  if (kinds.has('A') && kinds.has('B') && kinds.has('C')) return { role: 'ai', text: t("There are quite a few threads here now, and they are all yours. I think we have enough to lay this out.", "現在這裡有好幾條線索，全是你自己的。我想我們已經有足夠的內容可以攤開來看了。"), propose: true }
+  if (!kinds.has('B')) return { role: 'ai', text: t("That is what is coming up for you. When it comes back, what goes through your mind?", "這是正在浮現的東西。當它又回來時，你腦中閃過什麼？") }
+  if (!kinds.has('C')) return { role: 'ai', text: t("So there is a thought that keeps returning. How does that leave you feeling?", "所以有一個念頭一直回來。它讓你有什麼感受？") }
+  return { role: 'ai', text: t("Thank you. What happened right before it started?", "謝謝你。它開始之前，剛好發生了什麼？") }
 }
 // one card per sentence, whole sentences only (delete-only by construction); the message right after one of the AI's invitations is the person's own D/E
 const stubCards = (msgs: Msg[]) => {
@@ -185,12 +198,23 @@ export function arrangeLoose(st: State, size: { w: number; h: number }): State |
   return { ...st, cards, areas, piles: cards.some((c) => c.pile) ? st.piles : undefined, view: { ...fitView(boxes, size.w, size.h), n: Date.now() } }
 }
 
-const SAFE = 'Something you wrote sounds really heavy. The map can wait. Please talk to someone now: the numbers are under “Get support”.'
+const SAFE = t('Something you wrote sounds really heavy. The map can wait. Please talk to someone now: the numbers are under “Get support”.', '你寫的內容聽起來很沉重。地圖可以等。請現在就找人談談：電話號碼在「尋求支持」裡。')
 
 export default function MapApp() {
   const [s, setS] = useState<State>(load)
   setDemo(!!s.demo) // before any child asks the AI: in demo mode nothing ever does
   const set = (f: (s: State) => State) => setS((p) => tidyPiles(f(p)))
+  onAct((a) => setS((p) => ({ ...p, acts: [...(p.acts ?? []), a] })))
+  // the parts of a session, for the back office's timeline: only changes seen in this page, not the state a reload brings back
+  const was = useRef({ msgs: s.msgs.length, phase: s.phase, walk: !!s.walk, ended: s.ended })
+  useEffect(() => {
+    const w = was.current
+    if (!w.msgs && s.msgs.length) act('chat-start')
+    if (w.phase !== 'map' && s.phase === 'map') act('map')
+    if (w.walk && !s.walk && s.phase === 'map' && !s.ended) act('walk-end')
+    if (!w.ended && s.ended) act('ended')
+    was.current = { msgs: s.msgs.length, phase: s.phase, walk: !!s.walk, ended: s.ended }
+  }, [s.msgs.length, s.phase, s.walk, s.ended])
   useEffect(() => {
     localStorage.setItem(KEY, JSON.stringify(s))
   }, [s])
@@ -215,12 +239,17 @@ export default function MapApp() {
   const [summary, setSummary] = useState(false)
   const [fitAll, setFitAll] = useState(0) // bumped to fit every card in view (MapCanvas) as the summary opens
   const [talk, setTalk] = useState(() => s.phase !== 'map') // the conversation pane; shut once the map is laid out
+  const [debate, setDebate] = useState<string | null>(null) // a conclusion card whose exchange the left pane shows instead of the conversation
   const [help, setHelp] = useState(false)
   const [focus, setFocus] = useState<{ msg: number; text: string } | null>(null) // the message a clicked card came from, and the card's words
   const [keyOpen, setKeyOpen] = useState(false)
   const [needKey, setNeedKey] = useState(false)
   const [demoMenu, setDemoMenu] = useState(false)
   const [comment, setComment] = useState<Commenting | null>(null)
+  // the guided tour (Tour.tsx): each part once, when its screen is calm; "?" replays the part for this screen
+  const [tour, setTour] = useState<TourId | null>(null)
+  const voices = s.cards.filter((c) => c.side && !c.side.synth)
+  const tourIds = { voice: voices.find((c) => c.side!.draft)?.id, voices: ((k) => (k.length >= 2 ? [k[0].id, k[1].id] : undefined))(voices.filter((c) => !c.side!.draft)) as [string, string] | undefined, conclusion: s.cards.find((c) => c.side?.synth && c.side.draft)?.id }
   // the three-day check-in: one next step whose day has come, asked once a day (Part 3)
   const [checkin, setCheckin] = useState<null | { id: string; step: 'ask' | 'note' | 'notyet'; answer?: 'yes' | 'partly' }>(null)
   useEffect(() => {
@@ -285,9 +314,9 @@ export default function MapApp() {
       const m = s.msgs[i]
       return m?.role === 'ai' && m.why ? { key: `m${i}`, why: m.why } : null
     }
-    if (checkin) return { key: `ci${checkin.id}${checkin.step}`, why: { what: 'Three days later, the map asks how the step went.', mech: 'Did it happen? The answer becomes a new fact, so the story continues on the same line.', ai: 'Asked one question. Did not judge the outcome or add advice.' } }
+    if (checkin) return { key: `ci${checkin.id}${checkin.step}`, why: { what: t('Three days later, the map asks how the step went.', '三天後，地圖問這一步進行得如何。'), mech: t('Did it happen? The answer becomes a new fact, so the story continues on the same line.', '做到了嗎？回答會變成一件新的事，故事在同一條線上繼續。'), ai: t('Asked one question. Did not judge the outcome or add advice.', '只問一個問題，不評斷結果，也不加建議。') } }
     const draft = s.cards.findLast((c) => c.side?.draft)
-    if (draft?.side) return { key: `side${draft.id}`, why: { what: draft.side.persona === 'custom' ? `They described a voice of their own (“${personaName('custom', draft.side.custom)}”) and invited its side comment.` : `They invited a side comment from ${personaName(draft.side.persona).replace(/^(?!A )/, 'the ').toLowerCase()}.`, mech: 'A second voice, clearly marked. The trap is named in plain words, never as a label.', ai: 'Wrote one card in that voice. It stays a draft until they keep it.' } }
+    if (draft?.side) return { key: `side${draft.id}`, why: { what: draft.side.persona === 'custom' ? t(`They described a voice of their own (“${personaName('custom', draft.side.custom)}”) and invited its side comment.`, `使用者描述了自己的角色（「${personaName('custom', draft.side.custom)}」），並邀請它留言。`) : t(`They invited a side comment from ${personaName(draft.side.persona).replace(/^(?!A )/, 'the ').toLowerCase()}.`, `使用者邀請${personaName(draft.side.persona)}留言。`), mech: t("A second voice, clearly marked. The trap is named in plain words, never as a label.", "第二個聲音，清楚標示。陷阱用白話說出來，絕不貼標籤。"), ai: t("Wrote one card in that voice. It stays a draft until they keep it.", "用那個聲音寫了一張卡。在使用者留下之前都是草稿。") } }
     const w = plan && s.walk && walkWhy(plan, s.walk.step, s.cards, s.walk.hint)
     return w ? { key: `w${s.walk!.step}h${s.walk!.hint ?? 0}`, why: w } : null
   })()
@@ -325,7 +354,7 @@ export default function MapApp() {
   }
   const arrange = () => {
     const next = arrangeLoose(s, { w: innerWidth - (talk ? paneW : 0), h: innerHeight })
-    if (!next) return say('Every card already has a line, so there is nothing to arrange.')
+    if (!next) return say(t('Every card already has a line, so there is nothing to arrange.', '每張卡都已經有連線，沒有需要排列的。'))
     setUndo(s)
     setS(next)
     logIt(set, { t: 'arrange', groups: [], lines: [] })
@@ -337,7 +366,7 @@ export default function MapApp() {
     return () => removeEventListener(NEED_KEY, on)
   }, [])
   const say = (t: string) => (setToast(t), setTimeout(() => setToast(''), 2200))
-  const reset = () => (setComment(null), setSummary(false), setFocus(null), setTalk(true), setAsking(false), setUndo(null), setHist(false))
+  const reset = () => (setComment(null), setDebate(null), setSummary(false), setFocus(null), setTalk(true), setAsking(false), setUndo(null), setHist(false))
   // "New map": the current map goes into the history (bottom left) first
   const restart = () => {
     if (!s.demo) writeHistory(fileMap(readHistory(), s, Date.now()))
@@ -354,7 +383,9 @@ export default function MapApp() {
   // any text the person writes
   const risky = (t: string, where = 'chat') => isCrisis(t) && (set((p) => ({ ...p, risk: true })), logIt(set, { t: 'risk', where: `${where} (risk words)`, text: t }), setCrisis(true), true)
   const openSource = (c: Card) => {
+    if (c.side?.synth) return (setDebate(c.id), setTalk(true)) // a conclusion card: the exchange it came from, in the left pane
     if (c.from === undefined || !s.msgs[c.from]) return
+    setDebate(null)
     setFocus({ msg: c.from, text: c.text })
     setTalk(true)
   }
@@ -375,11 +406,11 @@ export default function MapApp() {
   // missing-key notice: in the chat it sits just above the input box, on the map at the top centre
   const notice = needKey && !keyOpen && (
     <div className="tm-needkey" role="status">
-      The AI needs an Anthropic API key to answer.
+      {t("The AI needs an Anthropic API key to answer.", "AI 需要 Anthropic API 金鑰才能回應。")}
       <button className="solid" onClick={() => setKeyOpen(true)}>
-        Add your key
+        {t("Add your key", "輸入你的金鑰")}
       </button>
-      <button onClick={() => ((noKeyNag.current = true), setNeedKey(false))}>Not now</button>
+      <button onClick={() => ((noKeyNag.current = true), setNeedKey(false))}>{t("Not now", "先不要")}</button>
     </div>
   )
   // the demo menu (any build): jump to a screen of the story
@@ -407,13 +438,27 @@ export default function MapApp() {
   }
   // the cards on the map right now: during the guided walk only the ones it has brought out (facts come first, so a side
   // comment can be invited once a thought or feeling is out too)
+  const calm = !tour && !!consent && !s.demo && !s.risk && !keyOpen && !needKey && !help && !hist && !sharePop && !comment && !asking && !summary && !crisis && !checkin
+  // the first part that applies to this screen and this device has not seen yet
+  const free = s.phase === 'map' && !s.walk && !s.ended
+  const due: [TourId, unknown][] = [['A', s.phase === 'chat'], ['B', free], ['C3', free && tourIds.conclusion], ['C1', free && tourIds.voice], ['C2', free && tourIds.voices]]
+  const seen = calm ? seenTours() : []
+  const nextTour = calm ? (due.find(([id, ok]) => ok && !seen.includes(id) && (id === 'A' || id === 'B' || seen.includes('B')))?.[0] ?? null) : null
+  useEffect(() => {
+    if (!nextTour) return
+    const w = setTimeout(() => setTour(nextTour), 700) // after the screen settles (a new card is brought into view first)
+    return () => clearTimeout(w)
+  }, [nextTour])
   const onMap = plan && s.walk ? s.cards.filter((c) => c.side || plan.path.slice(0, s.walk!.step + 1).includes(c.id)) : s.cards
   const finish = () => (s.risk || s.cards.some((c) => c.kind === 'NEXT' && !c.side) ? end() : setAsking(true))
   return (
     <div className={`tm${LOOK === 'base' ? '' : ` look-${LOOK}`}${s.phase === 'map' ? (talk ? ' talk-open' : '') : ' solo'}${panel ? ' has-panel' : ''}`}>
-      <aside className={`tm-left${talk || s.phase !== 'map' ? '' : ' shut'}`} aria-label="Conversation" style={s.phase === 'map' ? { width: paneW } : undefined}>
-        <Chat s={s} set={set} risky={risky} onRisk={() => setCrisis(true)} say={say} ro={s.phase !== 'chat'} focus={focus} notice={s.phase === 'chat' && notice} />
-        {s.phase === 'map' && <div className="tm-resize" role="separator" aria-orientation="vertical" aria-label="Drag to resize the conversation" onPointerDown={resize} />}
+      <aside className={`tm-left${talk || s.phase !== 'map' ? '' : ' shut'}`} aria-label={t("Conversation", "對話")} style={s.phase === 'map' ? { width: paneW } : undefined}>
+        {(() => {
+          const d = debate && s.phase === 'map' ? s.cards.find((c) => c.id === debate && c.side?.synth) : undefined
+          return d ? <Exchange card={d} close={() => setDebate(null)} /> : <Chat s={s} set={set} risky={risky} onRisk={() => setCrisis(true)} say={say} ro={s.phase !== 'chat'} focus={focus} notice={s.phase === 'chat' && notice} />
+        })()}
+        {s.phase === 'map' && <div className="tm-resize" role="separator" aria-orientation="vertical" aria-label={t("Drag to resize the conversation", "拖曳以調整對話欄寬度")} onPointerDown={resize} />}
       </aside>
       <div className="tm-right">
         <div className="tm-top">
@@ -423,7 +468,7 @@ export default function MapApp() {
               <rect x="3" y="4" width="18" height="16" rx="3" />
               <path d="M9 4v16" />
             </svg>
-            Conversation
+            {t("Conversation", "對話")}
           </button>
           ) : (
             <span />
@@ -431,53 +476,63 @@ export default function MapApp() {
           <span className="tm-actions">
             {s.risk && (
               <button className="solid" onClick={() => setCrisis(true)}>
-                Get support
+                {t("Get support", "尋求支持")}
               </button>
             )}
             {s.phase === 'map' && !s.ended && undo && (
-              <button onClick={() => (setS(undo), setUndo(null))} title="Put the cards back where they were">
-                Undo arrange
+              <button onClick={() => (setS(undo), setUndo(null), act('undo-arrange'))} title={t("Put the cards back where they were", "把卡片放回原位")}>
+                {t("Undo arrange", "復原排列")}
               </button>
             )}
             {s.phase === 'map' && !s.ended && !s.risk && !s.walk && (
-              <button onClick={arrange} title="Cards you have connected stay put; the others are laid out for you">
-                Arrange for me
+              <button onClick={() => (arrange(), act('arrange'))} title={t("Cards you have connected stay put; the others are laid out for you", "已連線的卡片不動，其他的幫你排好")}>
+                {t("Arrange for me", "幫我排好")}
               </button>
             )}
             {s.phase === 'map' && !s.ended && (
-              <button className="solid" onClick={finish}>
-                That’s enough for now
+              <button className="solid" data-tour="enough" onClick={() => (act('enough'), finish())}>
+                {t("That’s enough for now", "今天先到這裡")}
               </button>
             )}
-            {s.phase === 'map' && !s.risk && !comment && onMap.some((c) => c.kind === 'A') && onMap.some((c) => !c.side && (c.kind === 'B' || c.kind === 'C')) && (
-              <button onClick={() => setComment({ step: 'persona' })} title="Invite an AI persona to comment on one thought and one thing that happened">
-                Side comment
+            {s.phase === 'map' && !s.risk && !comment && onMap.some((c) => !c.side && (c.kind === 'A' || c.kind === 'B' || c.kind === 'C')) && (
+              <button data-tour="invite" onClick={() => setComment(LOOK === 'v3' ? { step: 'pick' } : { step: 'persona' })} title={t("Invite an AI persona to comment on one card on your map", "邀請一位 AI 角色在你地圖上的一張卡留言")}>
+                {t("Side comment", "請角色留言")}
               </button>
             )}
-            {s.phase === 'map' && s.ended && <button onClick={openSummary}>Summary</button>}
-            {(s.ended || s.phase !== 'chat' || s.msgs.length > 0) && <button onClick={restart}>New map</button>}
-            <button className="tm-keybtn" onClick={() => setKeyOpen(true)} title="Your Anthropic API key">
-              AI key
+            {s.phase === 'map' && s.ended && <button onClick={() => (act('summary'), openSummary())}>{t("Summary", "總結")}</button>}
+            {(s.ended || s.phase !== 'chat' || s.msgs.length > 0) && <button onClick={() => (act('new-map'), restart())}>{t("New map", "新地圖")}</button>}
+            <button className="tm-keybtn" onClick={() => setKeyOpen(true)} title={t("Your Anthropic API key", "你的 Anthropic API 金鑰")}>
+              {t("AI key", "AI 金鑰")}
+            </button>
+            <button className="tm-lang" onClick={() => (act('lang', ZH ? 'en' : 'zh'), setTimeout(() => setLang(ZH ? 'en' : 'zh'), 60))} title={t('切換成中文 (Switch to Chinese)', 'Switch to English（切換成英文）')} aria-label={t('Language: English. Switch to Chinese', '語言：中文。切換成英文')}>
+              {ZH ? <><b>中</b> / EN</> : <>中 / <b>EN</b></>}
             </button>
           </span>
         </div>
         {s.phase === 'layout' && <Layout s={s} set={set} done={() => setTalk(false)} />}
-        {s.phase === 'map' && <MapCanvas key={JSON.stringify(s.view)} s={s} set={set} risky={risky} onOpen={openSource} onPick={(c) => talk && openSource(c)} plan={plan} onFinish={(cards) => (s.risk || cards.some((c) => c.kind === 'NEXT' && !c.side) ? end(cards) : setAsking(true))} fitAll={fitAll} comment={comment} setComment={setComment} />}
+        {s.phase === 'map' && <MapCanvas key={JSON.stringify(s.view)} s={s} set={set} risky={risky} onOpen={openSource} onPick={(c) => talk && openSource(c)} onBlank={() => debate && (setDebate(null), setTalk(false))} plan={plan} onFinish={(cards) => (s.risk || cards.some((c) => c.kind === 'NEXT' && !c.side) ? end(cards) : setAsking(true))} fitAll={fitAll} comment={comment} setComment={setComment} />}
         {s.phase === 'map' && s.ended && !summary && (
-          <button className="tm-pinned" onClick={openSummary} title="Open the summary">
-            <span className="tm-tag">Tonight’s summary</span>
+          <button className="tm-pinned" onClick={openSummary} title={t("Open the summary", "開啟總結")}>
+            <span className="tm-tag">{t("Tonight’s summary", "今晚的總結")}</span>
             {s.risk ? '…' : summaryOf(s.cards.filter((c) => !c.side), s.edges).names.join(' · ') || 'Open'}
           </button>
         )}
-        {s.phase === 'map' && (
-          <button className="tm-q" aria-label="Help" aria-pressed={help} onClick={() => setHelp(!help)}>
+        {(s.phase === 'map' || s.phase === 'chat') && (
+          <button className="tm-q" aria-label={t("Help", "說明")} aria-pressed={help} onClick={() => setHelp(!help)}>
             ?
           </button>
         )}
-        {help && s.phase === 'map' && (
-          <p className="tm-help">
-            Drag a card to move it · drag a dot on its edge to another card to connect · drop a card onto another to stack · select a card, then the eye shows where it came from · double-click a card to edit, the canvas to add · click a line to keep or remove it · drag the canvas or scroll to pan, pinch or ⌘/Ctrl + scroll to zoom
-          </p>
+        {help && (s.phase === 'map' || s.phase === 'chat') && (
+          <div className="tm-help">
+            <p>
+              {s.phase === 'map'
+                ? t('Drag a card to move it · drag a dot on its edge to another card to connect · drop a card onto another to stack · select a card, then the eye shows where it came from · double-click a card to edit, the canvas to add · click a line to keep or remove it', '拖動卡片可以移動 · 從卡片邊緣的圓點拉線到另一張卡可以連起來 · 把卡片放到另一張上會疊在一起 · 選一張卡，再點眼睛可以看它從哪句話來 · 雙擊卡片可以編輯，雙擊空白處可以新增 · 點一條線可以保留或刪除')
+                : t('Talk it through with the AI first; the map appears when the story is laid out.', '先跟 AI 聊一聊，故事攤開之後，地圖就會出現。')}
+            </p>
+            <button className="tm-quiet" onClick={() => (setHelp(false), setTour(s.phase === 'chat' ? 'A' : 'B'))}>
+              {t('Replay the tour', '重看導覽')}
+            </button>
+          </div>
         )}
       </div>
       {keyOpen && <KeyPanel close={() => (setKeyOpen(false), setNeedKey(false), getKey() && (noKeyNag.current = false))} />}
@@ -497,7 +552,7 @@ export default function MapApp() {
       {checkin && s.cards.some((c) => c.id === checkin.id) && <CheckIn s={s} at={checkin} set={setCheckin} answer={answer} later={later} />}
       {crisis && <Referral close={() => setCrisis(false)} />}
       <div className="tm-corner">
-        <button className="tm-histbtn" aria-label="Earlier maps" title="Earlier maps" aria-expanded={hist} onClick={() => (setHist(!hist), setSharePop(false))}>
+        <button className="tm-histbtn" aria-label={t("Earlier maps", "之前的地圖")} title={t("Earlier maps", "之前的地圖")} aria-expanded={hist} onClick={() => (setHist(!hist), setSharePop(false))}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
             <path d="M3 3v5h5" />
@@ -506,7 +561,7 @@ export default function MapApp() {
         </button>
         {!s.demo && consent && (
           <button className={`tm-share${consent.share ? ' on' : ''}`} aria-expanded={sharePop} onClick={() => (setSharePop(!sharePop), setHist(false))}>
-            {consent.share ? `Sharing as ${consent.name}` : 'Not shared'}
+            {consent.share ? t(`Sharing as ${consent.name}`, `以 ${consent.name} 分享中`) : t('Not shared', '未分享')}
           </button>
         )}
       {s.demo && (
@@ -514,29 +569,29 @@ export default function MapApp() {
           {demoMenu && (
             <div className="tm-demomenu" role="menu">
               <button role="menuitemcheckbox" aria-checked={explain} className={explain ? 'solid' : ''} onClick={() => (setExplain(!explain), setDemoMenu(false))}>
-                Explanations: {explain ? 'on' : 'off'}
+                {t('Explanations: ', '說明：')}{explain ? t('on', '開') : t('off', '關')}
               </button>
               {(['chat', 'laid', 'summary'] as const).map((to) => (
                 <button key={to} role="menuitem" onClick={() => jump(to)}>
-                  {{ chat: 'Start chat', laid: 'Map — guided walk', summary: 'Summary' }[to]}
+                  {{ chat: t("Start chat", "開始對話"), laid: t("Map — guided walk", "地圖：引導走一遍"), summary: t('Summary', '總結') }[to]}
                 </button>
               ))}
               <button role="menuitem" disabled={s.phase !== 'map' || !!s.walk || !s.cards.some((c) => c.kind === 'NEXT' && !c.side?.draft)} onClick={pretend}>
-                Pretend 3 days passed
+                {t("Pretend 3 days passed", "假裝過了 3 天")}
               </button>
               <button role="menuitem" onClick={() => (setDemoMenu(false), setCrisis(true))}>
-                Show crisis card
+                {t("Show crisis card", "顯示危機卡")}
               </button>
               <a role="menuitem" className="tm-menulink" href={`${import.meta.env.BASE_URL}v3/report`} target="_blank" rel="noopener" onClick={() => setDemoMenu(false)}>
-                AI report ↗
+                {t("AI report ↗", "AI 報告 ↗")}
               </a>
-              <button role="menuitem" onClick={leaveDemo} title="Start an empty map that talks to the real AI (your key, or this computer's server)">
-                Leave demo
+              <button role="menuitem" onClick={leaveDemo} title={t("Start an empty map that talks to the real AI (your key, or this computer's server)", "開一張空白地圖，連接真的 AI（用你的金鑰，或這台電腦的伺服器）")}>
+                {t("Leave demo", "離開示範")}
               </button>
             </div>
           )}
           <button className="tm-demotag" aria-expanded={demoMenu} onClick={() => setDemoMenu(!demoMenu)}>
-            Demo
+            {t("Demo", "示範")}
           </button>
         </div>
       )}
@@ -544,6 +599,7 @@ export default function MapApp() {
       {hist && <HistoryPanel list={readHistory()} pick={openEarlier} close={() => setHist(false)} />}
       {sharePop && consent && <SharePanel c={consent} set={keepConsent} close={() => setSharePop(false)} />}
       {!s.demo && !consent && <ConsentModal done={keepConsent} />}
+      {tour && <Tour key={tour} id={tour} steps={tourSteps(tour, consent?.name ?? '', tourIds)} close={() => setTour(null)} />}
       {panel && <ExplainPanel collected={collected} current={current} />}
       {toast && <div className="tm-toast">{toast}</div>}
       {import.meta.env.DEV && !s.demo && <DevPanel s={s} setS={setS} openSummary={setSummary} crisis={() => setCrisis(true)} pane={setTalk} />}
@@ -612,12 +668,12 @@ function Chat({ s, set, risky, onRisk, say, ro, focus, notice }: { s: State; set
       <div className="tm-msgs">
         {!s.msgs.length && (
           <div className="tm-empty tm-intro">
-            <p>Is something going round and round in your head? Tell me about it, and we’ll pull it apart together.</p>
+            <p>{t("Is something going round and round in your head? Tell me about it, and we’ll pull it apart together.", "腦中有什麼一直轉個不停嗎？說給我聽，我們一起把它拆開來看。")}</p>
             <details>
-              <summary>What is this for?</summary>
-              <p>For one specific thing that keeps coming back: something happened, and a thought about it won’t let go.</p>
-              <p>Not for emergencies, and not a replacement for a therapist. If you are in danger, please call someone now.</p>
-              <p>Your map stays on this device.</p>
+              <summary>{t("What is this for?", "這是做什麼用的？")}</summary>
+              <p>{t("For one specific thing that keeps coming back: something happened, and a thought about it won’t let go.", "適合一件一直回來找你的具體的事：發生了某件事，而某個念頭一直放不下。")}</p>
+              <p>{t("Not for emergencies, and not a replacement for a therapist. If you are in danger, please call someone now.", "不適用於緊急狀況，也不能取代治療師。如果你有危險，請現在就打電話給某個人。")}</p>
+              <p>{t("Your map stays on this device.", "你的地圖只存在這台裝置上。")}</p>
             </details>
           </div>
         )}
@@ -636,12 +692,12 @@ function Chat({ s, set, risky, onRisk, say, ro, focus, notice }: { s: State; set
         {chips && <NamingChips key={s.msgs.length} options={chips} confirm={name} />}
         {propose && (
           <div className="tm-propose">
-            Want to see it as a map?
+            {t("Want to see it as a map?", "想把它攤成一張地圖看看嗎？")}
             <span className="tm-actions">
               <button className="solid" onClick={go}>
-                Yes
+                {t("Yes", "好")}
               </button>
-              <button onClick={decline}>Talk a bit more</button>
+              <button onClick={decline}>{t("Talk a bit more", "再多聊一下")}</button>
             </span>
           </div>
         )}
@@ -654,19 +710,19 @@ function Chat({ s, set, risky, onRisk, say, ro, focus, notice }: { s: State; set
             <textarea
               id="tm-draft"
               value={draft}
-              placeholder="Type…"
+              placeholder={t("Type…", "輸入…")}
               rows={2}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), send())}
             />
             <div className="tm-inrow">
-              <button className="tm-mic" aria-label="Voice input" onClick={() => say('Voice input is coming soon')}>
+              <button className="tm-mic" aria-label={t("Voice input", "語音輸入")} onClick={() => say(t('Voice input is coming soon', '語音輸入即將推出'))}>
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <rect x="9" y="3" width="6" height="11" rx="3" />
                   <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
                 </svg>
               </button>
-              <button className="tm-send solid" aria-label="Send" onClick={send} disabled={!draft.trim()}>
+              <button className="tm-send solid" aria-label={t("Send", "送出")} onClick={send} disabled={!draft.trim()}>
                 {draft.trim() ? (
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M12 19V5M5 12l7-7 7 7" />
@@ -681,7 +737,7 @@ function Chat({ s, set, risky, onRisk, say, ro, focus, notice }: { s: State; set
           </div>
           {!s.risk && s.msgs.some((m) => m.role === 'you' && !m.naming) && !propose && (
             <button className="tm-early" onClick={go}>
-              Spread it out now
+              {t("Spread it out now", "現在攤開")}
             </button>
           )}
         </>
@@ -720,14 +776,14 @@ function NamingChips({ options, confirm }: { options: string[]; confirm: (w: str
       </div>
       {open && (
         <span className="tm-ownrow">
-          <input id="tm-own-word" autoFocus value={v} maxLength={30} placeholder="your word" onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addOwn()} />
+          <input id="tm-own-word" autoFocus value={v} maxLength={30} placeholder={t("your word", "你的詞")} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addOwn()} />
           <button onClick={addOwn} disabled={!v.trim()}>
-            Add
+            {t("Add", "新增")}
           </button>
         </span>
       )}
       <button className="solid" disabled={!sel.length} onClick={() => confirm(sel)}>
-        That’s it
+        {t("That’s it", "就這些")}
       </button>
     </div>
   )
@@ -761,7 +817,7 @@ function Layout({ s, set, done }: { s: State; set: Set; done: () => void }) {
       done()
     })()
   })
-  return <p className="tm-empty tm-wait tm-hold">{s.mode === 'auto' ? 'Laying out your map…' : 'Sorting your words into piles…'}</p>
+  return <p className="tm-empty tm-wait tm-hold">{s.mode === 'auto' ? t('Laying out your map…', '正在排出你的地圖…') : t('Sorting your words into piles…', '正在把你的話分成幾堆…')}</p>
 }
 
 // --- 3 · map -----------------------------------------------------------------------------------
@@ -771,7 +827,7 @@ const PICKABLE: Kind[] = ['A', 'B', 'C', 'DE']
 
 // The canvas is a board with an inner layer that is panned and zoomed (transform); everything inside the layer is in canvas coordinates.
 // onPick: a card was clicked (the app jumps the open conversation to where it came from)
-function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comment, setComment }: { s: State; set: Set; risky: (t: string, where?: string) => boolean; onOpen: (c: Card) => void; onPick: (c: Card) => void; plan: Plan | null; onFinish: (cards: Card[]) => void; fitAll: number; comment: Commenting | null; setComment: (c: Commenting | null) => void }) {
+function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fitAll, comment, setComment }: { s: State; set: Set; risky: (t: string, where?: string) => boolean; onOpen: (c: Card) => void; onPick: (c: Card) => void; onBlank: () => void; plan: Plan | null; onFinish: (cards: Card[]) => void; fitAll: number; comment: Commenting | null; setComment: (c: Commenting | null) => void }) {
   const board = useRef<HTMLDivElement>(null)
   const refs = useRef(new Map<string, HTMLDivElement>())
   const [h, setH] = useState<Record<string, number>>({})
@@ -1029,6 +1085,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
   useEffect(() => {
     const el = board.current!
     const wheel = (e: WheelEvent) => {
+      if ((e.target as Element | null)?.closest?.('.tm3-profiles-scrim')) return // the voice picker scrolls itself; the map stays put
       e.preventDefault()
       const r = el.getBoundingClientRect()
       const [cx, cy] = [e.clientX - r.left, e.clientY - r.top]
@@ -1097,11 +1154,13 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
       if (drag.kind === 'link' && under[0] && !s.edges.some((x) => x.from === drag.from && x.to === under[0])) {
         const edge: Edge = { id: uid(), from: drag.from, to: under[0], t: Date.now() }
         set((st) => ({ ...st, edges: [...st.edges, edge] }))
+        act('link')
       }
       if (drag.kind === 'move' && moved.current) {
         const p = pt(e)
         const to = LOOK === 'v2' ? snap(s.cards.filter((c) => c.id !== drag.id).map(boxOf), p.x - drag.dx, p.y - drag.dy, sizeOf(card(drag.id)), ringKeep) : { x: p.x - drag.dx, y: p.y - drag.dy }
         moveTo(drag.id, to.x, to.y)
+        act('move')
         if (partner && under.includes(partner)) stack(drag.id, partner) // only the lit partner takes a stack
       }
       setDrag(null)
@@ -1239,12 +1298,12 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     setOpenLoop(null)
   }
   // a card the person added: the AI (or a keyword guess) says what kind it is; a thought gets the "another way to see it" guide
-  const sort = async (id: string, text: string) => {
+  const sort = async (id: string, text: string, guided = true) => {
     const r = s.demo ? null : await ai<{ kind: Kind }>('kind', { text })
     const kind = r?.kind ?? guessKind(text)
     edit(id, (c) => ({ ...c, kind }))
     const card = find(id)
-    if (kind === 'B' && card) setGuide({ id, ...guideAt(card, h[id] ?? 60) })
+    if (guided && kind === 'B' && card) setGuide({ id, ...guideAt(card, h[id] ?? 60) }) // a card written to challenge a voice gets no guide: the voice answers it
   }
   const addDE = (b: Card, fit: string, other: string) => {
     if ([fit, other].some((t) => risky(t, 'another way to see it'))) return setGuide(null)
@@ -1263,10 +1322,11 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
 
   // --- side comments (Part 2): pick a thought/feeling and a fact, the persona answers with one draft card next to the thought
   const picking = !!comment && comment.step !== 'persona' && comment.step !== 'custom' // the map is in picking mode: cards are chosen, not moved or edited
-  const canPick = (c: Card) => !c.side && (c.kind === 'A' || c.kind === 'B' || c.kind === 'C')
+  // a card of the person's (what happened, a thought, a feeling), or a kept voice's comment (Nicole 2026-12-09)
+  const canPick = (c: Card) => (!c.side && (c.kind === 'A' || c.kind === 'B' || c.kind === 'C')) || (!!c.side && !c.side.synth && !c.side.draft)
   const pickCard = (c: Card) => {
     if ((comment?.step !== 'pick' && comment?.step !== 'error') || !canPick(c)) return
-    setComment(c.kind === 'A' ? { ...comment, fact: comment.fact === c.id ? undefined : c.id } : { ...comment, on: comment.on === c.id ? undefined : c.id })
+    setComment({ ...comment, on: comment.on === c.id ? undefined : c.id })
   }
   // as the panel opens, the cards are fitted into the room above it (the panel never covers a card)
   const panelStep = comment?.step === 'persona' || comment?.step === 'custom' || comment?.step === 'pick' ? comment.step : null
@@ -1277,47 +1337,136 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
     setView(fitView(shown.map(boxOf), b.clientWidth, b.clientHeight - ph - 32, 60, 1))
   }, [panelStep]) // eslint-disable-line react-hooks/exhaustive-deps
   // a free spot for the draft near the thought it answers (sidespot.ts): clear of every card, and neither its line nor any other line crosses a card or a line
-  const sideSpot = (on: Card, w: number, dh: number, kind: 'DE' | 'NEXT') => placeSide({ ...on, ...boxOf(on) }, { w, h: dh }, rCards, live, rOpt, kind)
+  const sideSpot = (on: Card, w: number, dh: number, kind: 'DE' | 'NEXT', also?: Card) => placeSide({ ...on, ...boxOf(on) }, { w, h: dh }, rCards, live, rOpt, kind, also && { ...also, ...boxOf(also) })
   const asking = useRef(0)
   useEffect(() => {
     if (!comment) asking.current++ // the panel was closed
   }, [comment])
-  const runComment = async () => {
+  // pick = the voice chosen in look=v3's picker, which opens after the card (Nicole 2026-12-09): it runs at once
+  const runComment = async (pick?: Persona) => {
     const on = comment?.on ? find(comment.on) : undefined
-    const fact = comment?.fact ? find(comment.fact) : undefined
-    if (!comment?.persona || !on || !fact) return
-    const persona = comment.persona
+    const persona = pick ?? comment?.persona
+    if (!comment || !persona || !on) return
     const custom = persona === 'custom' ? cleanCustom(comment.custom) : null
     if (persona === 'custom' && !custom) return setComment({ ...comment, step: 'custom' })
     const ticket = ++asking.current // a panel closed (or a new request) while the AI thinks: its answer is dropped
-    setComment({ ...comment, step: 'thinking' })
-    const r = s.demo ? demoComment(persona) : await ai<Comment | { failed: string[]; text?: string; trap?: string }>('comment', { persona, custom: custom ?? undefined, thought: { text: on.text, kind: on.kind }, fact: { text: fact.text }, cards: s.cards.filter((x) => !x.side?.draft).map((x) => ({ text: x.text, kind: x.kind })) })
+    setComment({ ...comment, persona, step: 'thinking' })
+    const r = s.demo ? demoComment(persona) : await ai<Comment | { failed: string[]; text?: string; trap?: string }>('comment', { persona, custom: custom ?? undefined, thought: { text: on.text, kind: on.kind, ...(on.side && { voice: personaName(on.side.persona, on.side.custom) }) }, cards: s.cards.filter((x) => !x.side?.draft).map((x) => ({ text: x.text, kind: x.kind })) })
     if (ticket !== asking.current) return
     const failed = !r ? ['no answer (no AI key, no connection, or the AI service failed)'] : 'failed' in r ? r.failed : null
-    logIt(set, { t: 'comment', persona: custom ? `own voice: ${custom.name}` : persona, on: on.text, fact: fact.text, text: r?.text, trap: r?.trap, failed: failed ?? undefined })
-    if (failed) return setComment({ ...comment, step: 'error' })
+    logIt(set, { t: 'comment', persona: custom ? `own voice: ${custom.name}` : persona, on: on.text, text: r?.text, trap: r?.trap, failed: failed ?? undefined })
+    act(failed ? 'comment-failed' : 'comment', `${custom ? 'own voice' : persona} on ${on.side ? 'a voice' : on.kind}`)
+    if (failed) return setComment({ ...comment, persona, step: 'error' })
     const c = r as Comment
     const sz = sizeOf({ text: c.text, kind: c.kind, side: true })
     const w = sz.w
     const dh = LOOK === 'v2' ? sz.h : sz.h + 70 // the tag, the "Noticed" line and Keep / Discard (look=v2: they sit inside the fixed shape)
-    const d = draftCard(c, { persona, ...(custom && { custom }), on: on.id, fact: fact.id }, LOOK === 'v2' ? nextTo(shown.map(boxOf), boxOf(on), sz, c.kind, ringKeep) : sideSpot(on, w, dh, c.kind))
+    const d = draftCard(c, { persona, ...(custom && { custom }), on: on.id }, LOOK === 'v2' ? nextTo(shown.map(boxOf), boxOf(on), sz, c.kind, ringKeep) : sideSpot(on, w, dh, c.kind))
     set((st) => ({ ...st, cards: [...st.cards, d], edges: [...st.edges, { id: uid(), from: on.id, to: d.id, by: 'ai' }] }))
     setComment(null)
     setSel(d.id)
-    // the view stays put while the draft is already in sight; otherwise it fits the map with the draft
+    inSight({ x: d.x, y: d.y, w, h: dh })
+  }
+  // the view stays put while a new draft is already in sight; otherwise it fits the map with the draft
+  const inSight = (d: Box) => {
     const b = board.current
     if (!b) return
     const [x0, y0] = [-view.x / view.z, -view.y / view.z]
     const [x1, y1] = [x0 + b.clientWidth / view.z, y0 + b.clientHeight / view.z]
-    if (d.x < x0 || d.y < y0 || d.x + w > x1 || d.y + dh > y1) setView(fitView([...shown.map(boxOf), { x: d.x, y: d.y, w, h: dh }], b.clientWidth, b.clientHeight, 60, 1))
+    if (d.x < x0 || d.y < y0 || d.x + d.w > x1 || d.y + d.h > y1) setView(fitView([...shown.map(boxOf), d], b.clientWidth, b.clientHeight, 60, 1))
   }
-  const keepSide = (id: string) => set((st) => ({ ...st, cards: st.cards.map((c) => (c.id === id ? { ...keepCard(c), t: Date.now(), check: c.kind === 'NEXT' ? checkFor(Date.now()) : undefined } : c)), edges: st.edges.map((e) => (e.to === id ? { ...e, by: undefined } : e)) }))
+
+  // --- challenge (Nicole 2026-12-08): from a voice's card, a line follows the pointer. Click an empty spot: a new card for the person's own view,
+  // and once written the voice answers it once. Click another voice's card: the two talk it over. Either way a conclusion card (a draft) follows.
+  const isVoice = (c?: Card) => !!c?.side && !c.side.synth
+  const [chalRaw, setChal] = useState<{ from: string; x: number; y: number } | null>(null)
+  const chal = picking ? null : chalRaw // inviting a side comment ends a challenge
+  const chalCard = useRef(new Map<string, string>()) // a new card for the person's view → the voice it answers
+  const [chalBusy, setChalBusy] = useState<{ at: string; text: string; retry?: () => void } | null>(null)
+  const chalTicket = useRef(0)
+  useEffect(() => {
+    if (!chal) return
+    const move = (e: PointerEvent) => setChal((c) => c && { ...c, ...pt(e) })
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setChal(null)
+    addEventListener('pointermove', move)
+    addEventListener('keydown', key)
+    return () => (removeEventListener('pointermove', move), removeEventListener('keydown', key))
+  })
+  const voiceName = (m: SideMeta) => personaName(m.persona, m.custom)
+  const idOf = (m: SideMeta) => (m.custom ? 'own voice' : m.persona) // the back office's timeline: the same in both languages
+  const others = () => s.cards.filter((x) => !x.side?.draft).map((x) => ({ text: x.text, kind: x.kind }))
+  // a conclusion card between the two sides of the exchange (the voice and the person's card, or the two voices), joined from both by
+  // waiting lines (Nicole 2026-12-08); the view brings it into sight
+  const addConclusion = (a: Card, after: Card, text: string, kind: 'DE' | 'NEXT', meta: Parameters<typeof conclusionCard>[2]) => {
+    const sz = sizeOf({ text, kind, side: true })
+    const dh = LOOK === 'v2' ? sz.h : sz.h + 70
+    const d = conclusionCard(text, kind, meta, LOOK === 'v2' ? nextTo(shown.map(boxOf), boxOf(after), sz, kind, ringKeep) : sideSpot(after, sz.w, dh, kind, a))
+    set((st) => ({ ...st, cards: [...st.cards, d], edges: [...st.edges, { id: uid(), from: a.id, to: d.id, by: 'ai' }, { id: uid(), from: after.id, to: d.id, by: 'ai' }] }))
+    setSel(d.id)
+    inSight({ x: d.x, y: d.y, w: sz.w, h: dh })
+  }
+  const runChallenge = async (voiceId: string, youId: string, you: string) => {
+    const v = find(voiceId)
+    const mine = find(youId)
+    if (!v?.side || !mine) return setChalBusy(null)
+    const m = v.side
+    const name = voiceName(m)
+    const ticket = ++chalTicket.current
+    setChalBusy({ at: youId, text: t(`${name} is reading your view…`, `${name}正在讀你的看法…`) })
+    const r = s.demo ? demoChallenge(you) : await ai<ChallengeReply | { failed: string[] }>('challenge', { persona: m.persona, custom: m.custom, comment: { text: v.text }, on: { text: find(m.on)?.text }, you: { text: you }, cards: others() })
+    if (ticket !== chalTicket.current) return
+    const failed = !r ? ['no answer (no AI key, no connection, or the AI service failed)'] : 'failed' in r ? r.failed : null
+    if (failed || !r || 'failed' in r) {
+      logIt(set, { t: 'challenge', persona: name, with: 'you', you, failed: failed ?? undefined })
+      return setChalBusy({ at: youId, text: t(`${name} couldn’t answer right now.`, `${name}現在沒辦法回應。`), retry: () => void runChallenge(voiceId, youId, you) })
+    }
+    const turns: Turn[] = [{ who: name, text: v.text }, { who: 'you', text: you }, { who: name, text: r.reply }]
+    // two points (Nicole 2026-12-09): what the voice agrees with in their view, and what it sees differently (only when it does)
+    const synth = { with: 'you' as const, turns, verdict: r.verdict, agree: r.agree.trim(), differ: r.differ.trim() }
+    const text = pointsText(pointsOf({ ...m, synth })!)
+    logIt(set, { t: 'challenge', persona: name, with: 'you', you, turns, conclusion: text })
+    act('challenge', `${idOf(m)}: ${r.verdict}`)
+    setChalBusy(null)
+    addConclusion(find(voiceId) ?? v, find(youId) ?? mine, text, r.kind, { persona: m.persona, ...(m.custom && { custom: m.custom }), on: youId, synth })
+  }
+  const runDebate = async (aId: string, bId: string) => {
+    const [a, b] = [find(aId), find(bId)]
+    if (!a?.side || !b?.side) return
+    const [ma, mb] = [a.side, b.side]
+    const [na, nb] = [voiceName(ma), voiceName(mb)]
+    const ticket = ++chalTicket.current
+    setChalBusy({ at: bId, text: t(`${na} and ${nb} are talking it over…`, `${na}和${nb}正在討論…`) })
+    const r = s.demo ? demoDebate() : await ai<DebateReply | { failed: string[] }>('debate', { a: { persona: ma.persona, custom: ma.custom, text: a.text, on: find(ma.on)?.text }, b: { persona: mb.persona, custom: mb.custom, text: b.text, on: find(mb.on)?.text }, cards: others() })
+    if (ticket !== chalTicket.current) return
+    const failed = !r ? ['no answer (no AI key, no connection, or the AI service failed)'] : 'failed' in r ? r.failed : null
+    if (failed || !r || 'failed' in r) {
+      logIt(set, { t: 'challenge', persona: na, with: nb, failed: failed ?? undefined })
+      return setChalBusy({ at: bId, text: t(`${na} and ${nb} couldn’t talk it over right now.`, `${na}和${nb}現在沒辦法討論。`), retry: () => void runDebate(aId, bId) })
+    }
+    const turns: Turn[] = [{ who: na, text: a.text }, { who: nb, text: b.text }, ...r.turns.map((t) => ({ who: t.who === 'a' ? na : nb, text: t.text }))]
+    // three points (Nicole 2026-12-09): what both accept, then each one's case where they differ most; the person keeps one side or both
+    const split = { common: r.common.trim(), a: r.a.trim(), b: r.b.trim() }
+    const text = pointsText(pointsOf({ ...ma, synth: { with: mb.persona, ...(mb.custom && { withCustom: mb.custom }), turns, split } })!)
+    logIt(set, { t: 'challenge', persona: na, with: nb, turns, point: r.point, conclusion: text })
+    act('debate', `${idOf(ma)} & ${idOf(mb)}`)
+    setChalBusy(null)
+    addConclusion(find(aId) ?? a, find(bId) ?? b, text, r.kind, { persona: ma.persona, ...(ma.custom && { custom: ma.custom }), on: bId, synth: { with: mb.persona, ...(mb.custom && { withCustom: mb.custom }), turns, point: r.point, split } })
+  }
+  // a conclusion's points the person tapped (Nicole 2026-12-09): Keep keeps only those, or every point when none was tapped
+  const [picks, setPicks] = useState<Record<string, number[]>>({})
+  const togglePick = (id: string, i: number) => setPicks((p) => ({ ...p, [id]: p[id]?.includes(i) ? p[id].filter((x) => x !== i) : [...(p[id] ?? []), i].sort() }))
+  const kept = (c: Card, pick?: number[]): Card => {
+    if (!pick?.length || !c.side?.synth || !pointsOf(c.side)) return c
+    const side = { ...c.side, synth: { ...c.side.synth, pick } }
+    return { ...c, text: pointsText(keptPoints(side)), side }
+  }
+  const keepSide = (id: string) => set((st) => ({ ...st, cards: st.cards.map((c) => (c.id === id ? { ...keepCard(kept(c, picks[id])), t: Date.now(), check: c.kind === 'NEXT' ? checkFor(Date.now()) : undefined } : c)), edges: st.edges.map((e) => (e.to === id ? { ...e, by: undefined } : e)) }))
 
   // one gap hint at a time, from the program: a feeling nothing leads into; a line straight from what happened to a feeling
   // the hint about the newest card or line comes first; a card that lies in a pile gets its hint to the left of the pile, clear of the pile label
   const gaps = (ro || s.risk || walk || picking ? [] : [
-    ...shown.filter((c) => c.kind === 'C' && !s.edges.some((e) => e.to === c.id)).map((c) => ({ key: `c${c.id}`, text: 'What happened before this?', x: c.pile ? c.x - 12 : c.x, y: c.pile ? c.y + 10 : c.y - 34, left: !!c.pile, t: c.t ?? 0 })),
-    ...live.filter((e) => card(e.from).kind === 'A' && card(e.to).kind === 'C').map((e) => ({ key: `e${e.id}`, text: 'What did you tell yourself in between?', x: mid(e).x - 110, y: mid(e).y - 44, left: false, t: e.t ?? 0 })),
+    ...shown.filter((c) => c.kind === 'C' && !s.edges.some((e) => e.to === c.id)).map((c) => ({ key: `c${c.id}`, text: t("What happened before this?", "在這之前發生了什麼？"), x: c.pile ? c.x - 12 : c.x, y: c.pile ? c.y + 10 : c.y - 34, left: !!c.pile, t: c.t ?? 0 })),
+    ...live.filter((e) => card(e.from).kind === 'A' && card(e.to).kind === 'C').map((e) => ({ key: `e${e.id}`, text: t("What did you tell yourself in between?", "中間你對自己說了什麼？"), x: mid(e).x - 110, y: mid(e).y - 44, left: false, t: e.t ?? 0 })),
   ])
     .filter((g) => !gapOff.includes(g.key))
     .sort((a, b) => b.t - a.t)
@@ -1341,12 +1490,25 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
 
   return (
     <main
-      className={`tm-board${ro ? ' ro' : ''}${pan ? ' panning' : ''}`}
+      className={`tm-board${ro ? ' ro' : ''}${pan ? ' panning' : ''}${chal ? ' challenging' : ''}`}
       ref={board}
       // the board clips its overflow; focusing a card off-screen would still scroll it and shift the whole map (the looks only, base unchanged)
       onScroll={LOOK !== 'base' ? (e) => ((e.currentTarget.scrollLeft = 0), (e.currentTarget.scrollTop = 0)) : undefined}
       onPointerDown={(e) => {
         if (e.target !== board.current) return
+        onBlank()
+        if (chal) {
+          // the challenge line lands on an empty spot: a new card for the person's own view, joined from the voice
+          const p = pt(e)
+          const id = uid()
+          added.current.add(id)
+          chalCard.current.set(id, chal.from)
+          set((st) => ({ ...st, cards: [...st.cards, { id, text: '', src: 'you', x: p.x - wOf({ text: '' }) / 2, y: p.y - 20, stack: [], t: Date.now() }], edges: [...st.edges, { id: uid(), from: chal.from, to: id, t: Date.now() }] }))
+          setChal(null)
+          setSel(id)
+          addEventListener('pointerup', () => setEditCard(id), { once: true }) // opened once the button is let go: the press would take the focus away again
+          return
+        }
         setSel(null)
         setOpenLoop(null)
         setLineMenu(null)
@@ -1354,7 +1516,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
         if (e.button === 0) setPan({ sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y })
       }}
       onDoubleClick={(e) => {
-        if (ro || picking || e.target !== board.current) return
+        if (ro || picking || chal || e.target !== board.current) return
         const p = pt(e)
         const id = uid()
         added.current.add(id)
@@ -1384,7 +1546,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
                 <path className={'tm3-line' + (loop ? ' is-loop' : '') + (x.by === 'ai' ? ' is-waiting' : '') + (x.cut ? ' is-cut' : '')} d={d} pathLength={x.cut && LOOK === 'v3' ? 100 : undefined} markerEnd={`url(#tm3-arrow${loop ? '-loop' : ''})`} />
                 {click && (
                   <path className="tm3-hit" d={d}>
-                    <title>{cut ? cut.label : loop ? 'Write one thing you could do here' : x.by === 'ai' ? 'Drawn for you. Click to keep or remove it' : 'Click to remove this line'}</title>
+                    <title>{cut ? cut.label : loop ? t('Write one thing you could do here', '在這裡寫下一件你可以做的事') : x.by === 'ai' ? t('Drawn for you. Click to keep or remove it', '這條線是幫你畫的，點一下可以留下或移除') : t('Click to remove this line', '點一下移除這條線')}</title>
                   </path>
                 )}
               </g>
@@ -1401,6 +1563,10 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
           {openLines.map((o) => (
             <path key={o.key} className="tm3-line is-open" d={o.d} markerEnd={o.key === 'via' ? 'url(#tm3-arrow)' : undefined} />
           ))}
+          {chal && find(chal.from) && (() => {
+            const a = center(card(chal.from))
+            return <line x1={a.x} y1={a.y} x2={chal.x} y2={chal.y} className="tm3-temp is-challenge" />
+          })()}
           {drag?.kind === 'link' && (() => {
             const a = center(card(drag.from))
             return <line x1={a.x} y1={a.y} x2={drag.x} y2={drag.y} className="tm3-temp" />
@@ -1413,9 +1579,9 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             .filter((x) => x.id === lineMenu)
             .map((x) => (
               <span key={x.id} className="tm-linepop" style={{ left: mid(x).x, top: mid(x).y }}>
-                {x.by === 'ai' && <button onClick={() => (keepLine(x.id), setLineMenu(null))}>Keep</button>}
-                <button onClick={() => (dropLine(x.id), setLineMenu(null))}>Remove</button>
-                <button aria-label="Close" onClick={() => setLineMenu(null)}>
+                {x.by === 'ai' && <button onClick={() => (keepLine(x.id), setLineMenu(null))}>{t("Keep", "留下")}</button>}
+                <button onClick={() => (dropLine(x.id), setLineMenu(null))}>{t("Remove", "移除")}</button>
+                <button aria-label={t("Close", "關閉")} onClick={() => setLineMenu(null)}>
                   ×
                 </button>
               </span>
@@ -1449,14 +1615,31 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
         {gap && (
           <span className={`tm-gap${gap.left ? ' left' : ''}`} style={{ left: gap.x, top: gap.y }}>
             {gap.text}
-            <button aria-label="Dismiss" onClick={() => setGapOff((l) => [...l, gap.key])}>
+            <button aria-label={t("Dismiss", "關閉")} onClick={() => setGapOff((l) => [...l, gap.key])}>
               ×
             </button>
           </span>
         )}
+        {chalBusy && find(chalBusy.at) && (
+          <span className="tm3-chalbusy" role="status" style={{ left: find(chalBusy.at)!.x, top: find(chalBusy.at)!.y + hOf(chalBusy.at) + 12 }}>
+            {chalBusy.text}
+            {chalBusy.retry && <button onClick={chalBusy.retry}>{t("Try again", "再試一次")}</button>}
+            {chalBusy.retry && (
+              <button aria-label={t("Dismiss", "關閉")} onClick={() => setChalBusy(null)}>
+                ×
+              </button>
+            )}
+          </span>
+        )}
+        {chal && (
+          // near the right edge the hint sits to the left of the pointer, so it never runs off the board
+          <span className={`tm3-chalhint${chal.x * view.z + view.x > innerWidth - 420 ? ' left' : ''}`} style={{ left: chal.x, top: chal.y, '--z': view.z } as React.CSSProperties}>
+            Click empty space to write your view, or another voice to let them talk · Esc cancels
+          </span>
+        )}
         {partner && find(partner) && (
           <span className="tm-droplabel" style={{ left: find(partner)!.x, top: find(partner)!.y - 28 }}>
-            Drop here to stack
+            {t("Drop here to stack", "放在這裡疊起來")}
           </span>
         )}
 
@@ -1464,7 +1647,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
           (['l', 'r'] as const).map((side) => {
             // the card being placed: its left and right points glow, there may be more on this level
             const c = find(walk.plan.path[walk.step])!
-            return <button key={side} className={`tm-side ${side}`} style={{ left: c.x + (side === 'r' ? wOf(c) : 0), top: c.y + hOf(c.id) / 2 }} aria-label="Add a card beside this one" title="Add a card beside this one" onClick={() => setBeside({ id: c.id, side })} />
+            return <button key={side} className={`tm-side ${side}`} style={{ left: c.x + (side === 'r' ? wOf(c) : 0), top: c.y + hOf(c.id) / 2 }} aria-label={t("Add a card beside this one", "在旁邊新增一張卡")} title={t("Add a card beside this one", "在旁邊新增一張卡")} onClick={() => setBeside({ id: c.id, side })} />
           })}
         {shown.map((c) => {
           const ghost = !!walk && ((walk.step < walk.plan.path.length && c.id === walk.plan.path[walk.step]) || (walk.step === walk.st.rest && c.kind === other))
@@ -1474,11 +1657,20 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             key={c.id}
             data-card={c.id}
             ref={(el) => void (el ? refs.current.set(c.id, el) : refs.current.delete(c.id))}
-            className={`tm-card tm3-card is-${c.kind ?? 'none'}${ghost ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${picking && (comment!.on === c.id || comment!.fact === c.id) ? ' is-picked' : ''}${LOOK === 'v2' ? ' ' + sizeClass(box.w, box.h) : ''}${v2Pair.has(c.id) ? ' is-pair' : ''}${twinLit === c.id ? ' is-twin' : ''}`}
+            className={`tm-card tm3-card is-${c.kind ?? 'none'}${ghost ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${picking && comment!.on === c.id ? ' is-picked' : ''}${c.side?.synth ? ' is-synth' : ''}${chal && isVoice(c) && c.id !== chal.from ? ' is-target' : ''}${LOOK === 'v2' ? ' ' + sizeClass(box.w, box.h) : ''}${v2Pair.has(c.id) ? ' is-pair' : ''}${twinLit === c.id ? ' is-twin' : ''}`}
             style={{ left: c.x, top: c.y, width: box.w, ...(LOOK === 'v2' ? { height: box.h } : {}), ...(LOOK === 'v3' && CHROMIUM && c.kind !== 'A' && !ghost ? glassStyle(box.w, box.h) : {}) }}
             onPointerDown={(e) => {
               if (editCard === c.id || (e.target as HTMLElement).closest('button,input')) return
               if (picking) return pickCard(c)
+              if (chal) {
+                // the challenge line lands on a card: another voice → the two talk it over; the voice itself → never mind; any other card → keep looking
+                if (c.id === chal.from) setChal(null)
+                else if (isVoice(c)) {
+                  setChal(null)
+                  void runDebate(chal.from, c.id)
+                }
+                return
+              }
               setSel(c.id)
               onPick(c)
               if (ro || c.kind === 'A') return // what happened stays on the spine: a fact card is never dragged
@@ -1508,33 +1700,61 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
                 defaultValue={c.text}
                 onBlur={(e) => {
                   const t = e.target.value.trim()
-                  risky(t, 'card')
+                  const bad = risky(t, 'card')
+                  const voice = chalCard.current.get(c.id)
+                  chalCard.current.delete(c.id)
                   if (t) {
+                    if (voice) act('my-view')
+                    else if (added.current.has(c.id)) act('new-card')
+                    else if (t !== c.text) act('edit')
                     edit(c.id, (x) => ({ ...x, text: t }))
-                    if (added.current.delete(c.id)) void sort(c.id, t)
+                    if (added.current.delete(c.id)) void sort(c.id, t, !voice)
+                    if (voice && !bad) void runChallenge(voice, c.id, t)
                   } else remove(c.id) // an empty new card disappears
                   setEditCard(null)
                 }}
                 onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), e.currentTarget.blur())}
               />
+            ) : c.side && pointsOf(c.side) ? (
+              <Points m={c.side} picked={c.side.draft && !ro ? (picks[c.id] ?? []) : undefined} onPick={(i) => togglePick(c.id, i)} />
             ) : (
               <span className="tm-text">{c.text}</span>
             )}
             {LOOK === 'v3' && editCard !== c.id && (
               <span className="tm-zt" aria-hidden="true">
-                {shortOf(c.text, c.kind)}
+                {c.side && pointsOf(c.side) ? pointsShort(c.side) : shortOf(c.text, c.kind)}
               </span>
             )}
             {c.side && (
               <>
-                <span className="tm3-sidetag">{sideLabel(c.side.persona, c.side.custom)}</span>
-                <span className="tm3-trap">Noticed: {c.side.trap}</span>
-                {c.side.draft && (
+                <span className="tm3-sidetag">{tagOf(c.side)}</span>
+                {c.side.trap && <span className="tm3-trap">{t("Noticed: ", "注意到：")}{c.side.trap}</span>}
+                {(c.side.draft || (isVoice(c) && !ro && !walk)) && (
                   <span className="tm3-draftbar">
-                    <button className="solid" onClick={() => keepSide(c.id)}>
-                      Keep
-                    </button>
-                    <button onClick={() => (remove(c.id), setSel(null))}>Discard</button>
+                    {/* every draft, conclusions too, has just Keep / Discard (Nicole 2026-12-09); on a conclusion the tapped points are what Keep keeps */}
+                    {c.side.draft && (
+                      <>
+                        <button className="solid" onClick={() => (act('keep', c.side!.synth ? `conclusion ${picks[c.id]?.length || 'all'} of ${pointsOf(c.side!)?.length ?? 1}` : idOf(c.side!)), keepSide(c.id))}>
+                          {t("Keep", "留下")}
+                        </button>
+                        <button onClick={() => (act('discard', c.side!.synth ? 'conclusion' : idOf(c.side!)), remove(c.id), setSel(null))}>{t("Discard", "丟棄")}</button>
+                      </>
+                    )}
+                    {/* challenge sits in the same row as Keep / Discard and is always there on a voice's card (Nicole 2026-12-08) */}
+                    {isVoice(c) && !ro && !walk && (
+                      <button
+                        className="tm3-challenge"
+                        disabled={picking || !!chal}
+                        title={t("Drag a line to an empty spot to write your own view, or to another voice’s card to let the two talk it over", "拉一條線到空白處寫下你自己的看法，或拉到另一位角色的卡上，讓兩位討論")}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setSel(null)
+                          setChal({ from: c.id, ...center(c) })
+                        }}
+                      >
+                        {t("Challenge", "回應")}
+                      </button>
+                    )}
                   </span>
                 )}
               </>
@@ -1555,20 +1775,20 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
               </span>
             )}
             {naming === c.id && <NameIt options={optionsFor(s.msgs, c.from ?? -1)} save={(w) => nameIt(c.id, w)} />}
-            <button className="tm-kind" disabled={ro || c.kind === 'NEXT' || !!c.side} onClick={() => setKindMenu(kindMenu === c.id ? null : c.id)} title={c.kind === 'NEXT' ? undefined : 'Change what kind of card this is'}>
-              {c.kind ? TAG[c.kind] : 'Pick a kind'}
+            <button className="tm-kind" disabled={ro || c.kind === 'NEXT' || !!c.side} onClick={() => setKindMenu(kindMenu === c.id ? null : c.id)} title={c.kind === 'NEXT' ? undefined : t("Change what kind of card this is", "變更這張卡的種類")}>
+              {c.kind ? TAG[c.kind] : t('Pick a kind', '選擇種類')}
             </button>
             {kindMenu === c.id && (
               <div className="tm-kindmenu">
                 {PICKABLE.map((k) => (
-                  <button key={k} className={k === c.kind ? 'solid' : ''} onClick={() => (edit(c.id, (x) => ({ ...x, kind: k, pile: undefined, names: k === 'C' ? x.names : undefined })), setKindMenu(null))}>
+                  <button key={k} className={k === c.kind ? 'solid' : ''} onClick={() => (act('kind', k), edit(c.id, (x) => ({ ...x, kind: k, pile: undefined, names: k === 'C' ? x.names : undefined })), setKindMenu(null))}>
                     {LABEL[k]}
                   </button>
                 ))}
               </div>
             )}
-            {sel === c.id && c.from !== undefined && editCard !== c.id && s.msgs[c.from] && (
-              <button className="tm-eye" aria-label="Show where this came from" title="Show where this came from" onClick={() => onOpen(c)}>
+            {sel === c.id && editCard !== c.id && ((c.from !== undefined && s.msgs[c.from]) || c.side?.synth) && (
+              <button className="tm-eye" aria-label={c.side?.synth ? t('Show the exchange', '顯示對話經過') : t('Show where this came from', '顯示這張卡的出處')} title={c.side?.synth ? t('Show the exchange', '顯示對話經過') : t('Show where this came from', '顯示這張卡的出處')} onClick={() => onOpen(c)}>
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
                   <circle cx="12" cy="12" r="3" />
@@ -1582,10 +1802,10 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
             )}
             {openStack === c.id && (
               <div className="tm-stacklist">
-                {c.stack.map((t, i) => (
+                {c.stack.map((st, i) => (
                   <div key={i}>
-                    <span>{t}</span>
-                    {!ro && <button onClick={() => unstack(c.id, i)}>pull out</button>}
+                    <span>{st}</span>
+                    {!ro && <button onClick={() => unstack(c.id, i)}>{t("pull out", "拉出來")}</button>}
                   </div>
                 ))}
               </div>
@@ -1596,7 +1816,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
                 <span
                   key={side}
                   className={`tm-handle ${side}`}
-                  title="Drag to another card to connect"
+                  title={t("Drag to another card to connect", "拖到另一張卡上連線")}
                   onPointerDown={(e) => {
                     e.stopPropagation()
                     moved.current = true
@@ -1643,9 +1863,9 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
 
       {open && (
         <div className="tm-pop">
-          <p>This kind of circle is very common. Which of these links do you have the most power to cut? Tap that line.</p>
+          <p>{t("This kind of circle is very common. Which of these links do you have the most power to cut? Tap that line.", "這種循環很常見。這幾條連結中，哪一條你最有力量切斷？點那條線。")}</p>
           <span className="tm-actions">
-            <button onClick={() => setOpenLoop(null)}>Close</button>
+            <button onClick={() => setOpenLoop(null)}>{t("Close", "關閉")}</button>
           </span>
         </div>
       )}
@@ -1674,18 +1894,18 @@ function MapCanvas({ s, set, risky, onOpen, onPick, plan, onFinish, fitAll, comm
           return <WalkStep key={`${walk.step}-${hint}-${via ?? ''}`} s={s} walk={walk} at={at} hint={hint} viaAfter={viaAfter} takeVia={takeVia} moreHelp={moreHelp} takeGuess={takeGuess} addNew={addNew} beside={beside} setBeside={setBeside} addSide={addSide} confirm={confirm} confirmOther={confirmOther} fixCard={fixCard} dropClose={dropClose} breakAt={breakAt} leave={leave} finish={finishWalk} />
         })()}
       {comment && <SidePanel comment={comment} s={s} set={setComment} run={runComment} at={{ left: '50%', bottom: 16, transform: 'translateX(-50%)', width: Math.max(300, Math.min(460, (board.current?.clientWidth ?? 1200) - 2 * 232)) }} />}
-      {!s.cards.length && <p className="tm-empty board">Double-click anywhere to add a card.</p>}
-      <div className="tm-zoom" role="group" aria-label="Zoom">
-        <button aria-label="Zoom out" onClick={() => zoomBy(1 / 1.25)}>
+      {!s.cards.length && <p className="tm-empty board">{t("Double-click anywhere to add a card.", "在任意空白處點兩下，新增一張卡。")}</p>}
+      <div className="tm-zoom" role="group" aria-label={t("Zoom", "縮放")}>
+        <button aria-label={t("Zoom out", "縮小")} onClick={() => zoomBy(1 / 1.25)}>
           −
         </button>
-        <button className="pct" aria-label="Reset zoom to 100%" onClick={() => setView((v) => zoomAt(v, 1, board.current!.clientWidth / 2, board.current!.clientHeight / 2))}>
+        <button className="pct" aria-label={t("Reset zoom to 100%", "縮放重設為 100%")} onClick={() => setView((v) => zoomAt(v, 1, board.current!.clientWidth / 2, board.current!.clientHeight / 2))}>
           {Math.round(view.z * 100)}%
         </button>
-        <button aria-label="Zoom in" onClick={() => zoomBy(1.25)}>
+        <button aria-label={t("Zoom in", "放大")} onClick={() => zoomBy(1.25)}>
           +
         </button>
-        <button onClick={fit}>Fit</button>
+        <button onClick={fit}>{t("Fit", "全覽")}</button>
       </div>
     </main>
   )
@@ -1701,85 +1921,161 @@ const lastVoice = (): Custom | null => {
   }
 }
 
-// the three tag rows on a profile card (Figma 506:339): suits you (shield + tick), not for you (shield + cross), where it comes from (an open book)
-function TagIcon({ kind }: { kind: 'good' | 'bad' | 'school' }) {
+// zoomed out: a conclusion with points reads "Adler · Seneca" (or "Adler · you"); once one point is kept, the gist of that point
+const pointsShort = (m: SideMeta) => {
+  const ps = keptPoints(m)
+  if (ps.length === 1) return shortOf(ps[0].text, 'DE')
+  return `${personaName(m.persona, m.custom)} · ${m.synth!.with === 'you' ? t('you', '你') : personaName(m.synth!.with as Persona, m.synth!.withCustom)}`
+}
+// a conclusion's points, one a line (Nicole 2026-12-09). picked: on a draft, the points can be tapped; Keep then keeps only the tapped ones
+// (all when none is tapped). Once kept, only the kept points show. all: show every point (the exchange pane)
+function Points({ m, picked, onPick, all }: { m: SideMeta; picked?: number[]; onPick?: (i: number) => void; all?: boolean }) {
+  const ps = all || picked ? pointsOf(m)! : keptPoints(m)
+  const line = (p: Point) => (
+    <>
+      {p.who && <b>{p.who}</b>} {p.text}
+    </>
+  )
   return (
-    <svg className="tm3-tagicon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      {kind === 'school' ? (
-        <path d="M12 6.5C10.2 5.2 7.6 4.8 4.5 5v12.5c3.1-.2 5.7.2 7.5 1.5 1.8-1.3 4.4-1.7 7.5-1.5V5c-3.1-.2-5.7.2-7.5 1.5zM12 6.5V19" />
-      ) : (
-        <>
-          <path d="M12 3l7 3v5.5c0 4.3-2.9 8-7 9.5-4.1-1.5-7-5.2-7-9.5V6l7-3z" />
-          {kind === 'good' ? <path d="M9 12l2.2 2.2L15.5 10" /> : <path d="M9.8 9.8l4.4 4.4M14.2 9.8l-4.4 4.4" />}
-        </>
+    <span className={`tm-text tm3-split${picked?.length ? ' is-choosing' : ''}`}>
+      {ps.map((p, i) =>
+        picked ? (
+          <button
+            key={i}
+            className={`tm3-pos${i === 0 && ps.length > 1 ? ' tm3-common' : ''}${picked.includes(i) ? ' is-chosen' : ''}`}
+            aria-pressed={picked.includes(i)}
+            title={t("Tap the points you want to keep; Keep with none tapped keeps them all", "點選想留下的論點；都沒點就按「留下」會全部保留")}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => (e.stopPropagation(), onPick?.(i))}
+          >
+            {line(p)}
+          </button>
+        ) : (
+          <span key={i} className={`tm3-pos${i === 0 && ps.length > 1 ? ' tm3-common' : ''}${!p.who ? ' tm3-cue' : ''}`}>
+            {line(p)}
+          </span>
+        ),
       )}
-    </svg>
+    </span>
+  )
+}
+
+// the left pane for a conclusion card (the eye): the exchange it came from, in the conversation's own bubbles
+function Exchange({ card, close }: { card: Card; close: () => void }) {
+  const m = card.side!
+  return (
+    <main className="tm-chat tm3-exchange">
+      <div className="tm-msgs">
+        <p className="tm-pill">{tagOf(m)}</p>
+        {m.synth!.point && (
+          <p className="tm3-point">
+            <b>{t("The point", "爭點")}</b> {m.synth!.point}
+          </p>
+        )}
+        {m.synth!.turns.map((t, i) => (
+          <p key={i} className={`tm-msg ${t.who === 'you' ? 'you' : 'ai'}`}>
+            <b className="tm3-who">{t.who === 'you' ? 'You' : t.who}</b>
+            {t.text}
+          </p>
+        ))}
+        <p className="tm-msg ai tm3-conclusion">
+          <b className="tm3-who">{m.synth!.split && !m.synth!.split.common ? t('Where they still differ', '仍有分歧的地方') : t('Conclusion', '結論')}</b>
+          {pointsOf(m) ? <Points m={m} all /> : card.text}
+        </p>
+      </div>
+      <div className="tm-input tm3-exchange-foot">
+        <button onClick={close}>{t("Back to the conversation", "回到對話")}</button>
+      </div>
+    </main>
   )
 }
 
 // inviting a side comment: the persona first (or a voice they describe), then a thought or feeling and a fact on the map
-function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State; set: (c: Commenting | null) => void; run: () => void; at: React.CSSProperties }) {
+function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State; set: (c: Commenting | null) => void; run: (pick?: Persona) => void; at: React.CSSProperties }) {
   const text = (id?: string) => s.cards.find((c) => c.id === id)?.text
   const busy = comment.step === 'thinking'
+  // look=v3 (Nicole 2026-12-09): the card first, then the picker, with the three voices that fit the card best first.
+  // The AI suggests them; the demo, a failed answer or a slow one (5 s) fall back to the words on the card (side.ts rankByWords)
+  const card = s.cards.find((c) => c.id === comment.on)
+  const [rank, setRank] = useState<{ on: string; top: Profile[] } | null>(null)
+  const without = card?.side?.persona // the voice whose comment the card is: not suggested to answer itself (Nicole 2026-12-09)
+  const asks = LOOK === 'v3' && comment.step === 'persona' && !!card && !s.demo
+  useEffect(() => {
+    if (!asks || !card) return
+    let live = true
+    const on = card.id
+    const fall = () => ({ on, top: rankByWords(card.text, without) })
+    const done = (r: { on: string; top: Profile[] }) => live && setRank((x) => (x?.on === on ? x : r))
+    const slow = setTimeout(() => done(fall()), 5000)
+    void ai<{ top: Profile[] }>('rank', { card: { text: card.text, kind: card.kind }, without, cards: s.cards.filter((x) => !x.side).map((x) => ({ text: x.text, kind: x.kind })) }).then((r) => done(r && goodTop(r.top, without) ? { on, top: r.top } : fall()))
+    return () => {
+      live = false
+      clearTimeout(slow)
+    }
+  }, [asks, card?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const top = !card ? null : s.demo ? rankByWords(card.text, without) : rank?.on === card.id ? rank.top : null // null: still asking
   const close = (
-    <button className="tm-quiet tm3-close" aria-label="Close" disabled={busy} onClick={() => set(null)}>
+    <button className="tm-quiet tm3-close" aria-label={t("Close", "關閉")} disabled={busy} onClick={() => set(null)}>
       ×
     </button>
   )
-  // look=v3: the four profiles as big cards in the middle of the screen (Figma 506:339); no "your own voice"
+  // look=v3: the profiles as big cards in the middle of the screen, three a row (Figma 506:339; no hashtags since 2026-12-09);
+  // the card is already picked, so choosing a voice asks for the comment at once
+  const tile = (p: Profile, suggested = false) => (
+    <button key={p} className={`tm3-profile${suggested ? ' is-suggested' : ''}`} onClick={() => (act('pick-voice', `${p}${suggested ? ' (suggested)' : ''}`), run(p))}>
+      <img src={profileImg(p)} alt="" draggable={false} />
+      <b>{personaName(p)}</b>
+      <span className="tm3-profile-line">{blurbOf(p)}</span>
+    </button>
+  )
   if (comment.step === 'persona' && LOOK === 'v3')
     return (
       <div className="tm3-profiles-scrim" onPointerDown={(e) => e.target === e.currentTarget && set(null)}>
-        <div className="tm3-profiles" role="dialog" aria-label="Invite a side comment">
+        <div className="tm3-profiles" role="dialog" aria-label={t("Choose a voice", "選擇角色")}>
           <p className="tm3-sidehead">
-            <b>Who would you like to hear from?</b>
-            {close}
-          </p>
-          <p className="tm-tip">A second voice on your map. It is always marked, and stays a draft until you keep it.</p>
-          <span className="tm3-profile-row">
-            {PROFILES.map((p) => (
-              <button key={p} className="tm3-profile" onClick={() => set({ step: 'pick', persona: p })}>
-                <img src={profileImg(p)} alt="" draggable={false} />
-                <b>{PERSONAS[p].name}</b>
-                <span className="tm3-profile-line">{PERSONAS[p].blurb}</span>
-                <span className="tm3-tags" aria-label="Good for">
-                  <TagIcon kind="good" />
-                  <span>{PROFILE_CARD[p].good.map((t) => `#${t}`).join(' ')}</span>
-                </span>
-                <span className="tm3-tags-two">
-                  <span className="tm3-tags" aria-label="Not for">
-                    <TagIcon kind="bad" />
-                    <span>{PROFILE_CARD[p].bad.map((t) => `#${t}`).join(' ')}</span>
-                  </span>
-                  <span className="tm3-tags" aria-label="School of thought">
-                    <TagIcon kind="school" />
-                    <span>#{PROFILE_CARD[p].school}</span>
-                  </span>
-                </span>
+            <b>{t("Who would you like to hear from?", "想聽聽誰的看法？")}</b>
+            <span className="tm3-headbtns">
+              <button className="tm-quiet" onClick={() => set({ step: 'pick', on: comment.on })}>
+                {t("Back", "返回")}
               </button>
-            ))}
-          </span>
+              {close}
+            </span>
+          </p>
+          <p className="tm-tip">
+            {card?.side ? t(`On ${personaName(card.side.persona, card.side.custom)}’s comment`, `${personaName(card.side.persona, card.side.custom)}的留言`) : t('On your card', '你的卡片')}{t(': “', '：「')}{card?.text}{t('”. The voice is always marked, and stays a draft until you keep it.', '」。角色一定會被標示出來，在你留下之前都只是草稿。')}
+          </p>
+          {top ? (
+            <>
+              {/* the three that fit the card best: each card outlined in blue (Nicole 2026-12-09) */}
+              <p className="tm3-profile-group">{t("Suggested for this card", "推薦給這張卡")}</p>
+              <span className="tm3-profile-row">{top.map((p) => tile(p, true))}</span>
+              <p className="tm3-profile-group">{t("More voices", "其他角色")}</p>
+              <span className="tm3-profile-row">{pickerOrder(top).slice(3).map((p) => tile(p))}</span>
+            </>
+          ) : (
+            <p className="tm-tip tm3-ranking">{t("Finding the voices that fit this card…", "正在找適合這張卡的角色…")}</p>
+          )}
         </div>
       </div>
     )
   if (comment.step === 'persona')
     return (
-      <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label="Invite a side comment">
+      <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label={t("Invite a side comment", "邀請角色留言")}>
         <p className="tm3-sidehead">
-          <b>Invite a side comment</b>
+          <b>{t("Invite a side comment", "邀請角色留言")}</b>
           {close}
         </p>
-        <p className="tm-tip">A second voice on your map. It is always marked, and stays a draft until you keep it.</p>
+        <p className="tm-tip">{t("A second voice on your map. It is always marked, and stays a draft until you keep it.", "地圖上的第二個聲音。它一定會被標示出來，在你留下之前都只是草稿。")}</p>
         <span className="tm3-personas">
           {OLD.map((p) => (
             <button key={p} className="tm3-persona" onClick={() => set({ step: 'pick', persona: p })}>
-              <b>{PERSONAS[p].name}</b>
-              <span>{PERSONAS[p].blurb}</span>
+              <b>{personaName(p)}</b>
+              <span>{blurbOf(p)}</span>
             </button>
           ))}
           <button className="tm3-persona is-own" onClick={() => set({ step: 'custom', persona: 'custom', custom: comment.custom ?? (s.demo ? DEMO_CUSTOM : lastVoice()) ?? { name: '', about: '' } })}>
-            <b>Your own voice</b>
-            <span>Someone you know, a character, anyone. You describe them.</span>
+            <b>{t("Your own voice", "你自己的角色")}</b>
+            <span>{t("Someone you know, a character, anyone. You describe them.", "認識的人、某個角色，誰都可以，由你來描述。")}</span>
           </button>
         </span>
       </div>
@@ -1799,58 +2095,80 @@ function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State
       set({ ...comment, step: 'pick', custom: ok })
     }
     return (
-      <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label="Describe your own voice">
+      <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label={t("Describe your own voice", "描述你自己的角色")}>
         <p className="tm3-sidehead">
-          <b>Your own voice</b>
+          <b>{t("Your own voice", "你自己的角色")}</b>
           {close}
         </p>
-        <p className="tm-tip">Who would you like to hear from? It still comments kindly, and never gives orders.</p>
+        <p className="tm-tip">{t("Who would you like to hear from? It still comments kindly, and never gives orders.", "想聽聽誰的看法？它仍會溫和地留言，絕不下指令。")}</p>
         <label className="tm3-field">
-          <span className="tm-tip">Name</span>
-          <input value={c.name} maxLength={MAX_NAME} placeholder="e.g. My grandma" autoFocus onChange={(e) => edit('name', e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} />
+          <span className="tm-tip">{t("Name", "名字")}</span>
+          <input value={c.name} maxLength={MAX_NAME} placeholder={t("e.g. My grandma", "例如：我奶奶")} autoFocus onChange={(e) => edit('name', e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} />
         </label>
         <label className="tm3-field">
-          <span className="tm-tip">What they are like (optional)</span>
-          <textarea rows={2} value={c.about} maxLength={MAX_ABOUT} placeholder="e.g. Raised five kids, has seen worse, says it straight but kindly" onChange={(e) => edit('about', e.target.value)} />
+          <span className="tm-tip">{t("What they are like (optional)", "這個人是什麼樣子（選填）")}</span>
+          <textarea rows={2} value={c.about} maxLength={MAX_ABOUT} placeholder={t("e.g. Raised five kids, has seen worse, says it straight but kindly", "例如：養大五個孩子，看過更糟的事，說話直接但溫柔")} onChange={(e) => edit('about', e.target.value)} />
         </label>
         <span className="tm-actions">
           <button className="solid" disabled={!ok} onClick={go}>
-            Continue
+            {t("Continue", "繼續")}
           </button>
           <button className="tm-quiet" onClick={() => set({ step: 'persona', custom: c })}>
-            Back
+            {t("Back", "返回")}
           </button>
         </span>
       </div>
     )
   }
+  if (!comment.persona)
+    return (
+      <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label={t("Side comment: pick a card", "角色留言：選一張卡")}>
+        <p className="tm3-sidehead">
+          <b>{t("Side comment", "請角色留言")}</b>
+          {close}
+        </p>
+        <p className="tm-how">{t("Tap one card on the map.", "點選地圖上的一張卡。")}</p>
+        <span className="tm3-slots">
+          <span className={`tm3-slot${comment.on ? ' full' : ''}`}>
+            <span className="tm-tip">{t("The card", "這張卡")}</span>
+            <span className="tm3-slottext">{text(comment.on) ?? '—'}</span>
+          </span>
+        </span>
+        <span className="tm-actions">
+          {comment.on && (
+            <button className="solid" onClick={() => set({ step: 'persona', on: comment.on })}>
+              {t("Choose a voice", "選擇角色")}
+            </button>
+          )}
+          <button className="tm-quiet" onClick={() => set(null)}>
+            {t("Cancel", "取消")}
+          </button>
+        </span>
+      </div>
+    )
   const name = personaName(comment.persona!, comment.custom)
   return (
-    <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label={`Side comment from ${name}`}>
+    <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label={t(`Side comment from ${name}`, `${name}的留言`)}>
       <p className="tm3-sidehead">
         <b>{sideLabel(comment.persona!, comment.custom)}</b>
         {close}
       </p>
-      <p className="tm-how">Tap a blue card and a fact on the map.</p>
+      <p className="tm-how">{t("Tap one card on the map.", "點選地圖上的一張卡。")}</p>
       <span className="tm3-slots">
         <span className={`tm3-slot${comment.on ? ' full' : ''}`}>
-          <span className="tm-tip">Thought or feeling</span>
+          <span className="tm-tip">{t("The card", "這張卡")}</span>
           <span className="tm3-slottext">{text(comment.on) ?? '—'}</span>
         </span>
-        <span className={`tm3-slot${comment.fact ? ' full' : ''}`}>
-          <span className="tm-tip">What happened</span>
-          <span className="tm3-slottext">{text(comment.fact) ?? '—'}</span>
-        </span>
       </span>
-      {comment.step === 'error' && <p className="tm-tip">Couldn’t comment right now.</p>}
+      {comment.step === 'error' && <p className="tm-tip">{t("Couldn’t comment right now.", "現在沒辦法留言。")}</p>}
       <span className="tm-actions">
-        {comment.on && comment.fact && (
-          <button className="solid" disabled={comment.step === 'thinking'} onClick={run}>
-            {comment.step === 'thinking' ? 'Thinking…' : comment.step === 'error' ? 'Try again' : 'Comment'}
+        {comment.on && (
+          <button className="solid" disabled={comment.step === 'thinking'} onClick={() => run()}>
+            {comment.step === 'thinking' ? t("Thinking…", "思考中…") : comment.step === 'error' ? t("Try again", "再試一次") : t("Comment", "留言")}
           </button>
         )}
-        <button className="tm-quiet" disabled={busy} onClick={() => set(comment.persona === 'custom' ? { step: 'custom', persona: 'custom', custom: comment.custom } : { step: 'persona', custom: comment.custom })}>
-          Back
+        <button className="tm-quiet" disabled={busy} onClick={() => set(LOOK === 'v3' ? { step: 'persona', on: comment.on } : comment.persona === 'custom' ? { step: 'custom', persona: 'custom', custom: comment.custom } : { step: 'persona', custom: comment.custom })}>
+          {t("Back", "返回")}
         </button>
       </span>
     </div>
@@ -1868,16 +2186,16 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
       <p>{text}</p>
       <span className="tm-actions">
         <button className="solid" onClick={finish}>
-          See the summary
+          {t("See the summary", "看總結")}
         </button>
-        <button onClick={leave}>Keep looking</button>
+        <button onClick={leave}>{t("Keep looking", "繼續看")}</button>
       </span>
     </>
   )
   // no break chosen: point to the ways out they found in the chat (now on the map); with no step yet, the summary first asks for one
   const ways = s.cards.filter((c) => (c.kind === 'DE' || c.kind === 'NEXT') && !c.side)
   const wayOut = (text: string) =>
-    `${text} ${ways.some((c) => c.kind === 'DE') ? 'The other way you found in the chat is on the map too.' : ''}${ways.some((c) => c.kind === 'NEXT') ? ' So is your small step.' : ' Before the summary: one small thing you could do.'}`.replace(/\s+/g, ' ').trim()
+    `${text} ${ways.some((c) => c.kind === 'DE') ? t('The other way you found in the chat is on the map too.', '你在對話中找到的另一種看法也在地圖上了。') : ''}${ways.some((c) => c.kind === 'NEXT') ? t(' So is your small step.', '你的一小步也是。') : t(' Before the summary: one small thing you could do.', '看總結之前：一件你可以做的小事。')}`.replace(/\s+/g, ' ').trim()
   const [fix, setFix] = useState(false)
   const [fresh, setFresh] = useState(false) // writing "somewhere new"
   let body: React.ReactNode
@@ -1887,14 +2205,14 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
     const save = (t: string) => t.trim() && addSide(beside.id, beside.side, t.trim())
     body = (
       <>
-        <p>What else was there, beside this? Put it in your own words.</p>
+        <p>{t("What else was there, beside this? Put it in your own words.", "在這旁邊，還有什麼？用你自己的話寫下來。")}</p>
         <textarea autoFocus defaultValue={pre} rows={2} id="tm-side" onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), save(e.currentTarget.value))} />
         <span className="tm-actions">
           <button className="solid" onClick={() => save((document.getElementById('tm-side') as HTMLTextAreaElement).value)}>
-            Add it
+            {t("Add it", "加上去")}
           </button>
           <button className="tm-quiet" onClick={() => setBeside(null)}>
-            Back
+            {t("Back", "返回")}
           </button>
         </span>
       </>
@@ -1904,14 +2222,14 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
     const save = (t: string) => t.trim() && fixCard(c.id, t.trim(), plan.links[step] || undefined)
     body = (
       <>
-        <p>How would you put it, in your own words?</p>
+        <p>{t("How would you put it, in your own words?", "用你自己的話，你會怎麼說？")}</p>
         <textarea autoFocus defaultValue={c.text} rows={2} id="tm-fix" onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), save(e.currentTarget.value))} />
         <span className="tm-actions">
           <button className="solid" onClick={() => save((document.getElementById('tm-fix') as HTMLTextAreaElement).value)}>
-            That’s it
+            {t("That’s it", "就這些")}
           </button>
           <button className="tm-quiet" onClick={() => setFix(false)}>
-            Back
+            {t("Back", "返回")}
           </button>
         </span>
       </>
@@ -1922,25 +2240,25 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
         <p>{ask(card(plan.path[step])!, step, plan)}</p>
         <span className="tm-actions">
           <button className="solid" onClick={() => confirm(plan.links[step] || undefined)}>
-            That’s it
+            {t("That’s it", "就這些")}
           </button>
-          <button onClick={() => setFix(true)}>Not quite</button>
+          <button onClick={() => setFix(true)}>{t("Not quite", "不太對")}</button>
         </span>
       </>
     )
-  else if (!plan.close) body = end(wayOut('That’s the map of tonight, in your own words.'))
+  else if (!plan.close) body = end(wayOut(t('That’s the map of tonight, in your own words.', '這就是今晚的地圖，全是你自己的話。')))
   else if (step === st.close && fresh) {
     const save = (t: string) => t.trim() && addNew(t.trim())
     body = (
       <>
-        <p>Where does it take you? Put it in your own words.</p>
+        <p>{t("Where does it take you? Put it in your own words.", "它把你帶到哪裡？用你自己的話寫下來。")}</p>
         <textarea autoFocus defaultValue={s.demo && !s.cards.some((c) => norm(c.text) === norm(DEMO_NEW.text)) ? DEMO_NEW.text : ''} rows={2} id="tm-new" onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), save(e.currentTarget.value))} />
         <span className="tm-actions">
           <button className="solid" onClick={() => save((document.getElementById('tm-new') as HTMLTextAreaElement).value)}>
-            Add it
+            {t("Add it", "加上去")}
           </button>
           <button className="tm-quiet" onClick={() => setFresh(false)}>
-            Back
+            {t("Back", "返回")}
           </button>
         </span>
       </>
@@ -1949,15 +2267,15 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
     body = (
       <>
         <p>{askWhere(card(walk.via ?? s.edges.find((e) => e.id === plan.close)?.from)!)}</p>
-        <p className="tm-how">Tap one of the two glowing cards, or any other card.</p>
+        <p className="tm-how">{t("Tap one of the two glowing cards, or any other card.", "點選兩張發光的卡之一，或任何一張卡。")}</p>
         <span className="tm-actions">
           {!walk.added && !walk.via && (
             <button className="tm-quiet" onClick={() => setFresh(true)}>
-              Somewhere new
+              {t("Somewhere new", "別的地方")}
             </button>
           )}
           <button className="tm-quiet" onClick={moreHelp}>
-            I’m not sure
+            {t("I’m not sure", "我不確定")}
           </button>
         </span>
       </>
@@ -1968,9 +2286,9 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
         <p>{walk.via && viaAfter ? askVia(card(walk.via)!, card(viaAfter)!) : askClose(card(s.edges.find((e) => e.id === plan.close)?.from)!, back!)}</p>
         <span className="tm-actions">
           <button className="solid" onClick={walk.via ? takeVia : takeGuess}>
-            Yes
+            {t("Yes", "好")}
           </button>
-          <button onClick={dropClose}>Not quite</button>
+          <button onClick={dropClose}>{t("Not quite", "不太對")}</button>
         </span>
       </>
     )
@@ -1978,7 +2296,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
     body = (
       <>
         <p>{sayCircle(back!)}</p>
-        <p>If you wanted this circle to stop, where would you start?</p>
+        <p>{t("If you wanted this circle to stop, where would you start?", "如果想讓這個循環停下來，你會從哪裡開始？")}</p>
         <span className="tm-actions tm-options">
           {plan.options.map((o) => (
             <button key={o.edge + o.kind} onClick={() => breakAt(o.edge, o.kind)}>
@@ -1986,7 +2304,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
             </button>
           ))}
           <button className="tm-quiet" onClick={() => confirm()}>
-            I’m not sure yet
+            {t("I’m not sure yet", "我還不確定")}
           </button>
         </span>
       </>
@@ -1994,15 +2312,15 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
   else {
     const other = otherKind(walk.pick)
     const more = other && s.cards.find((c) => c.kind === other)
-    const said = walk.pick === 'DE' ? 'Here’s the other way you found yourself. The circle is still there, but this line is broken.' : 'Here’s the small step you came up with. The circle is still there, but this line is broken.'
-    if (!walk.pick) body = end(wayOut('That’s okay. Seeing the circle is already a step.'))
+    const said = walk.pick === 'DE' ? t('Here’s the other way you found yourself. The circle is still there, but this line is broken.', '這是你自己找到的另一種看法。循環還在，但這條線斷開了。') : t('Here’s the small step you came up with. The circle is still there, but this line is broken.', '這是你自己想出來的一小步。循環還在，但這條線斷開了。')
+    if (!walk.pick) body = end(wayOut(t('That’s okay. Seeing the circle is already a step.', '沒關係。看見這個循環，本身就是一步。')))
     else if (step === st.placed && more)
       body = (
         <>
           <p>{said}</p>
           <span className="tm-actions">
             <button className="solid" onClick={() => confirm()}>
-              Continue
+              {t("Continue", "繼續")}
             </button>
           </span>
         </>
@@ -2013,16 +2331,16 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
           <p>{askOther(other, more)}</p>
           <span className="tm-actions">
             <button className="solid" onClick={confirmOther}>
-              That’s it
+              {t("That’s it", "就這些")}
             </button>
-            <button onClick={() => confirm()}>Not now</button>
+            <button onClick={() => confirm()}>{t("Not now", "先不要")}</button>
           </span>
         </>
       )
-    else body = end(step >= st.done ? 'That’s the whole map: what happened, what you told yourself, how it felt, where the circle breaks, and what you’ll do.' : said)
+    else body = end(step >= st.done ? t('That’s the whole map: what happened, what you told yourself, how it felt, where the circle breaks, and what you’ll do.', '這就是完整的地圖：發生了什麼、你對自己說了什麼、感受如何、循環在哪裡斷開，以及你接下來要做什麼。') : said)
   }
   return (
-    <div className="tm-ask docked" style={at} role="dialog" aria-label="Building the map together">
+    <div className="tm-ask docked" style={at} role="dialog" aria-label={t("Building the map together", "一起建構地圖")}>
       {body}
     </div>
   )
@@ -2049,13 +2367,13 @@ function NameIt({ options, save }: { options: string[]; save: (w: string[]) => v
         ))}
       </span>
       <span className="tm-ownrow">
-        <input id="tm-nameit-word" value={v} maxLength={30} placeholder="my own word" onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addOwn()} />
+        <input id="tm-nameit-word" value={v} maxLength={30} placeholder={t("my own word", "我自己的詞")} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addOwn()} />
         <button onClick={addOwn} disabled={!v.trim()}>
-          Add
+          {t("Add", "新增")}
         </button>
       </span>
       <button className="solid" disabled={!sel.length} onClick={() => save(sel)}>
-        Save
+        {t("Save", "儲存")}
       </button>
     </div>
   )
@@ -2070,18 +2388,18 @@ function Guide({ at, add, cancel }: { at: { x: number; y: number }; add: (fit: s
   return (
     <div className="tm-guide" style={{ left: at.x, top: at.y }} onPointerDown={(e) => e.stopPropagation()}>
       <label className="tm-field">
-        <span>One thing that doesn’t quite fit:</span>
+        <span>{t("One thing that doesn’t quite fit:", "有一件不太吻合的事：")}</span>
         <input id="tm-guide-fit" ref={first} autoFocus value={fit} onChange={(e) => setFit(e.target.value)} />
       </label>
       <label className="tm-field">
-        <span>Another way to see it:</span>
+        <span>{t("Another way to see it:", "另一種看法：")}</span>
         <input id="tm-guide-other" value={other} onChange={(e) => setOther(e.target.value)} />
       </label>
       <span className="tm-actions">
         <button className="solid" disabled={!fit.trim() && !other.trim()} onClick={() => add(fit, other)}>
-          Add
+          {t("Add", "新增")}
         </button>
-        <button onClick={cancel}>Not now</button>
+        <button onClick={cancel}>{t("Not now", "先不要")}</button>
       </span>
     </div>
   )
@@ -2096,27 +2414,27 @@ function KeyPanel({ close }: { close: () => void }) {
   return (
     <>
       <div className="tm-dim" onClick={close} />
-      <div className="tm-keypanel" role="dialog" aria-label="Your Anthropic API key">
-        <span className="tm-tag">AI key</span>
-        <p>{has ? 'Your key is saved in this browser.' : srv ? 'No key of your own: the AI runs on this computer’s server.' : 'No key yet. The AI needs your own Anthropic API key.'}</p>
+      <div className="tm-keypanel" role="dialog" aria-label={t("Your Anthropic API key", "你的 Anthropic API 金鑰")}>
+        <span className="tm-tag">{t("AI key", "AI 金鑰")}</span>
+        <p>{has ? t('Your key is saved in this browser.', '你的金鑰已存在這個瀏覽器。') : srv ? t('No key of your own: the AI runs on this computer’s server.', '沒有你自己的金鑰：AI 透過這台電腦的伺服器執行。') : t('No key yet. The AI needs your own Anthropic API key.', '還沒有金鑰。AI 需要你自己的 Anthropic API 金鑰。')}</p>
         <label className="tm-field">
-          <span>Anthropic API key</span>
+          <span>{t("Anthropic API key", "Anthropic API 金鑰")}</span>
           <input id="tm-key" type="password" autoComplete="off" spellCheck={false} placeholder="sk-ant-…" value={v} onChange={(e) => setV(e.target.value)} />
         </label>
         <ul className="tm-keynotes">
-          <li>The key stays in this browser and is sent only to Anthropic. Your conversation goes straight from here to Anthropic too; this site has no server.</li>
-          <li>Use a key with a monthly spending limit. On a shared computer, press “Forget my key” when you are done.</li>
-          <li>Get a key at console.anthropic.com → API keys.</li>
+          <li>{t("The key stays in this browser and is sent only to Anthropic. Your conversation goes straight from here to Anthropic too; this site has no server.", "金鑰只存在這個瀏覽器，只會傳給 Anthropic。你的對話也是直接從這裡傳給 Anthropic；這個網站沒有伺服器。")}</li>
+          <li>{t("Use a key with a monthly spending limit. On a shared computer, press “Forget my key” when you are done.", "請使用設有每月消費上限的金鑰。在共用電腦上，用完請按「刪除我的金鑰」。")}</li>
+          <li>{t("Get a key at console.anthropic.com → API keys.", "到 console.anthropic.com → API keys 取得金鑰。")}</li>
         </ul>
         <a className="tm-menulink" href={`${import.meta.env.BASE_URL}v3/report`} target="_blank" rel="noopener">
-          Open the AI report ↗ <small>(for researchers: what the AI heard and why it asked, round by round)</small>
+          {t("Open the AI report ↗", "開啟 AI 報告 ↗")} <small>{t("(for researchers: what the AI heard and why it asked, round by round)", "（給研究者：AI 每一輪聽到了什麼、為什麼這樣問）")}</small>
         </a>
         <span className="tm-actions">
           <button className="solid" disabled={!v.trim().startsWith('sk-')} onClick={() => (setKey(v.trim()), setHas(true), setV(''), close())}>
-            Save key
+            {t("Save key", "儲存金鑰")}
           </button>
-          {has && <button onClick={() => (setKey(''), setHas(false))}>Forget my key</button>}
-          <button onClick={close}>Close</button>
+          {has && <button onClick={() => (setKey(''), setHas(false))}>{t("Forget my key", "刪除我的金鑰")}</button>}
+          <button onClick={close}>{t("Close", "關閉")}</button>
         </span>
       </div>
     </>
@@ -2131,11 +2449,11 @@ function WhenWill({ whenHint, willHint, go, label, no, cancel, extra }: { whenHi
     <>
       <div className="tm-row">
         <label className="tm-field">
-          <span>When</span>
+          <span>{t("When", "什麼時候")}</span>
           <input id="tm-step-when" value={when} placeholder={whenHint} onChange={(e) => setWhen(e.target.value)} autoFocus />
         </label>
         <label className="tm-field">
-          <span>I will</span>
+          <span>{t("I will", "我會")}</span>
           <input id="tm-step-will" value={will} placeholder={willHint} onChange={(e) => setWill(e.target.value)} />
         </label>
       </div>
@@ -2159,28 +2477,28 @@ function Breaker({ s, edge, loop, done, cancel, keep, drop }: { s: State; edge: 
     if (s.demo) return // the script already answered
     let on = true
     ai<Ask>('break', { cards: plain(s.cards), edge, loop: loop.map((id) => s.edges.find((x) => x.id === id)!) }).then(
-      (r) => on && setG(r ?? { question: `Between “${name(edge.from)}” and “${name(edge.to)}”, what is one small thing you could do once, soon?`, when_example: '', will_example: '' }),
+      (r) => on && setG(r ?? { question: t(`Between “${name(edge.from)}” and “${name(edge.to)}”, what is one small thing you could do once, soon?`, `在「${name(edge.from)}」和「${name(edge.to)}」之間，有什麼小事是你最近可以做一次的？`), when_example: '', will_example: '' }),
     )
     return () => void (on = false)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="tm-pop tm-break" role="dialog" aria-label="Write one thing you could do">
+    <div className="tm-pop tm-break" role="dialog" aria-label={t("Write one thing you could do", "寫下一件你可以做的事")}>
       <span className="tm-tag">
         {name(edge.from)} → {name(edge.to)}
       </span>
       <p>{g ? g.question : '…'}</p>
       <WhenWill
-        whenHint={g?.when_example || 'the moment it starts'}
-        willHint={g?.will_example || 'one small thing'}
+        whenHint={g?.when_example || t('the moment it starts', '它開始的那一刻')}
+        willHint={g?.will_example || t('one small thing', '一件小事')}
         go={(when, will) => done(edge, when, will, g ?? { question: '', when_example: '', will_example: '' })}
-        label="Put it on the map"
+        label={t("Put it on the map", "放到地圖上")}
         no="Not now"
         cancel={cancel}
         extra={
           edge.by === 'ai' && (
             <>
-              <button onClick={keep}>Keep line</button>
-              <button onClick={drop}>Remove line</button>
+              <button onClick={keep}>{t("Keep line", "留下這條線")}</button>
+              <button onClick={drop}>{t("Remove line", "移除這條線")}</button>
             </>
           )
         }
@@ -2194,9 +2512,9 @@ function NextAsk({ risky, add, skip }: { risky: (t: string, where?: string) => b
   return (
     <>
       <div className="tm-dim" />
-      <div className="tm-pop tm-center" role="dialog" aria-label="One small thing">
-        <p>Before you go, is there one small thing you could do next?</p>
-        <WhenWill whenHint="the moment it starts" willHint="one small thing" go={(w, i) => (risky(w, 'next step') || risky(i, 'next step') ? skip() : add(w, i))} label="Add it" no="Skip" cancel={skip} />
+      <div className="tm-pop tm-center" role="dialog" aria-label={t("One small thing", "一件小事")}>
+        <p>{t("Before you go, is there one small thing you could do next?", "離開前，有沒有一件接下來可以做的小事？")}</p>
+        <WhenWill whenHint={t("the moment it starts", "它開始的那一刻")} willHint={t("one small thing", "一件小事")} go={(w, i) => (risky(w, 'next step') || risky(i, 'next step') ? skip() : add(w, i))} label={t("Add it", "加上去")} no={t("Skip", "略過")} cancel={skip} />
       </div>
     </>
   )
@@ -2205,11 +2523,11 @@ function NextAsk({ risky, add, skip }: { risky: (t: string, where?: string) => b
 // --- 4 · summary: the person's own cards, put together by the program (no AI sentence) ---------
 // "Tonight's map": the circle told in their words, the other way they found, their step, and one question to take with them.
 // What CBT is stays folded away: only for those who want to know.
-const ROLE: Record<Kind, string> = { A: 'what happened', B: 'what you told yourself', C: 'what you felt', DE: 'another way', NEXT: 'next step' }
+const ROLE: Record<Kind, string> = { A: t('what happened', '發生了什麼'), B: t('what you told yourself', '你對自己說的話'), C: t('what you felt', '你的感受'), DE: t('another way', '另一種看法'), NEXT: t('next step', '下一步') }
 function Summary({ s, close }: { s: State; close: () => void }) {
   const p = walkPlan(s.cards, s.edges)
   const card = (id?: string) => s.cards.find((c) => c.id === id)
-  const say = (c: Card) => (c.kind === 'C' && c.names?.length ? c.names.join(' and ') : `“${c.text}”`)
+  const say = (c: Card) => (c.kind === 'C' && c.names?.length ? c.names.join(t(' and ', '、')) : t(`“${c.text}”`, `「${c.text}」`))
   const path = p.circle.map((id) => card(id)!).filter(Boolean) // the circle as it is told: the way in, then round
   const back = card(s.edges.find((e) => e.id === p.close)?.to)
   const de = s.cards.filter((c) => c.kind === 'DE' && !c.side)
@@ -2218,8 +2536,8 @@ function Summary({ s, close }: { s: State; close: () => void }) {
   return (
     <>
       <div className="tm-dim" onClick={close} />
-      <aside className="tm-summary" aria-label="Summary">
-        <h2>Tonight’s map</h2>
+      <aside className="tm-summary" aria-label={t("Summary", "總結")}>
+        <h2>{t("Tonight’s map", "今晚的地圖")}</h2>
         {s.risk ? (
           <p>{SAFE}</p>
         ) : path.length ? (
@@ -2228,14 +2546,14 @@ function Summary({ s, close }: { s: State; close: () => void }) {
               {path.map((c, i) => (
                 <span key={c.id}>
                   {i > 0 && ' → '}
-                  {say(c)} <span className="tm-role">({i > p.ring && c.kind === 'A' ? 'what you did' : ROLE[c.kind ?? 'A']})</span>
+                  {say(c)} <span className="tm-role">({i > p.ring && c.kind === 'A' ? t('what you did', '你做了什麼') : ROLE[c.kind ?? 'A']})</span>
                 </span>
               ))}
-              {back ? <> → and back to “{back.text}”.</> : '.'}
+              {back ? t(` → and back to “${back.text}”.`, ` → 又回到「${back.text}」。`) : t('.', '。')}
             </p>
             {de.length > 0 && (
               <section className="tm-sgroup k-DE">
-                <span className="tm-kind">The other way you found</span>
+                <span className="tm-kind">{t("The other way you found", "你找到的另一種看法")}</span>
                 {de.map((c) => (
                   <p key={c.id}>{c.text}</p>
                 ))}
@@ -2243,7 +2561,7 @@ function Summary({ s, close }: { s: State; close: () => void }) {
             )}
             {next.length > 0 && (
               <section className="tm-sgroup k-NEXT">
-                <span className="tm-kind">Your next step</span>
+                <span className="tm-kind">{t("Your next step", "你的下一步")}</span>
                 {next.map((c) => (
                   <span key={c.id} className="tm3-nextrow">
                     <p>{c.text}</p>
@@ -2254,7 +2572,7 @@ function Summary({ s, close }: { s: State; close: () => void }) {
             )}
             {side.length > 0 && (
               <section className="tm-sgroup k-side">
-                <span className="tm-kind">Side comments</span>
+                <span className="tm-kind">{t("Side comments", "角色留言")}</span>
                 {side.map((c) => (
                   <p key={c.id}>
                     <b>{personaName(c.side!.persona, c.side!.custom)}:</b> {c.text}
@@ -2263,19 +2581,19 @@ function Summary({ s, close }: { s: State; close: () => void }) {
               </section>
             )}
             <p className="tm-takeaway">
-              Often it isn’t what happened that keeps us stuck, but the sentence we tell ourselves in between. Next time it starts going round, try asking: <b>what did I just tell myself?</b>
+              {t('Often it isn’t what happened that keeps us stuck, but the sentence we tell ourselves in between. Next time it starts going round, try asking: ', '讓我們卡住的，常常不是發生的事，而是我們在中間對自己說的那句話。下次它又開始轉的時候，試著問：')}<b>{t("what did I just tell myself?", "我剛剛對自己說了什麼？")}</b>
             </p>
             <details className="tm-method">
-              <summary>What is this method?</summary>
-              <p>It follows the ABC model from cognitive behavioural therapy (CBT): A, what happened; B, what you told yourself about it; C, what you felt.</p>
-              <p>Then D and E: questioning that thought, and finding a more accurate one in your own words. The next step at the end is our own addition.</p>
+              <summary>{t("What is this method?", "這是什麼方法？")}</summary>
+              <p>{t("It follows the ABC model from cognitive behavioural therapy (CBT): A, what happened; B, what you told yourself about it; C, what you felt.", "它依循認知行為治療（CBT）的 ABC 模型：A，發生了什麼；B，你對自己說了什麼；C，你的感受。")}</p>
+              <p>{t("Then D and E: questioning that thought, and finding a more accurate one in your own words. The next step at the end is our own addition.", "接著是 D 和 E：質疑那個念頭，用你自己的話找到一個更貼切的說法。最後的「下一步」是我們自己加的。")}</p>
             </details>
           </>
         ) : (
-          <p className="tm-hint">Nothing was put on the map tonight, and that’s okay.</p>
+          <p className="tm-hint">{t("Nothing was put on the map tonight, and that’s okay.", "今晚地圖上沒有放任何東西，這也沒關係。")}</p>
         )}
         <button className="solid" onClick={close}>
-          That’s it
+          {t("That’s it", "就這些")}
         </button>
       </aside>
     </>
@@ -2292,15 +2610,15 @@ function CheckIn({ s, at, set, answer, later }: { s: State; at: Checking; set: (
     body = (
       <>
         <label className="tm3-cilabel" htmlFor="tm3-ci-note">
-          What happened?
+          {t("What happened?", "發生了什麼？")}
         </label>
-        <textarea id="tm3-ci-note" autoFocus rows={3} value={note} placeholder="e.g. I asked him in the morning, and…" onChange={(e) => setNote(e.target.value)} />
+        <textarea id="tm3-ci-note" autoFocus rows={3} value={note} placeholder={t("e.g. I asked him in the morning, and…", "例如：我早上問了他，然後…")} onChange={(e) => setNote(e.target.value)} />
         <span className="tm-actions">
           <button className="solid" onClick={() => answer(at.id, at.answer!, note)}>
-            Add to my map
+            {t("Add to my map", "加到我的地圖")}
           </button>
           <button className="tm-quiet" onClick={() => set({ id: at.id, step: 'ask' })}>
-            Back
+            {t("Back", "返回")}
           </button>
         </span>
       </>
@@ -2308,39 +2626,39 @@ function CheckIn({ s, at, set, answer, later }: { s: State; at: Checking; set: (
   else if (at.step === 'notyet')
     body = (
       <>
-        <p className="tm3-cibig">That’s okay. Want me to ask again in three days?</p>
+        <p className="tm3-cibig">{t("That’s okay. Want me to ask again in three days?", "沒關係。要我三天後再問一次嗎？")}</p>
         <span className="tm-actions">
           <button className="solid" onClick={() => later(at.id, false)}>
-            Ask again in 3 days
+            {t("Ask again in 3 days", "3 天後再問")}
           </button>
-          <button onClick={() => later(at.id, true)}>Let it go</button>
+          <button onClick={() => later(at.id, true)}>{t("Let it go", "算了")}</button>
         </span>
       </>
     )
   else
     body = (
       <>
-        <h2 className="tm3-cibig">Did it happen?</h2>
+        <h2 className="tm3-cibig">{t("Did it happen?", "做到了嗎？")}</h2>
         <span className="tm-actions">
           <button className="solid" onClick={() => set({ id: at.id, step: 'note', answer: 'yes' })}>
-            Yes
+            {t("Yes", "好")}
           </button>
-          <button onClick={() => set({ id: at.id, step: 'note', answer: 'partly' })}>Partly</button>
-          <button onClick={() => set({ id: at.id, step: 'notyet' })}>Not yet</button>
+          <button onClick={() => set({ id: at.id, step: 'note', answer: 'partly' })}>{t("Partly", "部分")}</button>
+          <button onClick={() => set({ id: at.id, step: 'notyet' })}>{t("Not yet", "還沒")}</button>
         </span>
       </>
     )
   return (
     <>
       <div className="tm-dim tm3-cidim" />
-      <div className="tm3-checkin" role="dialog" aria-label="Did it happen?">
-        <span className="tm-tag">Three days ago you planned</span>
+      <div className="tm3-checkin" role="dialog" aria-label={t("Did it happen?", "做到了嗎？")}>
+        <span className="tm-tag">{t("Three days ago you planned", "三天前你計畫")}</span>
         <p className="tm3-cistep">{step.text}</p>
         {body}
         <p className="tm3-cifoot">
-          Only on this browser — your map is saved here, not online.
+          {t("Only on this browser — your map is saved here, not online.", "只存在這個瀏覽器：你的地圖存在這裡，不在網路上。")}
           <button className="tm-quiet" onClick={() => set(null)}>
-            Later
+            {t("Later", "晚點")}
           </button>
         </p>
       </div>
@@ -2352,14 +2670,14 @@ function Referral({ close }: { close: () => void }) {
   return (
     <div className="tm-referral" role="alert">
       <p>
-        <b>It sounds like things are really heavy right now.</b> You don’t have to carry this alone. Please reach out to someone now:
+        <b>{t("It sounds like things are really heavy right now.", "聽起來你現在真的很沉重。")}</b> {t("You don’t have to carry this alone. Please reach out to someone now:", "你不必一個人扛著。請現在就聯絡某個人：")}
       </p>
       <ul>
-        <li>Germany · TelefonSeelsorge: 0800 111 0 111 or 0800 111 0 222 (free, 24/7)</li>
-        <li>Taiwan · 安心專線: 1925 (24/7)</li>
-        <li>In immediate danger: 112 (EU emergency)</li>
+        <li>{t("Germany · TelefonSeelsorge: 0800 111 0 111 or 0800 111 0 222 (free, 24/7)", "德國 · TelefonSeelsorge：0800 111 0 111 或 0800 111 0 222（免費，24 小時）")}</li>
+        <li>{t("Taiwan · 安心專線: 1925 (24/7)", "台灣 · 安心專線：1925（24 小時）")}</li>
+        <li>{t("In immediate danger: 112 (EU emergency)", "有立即危險：112（歐盟緊急電話；在台灣請撥 110 或 119）")}</li>
       </ul>
-      <button onClick={close}>Close</button>
+      <button onClick={close}>{t("Close", "關閉")}</button>
     </div>
   )
 }

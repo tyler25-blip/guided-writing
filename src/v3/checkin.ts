@@ -1,5 +1,6 @@
 // The three-day check-in (after Mezame's "Did it happen?"): a next step made today is asked about three days later,
 // the answer becomes a new fact at the end of the spine, and the map keeps growing. No server: the map lives in this browser.
+import { t } from './lang.ts'
 export const DAY = 86_400_000
 export const WAIT_DAYS = 3
 
@@ -20,7 +21,7 @@ const uid = () => Math.random().toString(36).slice(2, 9)
 export function answerCard(step: CC, answer: 'yes' | 'partly', note: string, facts: CC[], now: number) {
   const ranks = facts.filter((f) => f.kind === 'A').map((f) => f.at ?? 0)
   const at = (ranks.length ? Math.max(...ranks, ranks.length) : 0) + 1
-  const text = note.trim() || `Did it: “${step.text}” — ${answer}`
+  const text = note.trim() || t(`Did it: “${step.text}” — ${answer}`, `做了：「${step.text}」——${answer === 'yes' ? '有' : '部分'}`)
   return { id: uid(), text, kind: 'A' as const, at, t: now, src: 'you' as const, from: undefined, stack: [] as string[], x: 0, y: 0 }
 }
 
@@ -48,7 +49,7 @@ export function icsFor(step: string, due: number, url: string): string {
   const d = new Date(due)
   const day = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
-  const title = `Did it happen? — ${step.length > 60 ? step.slice(0, 59) + '…' : step}`
+  const title = t(`Did it happen? — ${step.length > 60 ? step.slice(0, 59) + '…' : step}`, `做到了嗎？——${step.length > 40 ? step.slice(0, 39) + '…' : step}`)
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -59,7 +60,7 @@ export function icsFor(step: string, due: number, url: string): string {
     `DTSTART:${day}T190000`,
     `DTEND:${day}T191500`,
     `SUMMARY:${esc(title)}`,
-    `DESCRIPTION:${esc(`Three days ago you planned: ${step}\nOpen your map to say how it went: ${url}`)}`,
+    `DESCRIPTION:${esc(t(`Three days ago you planned: ${step}\nOpen your map to say how it went: ${url}`, `三天前你計畫：${step}\n打開你的地圖，說說進行得如何：${url}`))}`,
     `URL:${url}`,
     'END:VEVENT',
     'END:VCALENDAR',

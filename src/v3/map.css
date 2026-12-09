@@ -17,7 +17,7 @@
   --sh-sm: 0 0 0 1px rgba(6, 74, 122, 0.08), 0 1px 3px rgba(6, 74, 122, 0.08);
   --sh-md: 0 0 0 1px rgba(6, 74, 122, 0.1), 0 6px 16px rgba(26, 115, 232, 0.14);
   --sh-lg: 0 0 0 1px rgba(255, 255, 255, 0.9), 0 18px 40px rgba(26, 115, 232, 0.18);
-  position: fixed; inset: 0; display: flex; flex-direction: row; color: var(--ink); font: 15px/1.5 Geist, Inter, system-ui, sans-serif;
+  position: fixed; inset: 0; display: flex; flex-direction: row; color: var(--ink); font: 15px/1.5 Geist, Inter, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif;
   background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 39.9%, var(--sky-bottom) 95.2%) fixed var(--sky-bottom); }
 /* every floating surface: white frosted glass with a white edge */
 .tm-pop, .tm-guide, .tm-summary, .tm-dev, .tm-referral, .tm-keypanel, .tm-demomenu, .tm-ask, .tm-xp, .tm-kindmenu, .tm-stacklist, .tm-linepop,
@@ -25,22 +25,22 @@
   background: var(--paper); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); color: var(--ink); }
 
 /* buttons: slim (28 px); secondary = white with blue text, primary (.solid) = blue with white text */
-.tm button { font: 500 13px/20px Geist, Inter, system-ui, sans-serif; padding: 3px 10px; min-height: 28px; border: 0; border-radius: 999px; background: var(--solid); color: var(--accent); cursor: pointer; box-shadow: var(--sh-sm); transition: box-shadow 0.12s, background-color 0.12s; }
+.tm button { font: 500 13px/20px Geist, Inter, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; padding: 3px 10px; min-height: 28px; border: 0; border-radius: 999px; background: var(--solid); color: var(--accent); cursor: pointer; box-shadow: var(--sh-sm); transition: box-shadow 0.12s, background-color 0.12s; }
 .tm button:hover:not(:disabled) { box-shadow: var(--sh-md); }
 .tm button:active:not(:disabled) { box-shadow: var(--sh-sm); }
 .tm button.solid { background: var(--accent); color: var(--accent-ink); }
 .tm button.solid:hover:not(:disabled) { background: #1765CC; }
 .tm button:disabled { cursor: default; background: var(--fill); color: var(--soft); box-shadow: none; }
 .tm button:focus-visible, .tm textarea:focus-visible, .tm input:focus-visible, .tm select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.tm .tm-quiet, .tm .tm-conv, .tm .tm-keybtn, .tm .tm-early, .tm .tm-demotag, .tm .tm-zoom button, .tm .tm-area button, .tm .tm-gap button, .tm .tm-demomenu button { background: transparent; box-shadow: none; border: 0; }
-.tm .tm-quiet:hover:not(:disabled), .tm .tm-conv:hover, .tm .tm-keybtn:hover, .tm .tm-early:hover, .tm .tm-demotag:hover, .tm .tm-zoom button:hover, .tm .tm-demomenu button:hover { background: var(--solid); box-shadow: var(--sh-sm); }
-.tm .tm-quiet, .tm .tm-keybtn, .tm .tm-early { color: var(--mid); }
+.tm .tm-quiet, .tm .tm-conv, .tm .tm-keybtn, .tm .tm-lang, .tm .tm-early, .tm .tm-demotag, .tm .tm-zoom button, .tm .tm-area button, .tm .tm-gap button, .tm .tm-demomenu button { background: transparent; box-shadow: none; border: 0; }
+.tm .tm-quiet:hover:not(:disabled), .tm .tm-conv:hover, .tm .tm-keybtn:hover, .tm .tm-lang:hover, .tm .tm-early:hover, .tm .tm-demotag:hover, .tm .tm-zoom button:hover, .tm .tm-demomenu button:hover { background: var(--solid); box-shadow: var(--sh-sm); }
+.tm .tm-quiet, .tm .tm-keybtn, .tm .tm-lang, .tm .tm-early { color: var(--mid); }
 .tm .tm-conv { display: inline-flex; align-items: center; gap: 6px; padding-left: 8px; color: var(--ink); }
 .tm .tm-conv[aria-pressed='true'] { background: var(--solid); }
 :where(.tm) :is(input, textarea, select) { background: var(--solid); color: var(--ink); }
 .tm ::placeholder { color: var(--soft); opacity: 1; }
 
-.tm-tag { font: 500 11px 'Geist Mono', 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.07em; color: var(--mid); }
+.tm-tag { font: 500 11px 'Geist Mono', 'IBM Plex Mono', 'PingFang TC', 'Noto Sans TC', monospace; text-transform: uppercase; letter-spacing: 0.07em; color: var(--mid); }
 .tm-empty { color: var(--mid); text-align: center; margin-top: 18vh; }
 .tm-wait { animation: tm-pulse 1.4s ease-in-out infinite; }
 @keyframes tm-pulse { 50% { opacity: 0.35; } }
@@ -128,7 +128,7 @@
 .tm .tm-stacklist button { font-size: 11px; padding: 1px 8px; }
 .tm-droplabel { position: absolute; z-index: 6; font-size: 12px; background: var(--accent); color: #FFFFFF; border-radius: 999px; padding: 2px 10px; white-space: nowrap; pointer-events: none; }
 .tm .tm-loop { position: absolute; transform: translate(-50%, -50%); background: var(--edge); color: #FFFFFF; font-size: 11px; padding: 2px 10px; z-index: 2; }
-.tm-area { position: absolute; display: flex; gap: 4px; align-items: center; white-space: nowrap; font: 500 11px 'Geist Mono', 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.07em; color: var(--soft); }
+.tm-area { position: absolute; display: flex; gap: 4px; align-items: center; white-space: nowrap; font: 500 11px 'Geist Mono', 'IBM Plex Mono', 'PingFang TC', 'Noto Sans TC', monospace; text-transform: uppercase; letter-spacing: 0.07em; color: var(--soft); }
 .tm .tm-area button { padding: 0 4px; font-size: 12px; color: var(--soft); }
 .tm-zoom { position: absolute; right: 62px; bottom: 16px; z-index: 7; display: flex; gap: 4px; align-items: center; border-radius: 999px; padding: 3px; box-shadow: var(--sh-md); }
 .tm .tm-zoom button { padding: 3px 10px; }
@@ -161,7 +161,7 @@
 .tm .tm-summary { position: fixed; z-index: 11; left: auto; right: 32px; top: 96px; transform: none; width: min(440px, calc(100vw - 64px)); max-height: calc(100vh - 128px); overflow-y: auto; box-sizing: border-box; border-radius: 18px; border: 2px solid var(--glass-border); padding: 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: var(--sh-lg); }
 .tm-summary p { margin: 0; }
 .tm-summary hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 14px 0 4px; }
-.tm-summary h2 { margin: 0; font: 500 28px/32px Geist, Inter, system-ui, sans-serif; letter-spacing: -0.03em; }
+.tm-summary h2 { margin: 0; font: 500 28px/32px Geist, Inter, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; letter-spacing: -0.03em; }
 .tm-big { font-size: 28px; line-height: 1.2; font-weight: 600; }
 .tm-big2 { font-size: 20px; line-height: 1.35; font-weight: 600; }
 .tm-muted-t { color: var(--mid); font-size: 16px; font-weight: 400; }
@@ -169,7 +169,7 @@
 .tm-sgroup { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .tm-sgroup p { margin: 0; font-size: 14px; line-height: 20px; }
 .tm .tm-summary > button { align-self: flex-start; margin-top: 0; padding: 3px 12px; }
-.tm-sgroup .tm-kind { display: inline-flex; align-items: center; height: 22px; padding: 0 10px; border-radius: 999px; font: 500 11px/22px Geist, Inter, system-ui, sans-serif; color: var(--ink); background: var(--solid); box-shadow: 0 0 0 1px var(--line); }
+.tm-sgroup .tm-kind { display: inline-flex; align-items: center; height: 22px; padding: 0 10px; border-radius: 999px; font: 500 11px/22px Geist, Inter, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; color: var(--ink); background: var(--solid); box-shadow: 0 0 0 1px var(--line); }
 .tm-sgroup.k-DE .tm-kind { background: var(--band-another); box-shadow: none; }
 .tm-sgroup.k-NEXT .tm-kind { background: var(--band-next); box-shadow: none; }
 
@@ -191,9 +191,12 @@
 .tm-dim-modal { z-index: 40; }
 .tm-consent { z-index: 41; }
 .tm-consent h2 { margin: 0; font-size: 18px; line-height: 1.3; }
-.tm .tm-demotag { font: 500 10px 'Geist Mono', 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--mid); padding: 1px 10px; pointer-events: auto; background: var(--glass); }
+.tm-consent { max-height: calc(100vh - 110px); overflow-y: auto; }
+.tm-consent-sub { margin: 4px 0 -4px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.tm-consent .tm-before { color: var(--ink); }
+.tm .tm-demotag { font: 500 10px 'Geist Mono', 'IBM Plex Mono', 'PingFang TC', 'Noto Sans TC', monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--mid); padding: 1px 10px; pointer-events: auto; background: var(--glass); }
 .tm-demomenu { display: flex; flex-direction: column; gap: 4px; border-radius: 14px; padding: 6px; box-shadow: var(--sh-lg); }
-.tm .tm-menulink { font: 500 13px/20px Geist, Inter, system-ui, sans-serif; padding: 4px 10px; border-radius: 999px; color: var(--accent); text-decoration: none; }
+.tm .tm-menulink { font: 500 13px/20px Geist, Inter, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; padding: 4px 10px; border-radius: 999px; color: var(--accent); text-decoration: none; }
 .tm .tm-menulink:hover { background: var(--solid); box-shadow: var(--sh-sm); }
 .tm .tm-keypanel .tm-menulink { padding: 0; border-radius: 0; }
 .tm .tm-keypanel .tm-menulink:hover { background: none; box-shadow: none; text-decoration: underline; }
@@ -208,14 +211,14 @@
 .tm-dev-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 .tm .tm-dev-btns button { font-size: 12px; padding: 3px 10px; }
 .tm-dev-notes { display: flex; flex-direction: column; gap: 3px; font-size: 12px; line-height: 1.4; border-top: 1px solid var(--line); padding-top: 8px; }
-.tm-dev-note { margin: 0; font: 11px 'Geist Mono', 'IBM Plex Mono', monospace; color: var(--mid); }
+.tm-dev-note { margin: 0; font: 11px 'Geist Mono', 'IBM Plex Mono', 'PingFang TC', 'Noto Sans TC', monospace; color: var(--mid); }
 
 /* ---- explanation panel (demo mode): fixed on the right, glass ---- */
 .tm.has-panel { padding-right: 392px; box-sizing: border-box; } /* 360 panel + 16 gap + 16 inset */
 .tm-xp { position: fixed; z-index: 15; top: 16px; right: 16px; bottom: 16px; width: 360px; box-sizing: border-box; padding: 44px 22px 20px; display: flex; flex-direction: column; gap: 14px; border-radius: 20px; background: var(--glass); border: 2px solid var(--glass-border); box-shadow: var(--sh-lg); overflow-y: auto; }
-.tm-xp-tab { position: absolute; left: 50%; top: 0; transform: translateX(-50%); padding: 6px 20px; border-radius: 0 0 12px 12px; background: var(--solid); color: var(--ink); font: 600 14px/20px Geist, Inter, system-ui, sans-serif; white-space: nowrap; }
+.tm-xp-tab { position: absolute; left: 50%; top: 0; transform: translateX(-50%); padding: 6px 20px; border-radius: 0 0 12px 12px; background: var(--solid); color: var(--ink); font: 600 14px/20px Geist, Inter, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; white-space: nowrap; }
 .tm-xp-labels { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
-.tm-xp-labels li { font: 500 11px/20px 'Geist Mono', 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.06em; padding: 0 9px; border-radius: 999px; color: var(--soft); box-shadow: inset 0 0 0 1px var(--line); transition: background 0.3s, color 0.3s, box-shadow 0.3s; }
+.tm-xp-labels li { font: 500 11px/20px 'Geist Mono', 'IBM Plex Mono', 'PingFang TC', 'Noto Sans TC', monospace; text-transform: uppercase; letter-spacing: 0.06em; padding: 0 9px; border-radius: 999px; color: var(--soft); box-shadow: inset 0 0 0 1px var(--line); transition: background 0.3s, color 0.3s, box-shadow 0.3s; }
 .tm-xp-labels li b { font-weight: 600; margin-right: 3px; }
 .tm-xp-labels li.on { color: var(--ink); box-shadow: inset 0 0 0 1px #FFFFFF; background: var(--solid); }
 .tm-xp-labels li.on.k-B, .tm-xp-labels li.on.k-C { background: var(--band-thought); }
@@ -236,7 +239,7 @@
    Geometry matches size.ts: 2px border + 22px padding = PAD 24 to the text; 58px bottom padding + 2px border = PAD 24 + TAG 36; LINE 22. */
 .tm-card { position: absolute; box-sizing: border-box; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
   padding: 22px 22px 58px; border: 2px solid var(--glass-border); border-radius: var(--radius); color: var(--ink);
-  font: 500 15px/22px Geist, Inter, system-ui, sans-serif; letter-spacing: -0.005em;
+  font: 500 15px/22px Geist, Inter, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; letter-spacing: -0.005em;
   background: var(--glass); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur));
   box-shadow: 0 10px 20px rgba(193, 226, 253, 0.1), 0 2px 8px rgba(6, 74, 122, 0.06);
   cursor: grab; touch-action: none; transition: box-shadow 0.15s; }
@@ -252,7 +255,7 @@
   box-shadow: 0 10px 20px rgba(193, 253, 201, 0.1), 0 2px 8px rgba(6, 74, 122, 0.06); }
 .tm-card.is-none { border-style: dashed; border-color: var(--ctl); }
 .tm-text { display: block; color: var(--ink); }
-.tm-src { display: block; font: 10px 'Geist Mono', 'IBM Plex Mono', monospace; color: var(--mid); margin-top: 2px; }
+.tm-src { display: block; font: 10px 'Geist Mono', 'IBM Plex Mono', 'PingFang TC', 'Noto Sans TC', monospace; color: var(--mid); margin-top: 2px; }
 .tm-card textarea { width: 100%; box-sizing: border-box; font: inherit; border: 0; resize: none; outline: none; background: transparent; color: var(--ink); }
 /* card states */
 .tm-card:hover, .tm-card.sel { box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.45), 0 10px 24px rgba(26, 115, 232, 0.16); }
@@ -270,7 +273,7 @@
 .tm-card.ghost > * { visibility: hidden; }
 /* the tag: a small pill at the bottom left (Figma 310:4499); it is a button so the kind can still be changed */
 .tm .tm-card .tm-kind, .tm .tm-card .tm-kind:disabled { position: absolute; left: 16px; bottom: 14px; margin: 0; min-height: 0; height: 22px; padding: 0 10px; border-radius: 999px;
-  font: 500 11px/20px Geist, Inter, system-ui, sans-serif; letter-spacing: 0.01em; white-space: nowrap; color: var(--ink);
+  font: 500 11px/20px Geist, Inter, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; letter-spacing: 0.01em; white-space: nowrap; color: var(--ink);
   background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: 0 6px 14px rgba(182, 221, 253, 0.55); }
 .tm .tm-card .tm-kind:hover:not(:disabled) { background: var(--solid); box-shadow: 0 6px 14px rgba(182, 221, 253, 0.8); }
 .tm .tm-card.is-A .tm-kind, .tm .tm-card.is-A .tm-kind:disabled { text-transform: uppercase; letter-spacing: 0.06em; font-size: 10px; }
@@ -289,7 +292,7 @@
 .tm-nameprompt .tm-ownrow button, .tm-nameprompt > button { align-self: flex-start; }
 /* small round controls on a card */
 .tm .tm-eye { position: absolute; top: -13px; right: -13px; width: 26px; height: 26px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 999px; z-index: 4; }
-.tm .tm-badge { position: absolute; bottom: -10px; right: -10px; padding: 0 7px; min-height: 0; border-radius: 999px; font: 600 11px/20px 'Geist Mono', 'IBM Plex Mono', monospace; background: var(--edge); color: #FFFFFF; }
+.tm .tm-badge { position: absolute; bottom: -10px; right: -10px; padding: 0 7px; min-height: 0; border-radius: 999px; font: 600 11px/20px 'Geist Mono', 'IBM Plex Mono', 'PingFang TC', 'Noto Sans TC', monospace; background: var(--edge); color: #FFFFFF; }
 .tm-handle { position: absolute; margin: -6px 0 0 -6px; background: var(--solid); border: 1.5px solid var(--edge); cursor: crosshair; opacity: 0; }
 .tm-handle.t { left: 50%; top: 0; } .tm-handle.r { left: 100%; top: 50%; } .tm-handle.b { left: 50%; top: 100%; } .tm-handle.l { left: 0; top: 50%; }
 .tm-card:hover .tm-handle, .tm-card.sel .tm-handle { opacity: 1; }
@@ -326,7 +329,7 @@
 .tm *::-webkit-scrollbar-thumb:hover { background: rgba(6, 74, 122, 0.4); }
 
 /* --- side comments (Part 2): a second voice on the map, always marked; dashed while it is a draft --- */
-.tm3-card.is-side .tm3-sidetag { position: absolute; left: 16px; top: -11px; padding: 2px 9px; border-radius: 999px; background: var(--solid); border: 1px solid rgba(26, 115, 232, 0.35); font: 500 10.5px/16px Geist, system-ui, sans-serif; color: var(--accent); white-space: nowrap; }
+.tm3-card.is-side .tm3-sidetag { position: absolute; left: 16px; top: -11px; padding: 2px 9px; border-radius: 999px; background: var(--solid); border: 1px solid rgba(26, 115, 232, 0.35); font: 500 10.5px/16px Geist, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; color: var(--accent); white-space: nowrap; }
 .tm3-card.is-draft { border-style: dashed; border-color: var(--accent); }
 .tm3-card .tm3-trap { margin-top: 2px; font-size: 12.5px; line-height: 18px; color: var(--mid); }
 .tm3-card .tm3-draftbar { display: flex; gap: 6px; margin-top: 4px; }
@@ -359,10 +362,54 @@
   display: flex; flex-direction: column; gap: 12px; padding: 24px 24px 16px; border-radius: 20px; background: var(--glass-strong); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur));
   border: 1px solid var(--glass-border); box-shadow: var(--sh-lg); color: var(--ink); }
 .tm3-checkin p { margin: 0; }
-.tm3-checkin .tm3-cistep { font: 600 16px/23px Geist, Inter, system-ui, sans-serif; padding: 10px 14px; border-radius: 12px; background: linear-gradient(180deg, rgba(241, 249, 235, 0.6), rgba(196, 232, 143, 0.55)); }
-.tm3-checkin .tm3-cibig { margin: 4px 0 0; font: 500 26px/32px Geist, Inter, system-ui, sans-serif; letter-spacing: -0.02em; }
+.tm3-checkin .tm3-cistep { font: 600 16px/23px Geist, Inter, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; padding: 10px 14px; border-radius: 12px; background: linear-gradient(180deg, rgba(241, 249, 235, 0.6), rgba(196, 232, 143, 0.55)); }
+.tm3-checkin .tm3-cibig { margin: 4px 0 0; font: 500 26px/32px Geist, Inter, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; letter-spacing: -0.02em; }
 .tm3-checkin p.tm3-cibig { font-size: 19px; line-height: 26px; }
 .tm3-checkin .tm3-cilabel { font-weight: 500; font-size: 14px; }
 .tm3-checkin textarea { font: inherit; font-size: 14px; line-height: 20px; resize: vertical; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--solid); }
 .tm3-checkin .tm-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .tm3-checkin .tm3-cifoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; line-height: 16px; color: var(--mid); }
+
+/* --- challenge (Nicole 2026-12-08): from a voice's card, a line follows the pointer to an empty spot (the person's view) or another voice --- */
+.tm-board.challenging, .tm-board.challenging .tm-card { cursor: crosshair; }
+.tm3-temp.is-challenge { stroke-width: 1.5; stroke-dasharray: 6 5; }
+.tm-card.is-target { box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.55), 0 8px 20px rgba(26, 115, 232, 0.14); }
+.tm3-chalhint { position: absolute; z-index: 5; transform: translate(14px, 14px) scale(calc(1 / var(--z, 1))); transform-origin: 0 0; pointer-events: none; white-space: nowrap; font-size: 12px; color: var(--mid); background: var(--paper); border-radius: 999px; padding: 2px 10px; box-shadow: var(--sh-sm); }
+.tm3-chalhint.left { transform: translate(-14px, 14px) scale(calc(1 / var(--z, 1))) translateX(-100%); }
+.tm3-chalbusy { position: absolute; z-index: 3; display: flex; gap: 6px; align-items: center; white-space: nowrap; font-size: 12.5px; color: var(--mid); background: var(--paper); border-radius: 999px; padding: 3px 6px 3px 12px; box-shadow: var(--sh-md); }
+.tm .tm3-chalbusy button { min-height: 22px; padding: 0 8px; font-size: 12px; }
+/* a conclusion card: the tag names both sides; the exchange opens in the left pane */
+.tm3-card.is-synth .tm3-sidetag { background: var(--accent); color: #FFFFFF; border-color: var(--accent); }
+.tm3-exchange .tm3-who { display: block; font: 600 11px/16px Geist, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; letter-spacing: 0.02em; color: var(--accent); margin-bottom: 2px; }
+.tm3-exchange .tm-msg.you .tm3-who { color: inherit; opacity: 0.7; }
+.tm3-exchange .tm-pill { align-self: center; }
+.tm3-exchange .tm3-conclusion { border: 1.5px solid var(--accent); }
+.tm3-exchange-foot { justify-content: center; }
+
+/* a split conclusion (Nicole 2026-12-08): each voice's position on its own line under its name, then the cue; Keep one side or both */
+.tm3-split { display: flex; flex-direction: column; gap: 4px; }
+.tm3-split .tm3-pos b { font-weight: 600; margin-right: 4px; }
+.tm3-split .tm3-cue { opacity: 0.7; font-style: italic; }
+.tm3-exchange .tm3-point { align-self: stretch; margin: 0; padding: 8px 12px; border-radius: 10px; background: rgba(26, 115, 232, 0.08); font-size: 13px; line-height: 1.45; }
+.tm3-exchange .tm3-point b { display: block; font: 600 11px/16px Geist, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; color: var(--accent); }
+.tm3-split .tm3-common { padding-bottom: 4px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+/* a draft conclusion's points can be tapped: Keep keeps the tapped ones, or all when none is tapped (Nicole 2026-12-09) */
+.tm3-card .tm3-split button.tm3-pos { display: block; width: calc(100% + 8px); margin: 0 -4px; padding: 3px 4px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; line-height: inherit; text-align: left; cursor: pointer; pointer-events: auto; }
+.tm3-card .tm3-split button.tm3-pos:hover { background: rgba(26, 115, 235, 0.06); }
+.tm3-card .tm3-split button.tm3-pos.is-chosen { background: rgba(26, 115, 235, 0.12); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.tm3-card .tm3-split.is-choosing button.tm3-pos:not(.is-chosen) { opacity: 0.45; }
+.tm .tm-lang { white-space: nowrap; }
+.tm .tm-lang b { color: var(--ink); font-weight: 600; }
+
+/* ---------- the guided tour (Tour.tsx): dim everything but one part, a card beside it ---------- */
+.tm-tour { position: fixed; inset: 0; z-index: 60; }
+.tm-tour-block { position: fixed; inset: 0; }
+.tm-tour-hole { position: fixed; border-radius: 12px; box-shadow: 0 0 0 2px var(--accent), 0 0 0 200vmax rgba(10, 22, 40, 0.58); pointer-events: none; }
+.tm-tour-dim { position: fixed; inset: 0; background: rgba(10, 22, 40, 0.58); }
+.tm-tour-card { position: fixed; box-sizing: border-box; border-radius: 14px; padding: 16px 18px 14px; background: var(--glass-strong); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); box-shadow: var(--sh-lg); display: flex; flex-direction: column; gap: 10px; color: var(--ink); }
+.tm-tour-card p { margin: 0; font-size: 14px; line-height: 1.55; }
+.tm-tour-count { font-size: 11px; font-weight: 600; color: var(--accent); letter-spacing: 0.04em; }
+.tm-tour-btns { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.tm-tour-btns .tm-quiet { margin-right: auto; color: var(--soft); }
+.tm-help p { margin: 0; }
+.tm-help { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
