@@ -1573,7 +1573,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
             const d = pathOf(x)
             return (
               <g key={x.id} className={`tm3-edge${click ? ' can-click' : ''}`} onClick={click}>
-                <path className={'tm3-line' + (loop ? ' is-loop' : '') + (x.by === 'ai' ? ' is-waiting' : '') + (x.cut ? ' is-cut' : '')} d={d} pathLength={x.cut && LOOK === 'v3' ? 100 : undefined} markerEnd={`url(#tm3-arrow${loop ? '-loop' : ''})`} />
+                <path className={'tm3-line' + (loop ? ' is-loop' : '') + (x.by === 'ai' ? ' is-waiting' : '') + (x.cut ? ' is-cut' : '')} d={d} markerEnd={`url(#tm3-arrow${loop ? '-loop' : ''})`} />
                 {click && (
                   <path className="tm3-hit" d={d}>
                     <title>{cut ? cut.label : loop ? t('Write one thing you could do here', '在這裡寫下一件你可以做的事') : x.by === 'ai' ? t('Drawn for you. Click to keep or remove it', '這條線是幫你畫的，點一下可以留下或移除') : t('Click to remove this line', '點一下移除這條線')}</title>
@@ -1921,7 +1921,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
           const bw = board.current?.clientWidth ?? 1200
           const at: React.CSSProperties =
             picking && bw >= WIDE ? { right: 16, top: '50%', transform: 'translateY(-50%)', width: 340, maxHeight: 'calc(100% - 32px)' } : { left: '50%', bottom: 16, transform: 'translateX(-50%)', width: Math.max(300, Math.min(460, bw - 2 * 232)), maxHeight: picking ? PICK_H : undefined }
-          return <WalkStep key={`${walk.step}-${hint}-${via ?? ''}`} s={s} walk={walk} at={at} hint={hint} viaAfter={viaAfter} takeVia={takeVia} moreHelp={moreHelp} takeGuess={takeGuess} addNew={addNew} beside={beside} setBeside={setBeside} addSide={addSide} confirm={confirm} confirmOther={confirmOther} fixCard={fixCard} dropClose={dropClose} breakAt={breakAt} leave={leave} finish={finishWalk} />
+          return <WalkStep key={`${walk.step}-${hint}-${via ?? ''}`} s={s} walk={walk} at={at} hint={hint} viaAfter={viaAfter} takeVia={takeVia} moreHelp={moreHelp} takeGuess={takeGuess} addNew={addNew} beside={beside} setBeside={setBeside} addSide={addSide} confirm={confirm} confirmOther={confirmOther} fixCard={fixCard} dropClose={dropClose} breakAt={breakAt} invite={() => (leave(), setComment(LOOK === 'v3' ? { step: 'pick' } : { step: 'persona' }))} leave={leave} finish={finishWalk} />
         })()}
       {comment && <SidePanel comment={comment} s={s} set={setComment} run={runComment} at={{ left: '50%', bottom: 16, transform: 'translateX(-50%)', width: Math.max(300, Math.min(460, (board.current?.clientWidth ?? 1200) - 2 * 232)) }} />}
       {!s.cards.length && <p className="tm-empty board">{t("Double-click anywhere to add a card.", "在任意空白處點兩下，新增一張卡。")}</p>}
@@ -2207,7 +2207,7 @@ function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State
 
 // the guided walk's question box: one stage at a time (see walk.ts for the order)
 type Walking = { step: number; pick?: 'DE' | 'NEXT'; added?: boolean; via?: string; plan: Plan; st: ReturnType<typeof stages> }
-function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, addNew, beside, setBeside, addSide, confirm, confirmOther, fixCard, dropClose, breakAt, leave, finish }: { s: State; walk: Walking; at: React.CSSProperties; hint: Hint; viaAfter?: string; takeVia: () => void; moreHelp: () => void; takeGuess: () => void; addNew: (text: string) => void; beside: { id: string; side: 'l' | 'r' } | null; setBeside: (b: { id: string; side: 'l' | 'r' } | null) => void; addSide: (id: string, side: 'l' | 'r', text: string) => void; confirm: (edge?: string) => void; confirmOther: () => void; fixCard: (id: string, text: string, edge?: string) => void; dropClose: () => void; breakAt: (edge: string, pick: 'DE' | 'NEXT') => void; leave: () => void; finish: () => void }) {
+function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, addNew, beside, setBeside, addSide, confirm, confirmOther, fixCard, dropClose, breakAt, invite, leave, finish }: { s: State; walk: Walking; at: React.CSSProperties; hint: Hint; viaAfter?: string; takeVia: () => void; moreHelp: () => void; takeGuess: () => void; addNew: (text: string) => void; beside: { id: string; side: 'l' | 'r' } | null; setBeside: (b: { id: string; side: 'l' | 'r' } | null) => void; addSide: (id: string, side: 'l' | 'r', text: string) => void; confirm: (edge?: string) => void; confirmOther: () => void; fixCard: (id: string, text: string, edge?: string) => void; dropClose: () => void; breakAt: (edge: string, pick: 'DE' | 'NEXT') => void; invite: () => void; leave: () => void; finish: () => void }) {
   const { step, plan, st } = walk
   const card = (id?: string) => s.cards.find((c) => c.id === id)
   const back = card(s.edges.find((e) => e.id === plan.close)?.to)
@@ -2218,6 +2218,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
         <button className="solid" onClick={finish}>
           {t("See the summary", "看總結")}
         </button>
+        <button onClick={invite}>{t("Hear other views", "聽聽其他看法")}</button>
         <button onClick={leave}>{t("Keep looking", "繼續看")}</button>
       </span>
     </>
