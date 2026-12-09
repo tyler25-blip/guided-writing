@@ -45,7 +45,7 @@
 .tm-wait { animation: tm-pulse 1.4s ease-in-out infinite; }
 @keyframes tm-pulse { 50% { opacity: 0.35; } }
 .tm-hint { color: var(--mid); font-size: 13px; margin: 0; }
-.tm-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #FFFFFF; padding: 8px 14px; border-radius: 999px; font-size: 13px; box-shadow: var(--sh-md); }
+.tm-toast { position: fixed; left: 50%; top: 64px; z-index: 1000; transform: translateX(-50%); /* top: the docked question box covers the bottom (Tyler 2026-12-10) */ background: var(--ink); color: #FFFFFF; padding: 8px 14px; border-radius: 999px; font-size: 13px; box-shadow: var(--sh-md); }
 .tm .tm-early { margin-top: 8px; font-size: 12px; }
 
 /* ---- layout: chat phase = one full-width chat on the sky; map phase = glass conversation pane left + the sky canvas right ---- */

@@ -367,7 +367,8 @@ export default function MapApp() {
     addEventListener(NEED_KEY, on)
     return () => removeEventListener(NEED_KEY, on)
   }, [])
-  const say = (t: string) => (setToast(t), setTimeout(() => setToast(''), 2200))
+  const toastTimer = useRef(0) // a new toast restarts the clock, so an older one's timer never cuts it short
+  const say = (t: string, ms = 2200) => (setToast(t), clearTimeout(toastTimer.current), (toastTimer.current = window.setTimeout(() => setToast(''), ms)))
   const reset = () => (setComment(null), setDebate(null), setSummary(false), setFocus(null), setTalk(true), setAsking(false), setUndo(null), setHist(false))
   // "New map": the current map goes into the history (bottom left) first
   const restart = () => {
@@ -538,7 +539,7 @@ export default function MapApp() {
           </span>
         </div>
         {s.phase === 'layout' && <Layout s={s} set={set} done={() => setTalk(false)} />}
-        {s.phase === 'map' && <MapCanvas key={JSON.stringify(s.view)} s={s} set={set} risky={risky} onOpen={openSource} onPick={(c) => talk && openSource(c)} onBlank={() => debate && (setDebate(null), setTalk(false))} plan={plan} onFinish={(cards) => (s.risk || cards.some((c) => c.kind === 'NEXT' && !c.side) ? end(cards) : setAsking(true))} fitAll={fitAll} comment={comment} setComment={setComment} />}
+        {s.phase === 'map' && <MapCanvas key={JSON.stringify(s.view)} say={say} s={s} set={set} risky={risky} onOpen={openSource} onPick={(c) => talk && openSource(c)} onBlank={() => debate && (setDebate(null), setTalk(false))} plan={plan} onFinish={(cards) => (s.risk || cards.some((c) => c.kind === 'NEXT' && !c.side) ? end(cards) : setAsking(true))} fitAll={fitAll} comment={comment} setComment={setComment} />}
         {s.phase === 'map' && s.ended && !summary && (
           <button className="tm-pinned" onClick={openSummary} title={t("Open the summary", "開啟總結")}>
             <span className="tm-tag">{t("Tonight’s summary", "今晚的總結")}</span>
@@ -857,7 +858,7 @@ const PICKABLE: Kind[] = ['A', 'B', 'C', 'DE']
 
 // The canvas is a board with an inner layer that is panned and zoomed (transform); everything inside the layer is in canvas coordinates.
 // onPick: a card was clicked (the app jumps the open conversation to where it came from)
-function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fitAll, comment, setComment }: { s: State; set: Set; risky: (t: string, where?: string) => boolean; onOpen: (c: Card) => void; onPick: (c: Card) => void; onBlank: () => void; plan: Plan | null; onFinish: (cards: Card[]) => void; fitAll: number; comment: Commenting | null; setComment: (c: Commenting | null) => void }) {
+function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fitAll, comment, setComment, say }: { say: (t: string, ms?: number) => void; s: State; set: Set; risky: (t: string, where?: string) => boolean; onOpen: (c: Card) => void; onPick: (c: Card) => void; onBlank: () => void; plan: Plan | null; onFinish: (cards: Card[]) => void; fitAll: number; comment: Commenting | null; setComment: (c: Commenting | null) => void }) {
   const board = useRef<HTMLDivElement>(null)
   const refs = useRef(new Map<string, HTMLDivElement>())
   const [h, setH] = useState<Record<string, number>>({})
@@ -1664,7 +1665,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
         {chal && (
           // near the right edge the hint sits to the left of the pointer, so it never runs off the board
           <span className={`tm3-chalhint${chal.x * view.z + view.x > innerWidth - 420 ? ' left' : ''}`} style={{ left: chal.x, top: chal.y, '--z': view.z } as React.CSSProperties}>
-            Click empty space to write your view, or another voice to let them talk · Esc cancels
+            {t('Click empty space to write your view, or another comment on the same thought to let the two talk · Esc cancels', '點空白處寫下你的看法，或點同一個念頭上的另一張留言讓兩位討論 · 按 Esc 取消')}
           </span>
         )}
         {partner && find(partner) && (
@@ -1696,6 +1697,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
                 // the challenge line lands on a card: another voice → the two talk it over; the voice itself → never mind; any other card → keep looking
                 if (c.id === chal.from) setChal(null)
                 else if (isVoice(c)) {
+                  // two voices only talk it over when both commented on the same thought (Tyler 2026-12-10): otherwise they discuss different things
+                  if (card(chal.from)?.side?.on !== c.side?.on) return say(t('Two voices can only debate when they commented on the same thought.', '要針對同一個念頭的留言，才能辯論。'), 5000)
                   setChal(null)
                   void runDebate(chal.from, c.id)
                 }
