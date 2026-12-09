@@ -15,6 +15,14 @@ export function ConsentModal({ done }: { done: (c: Consent) => void }) {
         <span className="tm-tag">{t("Research study", "研究參與")}</span>
         <h2 id="tm-consent-h">{t("Taking part in the Thought Map study", "參與「念頭地圖」研究")}</h2>
         <p>{t("This is a research prototype. If you agree, what you write here and the maps you build are sent to the research team (Tyler Lin and Nicole Lin) so we can study how the AI helps.", "這是一個研究原型。如果你同意，你在這裡寫的內容和建立的地圖會傳給研究團隊（Tyler Lin 和 Nicole Lin），讓我們研究 AI 如何提供幫助。")}</p>
+        <h3 className="tm-consent-sub">{t("Before you start", "使用前須知")}</h3>
+        <ul className="tm-keynotes tm-before">
+          <li>{t("You'll talk with the AI about something that has been on your mind lately, then sort it into a map together. It takes about 15–20 minutes.", "你會跟 AI 聊一件最近卡在心裡的事，再一起整理成一張地圖，大約 15–20 分鐘。")}</li>
+          <li>{t("Please pick something not too heavy: work, a relationship, a decision you haven't made yet.", "請選一件不太沉重的事，例如工作、人際，或一個還沒做的決定。")}</li>
+          <li>{t("This is not counselling or therapy. If you are in crisis, call TelefonSeelsorge 0800 111 0 111 (Germany) or 1925 (Taiwan), both 24/7.", "這不是心理諮商或治療。如果你正處在危機中，請撥台灣安心專線 1925 或德國 TelefonSeelsorge 0800 111 0 111（都是 24 小時）。")}</li>
+          <li>{t("You can stop at any time, without giving a reason.", "你可以隨時停止，不需要說明理由。")}</li>
+        </ul>
+        <h3 className="tm-consent-sub">{t("Your data", "你的資料")}</h3>
         <ul className="tm-keynotes">
           <li>{t("Use a nickname. It does not have to be your real name.", "請用暱稱，不必是你的真名。")}</li>
           <li>{t("Your AI key is never sent. Only the research team can read what is shared, with a password.", "你的 AI 金鑰永遠不會被傳送。分享的內容只有研究團隊能用密碼讀取。")}</li>

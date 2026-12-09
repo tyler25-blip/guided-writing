@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { KEY, type Log, type Msg, type State } from './MapApp.tsx'
 import { CLOUD, getCloud, listCloud, type CloudRow } from './cloud.ts'
 import { cardsLog, offeredAt, rounds, type Round } from './report.ts'
+import { partsOf, type Act } from './acts.ts'
 import './report.css'
 
 type Source = { id: string; label: string; state: State | null; cloud?: CloudRow }
@@ -169,6 +170,7 @@ function Session({ s }: { s: State }) {
           <RoundView key={x.n} x={x} first={off === x} />
         ))}
       </ol>
+      {!!s.acts?.length && <Acts acts={s.acts} />}
       {!!comments.length && (
         <section className="rp-cards" aria-label="Side comments">
           <h2>Side comments</h2>
@@ -264,5 +266,40 @@ function RoundView({ x, first }: { x: Round; first: boolean }) {
         {x.ai.options && <p className="rp-soft">Words offered: {x.ai.options.join(' / ')}</p>}
       </div>
     </li>
+  )
+}
+
+// what they did, in order (acts.ts): how long each part took, then one line per action with the minute it happened
+const PART: Record<string, string> = { 'chat-start': 'Chat', map: 'Map walk', 'walk-end': 'Free map', ended: 'After “enough”' }
+const ACT: Record<string, string> = {
+  'chat-start': 'started the chat', map: 'map appeared', 'walk-end': 'guided walk finished', ended: 'pressed “That’s enough for now”',
+  tour: 'tour', 'pick-voice': 'picked a voice', comment: 'side comment shown', 'comment-failed': 'side comment failed', keep: 'kept', discard: 'discarded',
+  challenge: 'answered a voice', 'my-view': 'wrote their own view', debate: 'two voices talked it over', kind: 'changed a card’s kind to', link: 'drew a line',
+  move: 'moved a card', edit: 'edited a card', 'new-card': 'added a card', arrange: 'Arrange for me', 'undo-arrange': 'undid Arrange', enough: 'pressed enough',
+  summary: 'opened the summary', 'new-map': 'started a new map', lang: 'switched language to',
+}
+function Acts({ acts }: { acts: Act[] }) {
+  const t0 = acts[0].at
+  const min = (at: number) => `${Math.floor((at - t0) / 60000)}:${String(Math.floor(((at - t0) % 60000) / 1000)).padStart(2, '0')}`
+  const parts = partsOf(acts)
+  const count = (e: string) => acts.filter((a) => a.e === e).length
+  return (
+    <section className="rp-cards" aria-label="What they did">
+      <h2>What they did</h2>
+      {!!parts.length && <p>{parts.map((p) => `${PART[p.part]} ${p.min} min`).join(' · ')}</p>}
+      <p>
+        Edits: {count('move')} moves, {count('link')} lines, {count('edit')} text edits, {count('kind')} kind changes, {count('new-card')} new cards
+      </p>
+      <ol className="rp-acts">
+        {acts
+          .filter((a) => !['move', 'link', 'edit', 'kind'].includes(a.e))
+          .map((a, i) => (
+            <li key={i}>
+              <span className="rp-chip">{min(a.at)}</span> {ACT[a.e] ?? a.e}
+              {a.d && <> {a.d}</>}
+            </li>
+          ))}
+      </ol>
+    </section>
   )
 }

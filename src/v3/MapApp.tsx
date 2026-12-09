@@ -26,6 +26,9 @@ import { blurbOf, cleanCustom, conclusionCard, draftCard, goodTop, keepCard, MAX
 import { ai, getKey, hasServer, NEED_KEY, setDemo, setKey } from './link.ts'
 import { describe, feels, fitView, freeSpot, freeSpotLinked, guessKind, LABEL, optionsFor, segments, summaryOf, tidyPiles, zoomAt, layered, type Kind, type Piles, type View } from './place.ts'
 import { getConsent, newSid, saveConsent, upload, type Consent } from './cloud.ts'
+import { act, onAct, type Act } from './acts.ts'
+import { Tour } from './Tour.tsx'
+import { seenTours, tourSteps, type TourId } from './tour.ts'
 import { file as fileMap, open as openOld, readHistory, writeHistory } from './history.ts'
 import { ConsentModal, HistoryPanel, SharePanel } from './Study.tsx'
 import './map.css'
@@ -60,7 +63,7 @@ export type Log =
 // spreadAt: how many messages had been sent when the cards were made; areas: column titles; mode: how the person chose to arrange
 // demo: the scripted story (/map?demo), demoStep: the next script line; piles: where the piles lie (manual layout); view: pan and zoom
 // walk: the guided map is running (step = its stage, see walk.ts); pick = where the person chose to break the circle; hint = how much help closing the circle has taken so far; added = they already wrote "somewhere new" once (one is the limit, so this step always ends); via = a card they added beside another and then tapped: the open line now starts from it
-export type State = { sid?: string; phase: Phase; msgs: Msg[]; cards: Card[]; edges: Edge[]; ended: boolean; mode?: 'auto' | 'manual'; risk?: boolean; log?: Log[]; spreadAt?: number; areas?: { name: string; x: number; y: number }[]; demo?: boolean; demoStep?: number; piles?: Piles; view?: View; walk?: { step: number; pick?: 'DE' | 'NEXT'; hint?: Hint; added?: boolean; via?: string } }
+export type State = { sid?: string; phase: Phase; msgs: Msg[]; cards: Card[]; edges: Edge[]; ended: boolean; mode?: 'auto' | 'manual'; risk?: boolean; log?: Log[]; acts?: Act[]; spreadAt?: number; areas?: { name: string; x: number; y: number }[]; demo?: boolean; demoStep?: number; piles?: Piles; view?: View; walk?: { step: number; pick?: 'DE' | 'NEXT'; hint?: Hint; added?: boolean; via?: string } }
 export const KEY = 'thought-map-v3'
 type Set = (f: (s: State) => State) => void
 type Entry = Log extends infer L ? (L extends Log ? Omit<L, 'at'> : never) : never
@@ -201,6 +204,17 @@ export default function MapApp() {
   const [s, setS] = useState<State>(load)
   setDemo(!!s.demo) // before any child asks the AI: in demo mode nothing ever does
   const set = (f: (s: State) => State) => setS((p) => tidyPiles(f(p)))
+  onAct((a) => setS((p) => ({ ...p, acts: [...(p.acts ?? []), a] })))
+  // the parts of a session, for the back office's timeline: only changes seen in this page, not the state a reload brings back
+  const was = useRef({ msgs: s.msgs.length, phase: s.phase, walk: !!s.walk, ended: s.ended })
+  useEffect(() => {
+    const w = was.current
+    if (!w.msgs && s.msgs.length) act('chat-start')
+    if (w.phase !== 'map' && s.phase === 'map') act('map')
+    if (w.walk && !s.walk && s.phase === 'map' && !s.ended) act('walk-end')
+    if (!w.ended && s.ended) act('ended')
+    was.current = { msgs: s.msgs.length, phase: s.phase, walk: !!s.walk, ended: s.ended }
+  }, [s.msgs.length, s.phase, s.walk, s.ended])
   useEffect(() => {
     localStorage.setItem(KEY, JSON.stringify(s))
   }, [s])
@@ -232,6 +246,10 @@ export default function MapApp() {
   const [needKey, setNeedKey] = useState(false)
   const [demoMenu, setDemoMenu] = useState(false)
   const [comment, setComment] = useState<Commenting | null>(null)
+  // the guided tour (Tour.tsx): each part once, when its screen is calm; "?" replays the part for this screen
+  const [tour, setTour] = useState<TourId | null>(null)
+  const voices = s.cards.filter((c) => c.side && !c.side.synth)
+  const tourIds = { voice: voices.find((c) => c.side!.draft)?.id, voices: ((k) => (k.length >= 2 ? [k[0].id, k[1].id] : undefined))(voices.filter((c) => !c.side!.draft)) as [string, string] | undefined, conclusion: s.cards.find((c) => c.side?.synth && c.side.draft)?.id }
   // the three-day check-in: one next step whose day has come, asked once a day (Part 3)
   const [checkin, setCheckin] = useState<null | { id: string; step: 'ask' | 'note' | 'notyet'; answer?: 'yes' | 'partly' }>(null)
   useEffect(() => {
@@ -420,6 +438,17 @@ export default function MapApp() {
   }
   // the cards on the map right now: during the guided walk only the ones it has brought out (facts come first, so a side
   // comment can be invited once a thought or feeling is out too)
+  const calm = !tour && !!consent && !s.demo && !s.risk && !keyOpen && !needKey && !help && !hist && !sharePop && !comment && !asking && !summary && !crisis && !checkin
+  // the first part that applies to this screen and this device has not seen yet
+  const free = s.phase === 'map' && !s.walk && !s.ended
+  const due: [TourId, unknown][] = [['A', s.phase === 'chat'], ['B', free], ['C3', free && tourIds.conclusion], ['C1', free && tourIds.voice], ['C2', free && tourIds.voices]]
+  const seen = calm ? seenTours() : []
+  const nextTour = calm ? (due.find(([id, ok]) => ok && !seen.includes(id) && (id === 'A' || id === 'B' || seen.includes('B')))?.[0] ?? null) : null
+  useEffect(() => {
+    if (!nextTour) return
+    const w = setTimeout(() => setTour(nextTour), 700) // after the screen settles (a new card is brought into view first)
+    return () => clearTimeout(w)
+  }, [nextTour])
   const onMap = plan && s.walk ? s.cards.filter((c) => c.side || plan.path.slice(0, s.walk!.step + 1).includes(c.id)) : s.cards
   const finish = () => (s.risk || s.cards.some((c) => c.kind === 'NEXT' && !c.side) ? end() : setAsking(true))
   return (
@@ -451,31 +480,31 @@ export default function MapApp() {
               </button>
             )}
             {s.phase === 'map' && !s.ended && undo && (
-              <button onClick={() => (setS(undo), setUndo(null))} title={t("Put the cards back where they were", "把卡片放回原位")}>
+              <button onClick={() => (setS(undo), setUndo(null), act('undo-arrange'))} title={t("Put the cards back where they were", "把卡片放回原位")}>
                 {t("Undo arrange", "復原排列")}
               </button>
             )}
             {s.phase === 'map' && !s.ended && !s.risk && !s.walk && (
-              <button onClick={arrange} title={t("Cards you have connected stay put; the others are laid out for you", "已連線的卡片不動，其他的幫你排好")}>
+              <button onClick={() => (arrange(), act('arrange'))} title={t("Cards you have connected stay put; the others are laid out for you", "已連線的卡片不動，其他的幫你排好")}>
                 {t("Arrange for me", "幫我排好")}
               </button>
             )}
             {s.phase === 'map' && !s.ended && (
-              <button className="solid" onClick={finish}>
+              <button className="solid" data-tour="enough" onClick={() => (act('enough'), finish())}>
                 {t("That’s enough for now", "今天先到這裡")}
               </button>
             )}
             {s.phase === 'map' && !s.risk && !comment && onMap.some((c) => !c.side && (c.kind === 'A' || c.kind === 'B' || c.kind === 'C')) && (
-              <button onClick={() => setComment(LOOK === 'v3' ? { step: 'pick' } : { step: 'persona' })} title={t("Invite an AI persona to comment on one card on your map", "邀請一位 AI 角色在你地圖上的一張卡留言")}>
+              <button data-tour="invite" onClick={() => setComment(LOOK === 'v3' ? { step: 'pick' } : { step: 'persona' })} title={t("Invite an AI persona to comment on one card on your map", "邀請一位 AI 角色在你地圖上的一張卡留言")}>
                 {t("Side comment", "請角色留言")}
               </button>
             )}
-            {s.phase === 'map' && s.ended && <button onClick={openSummary}>{t("Summary", "總結")}</button>}
-            {(s.ended || s.phase !== 'chat' || s.msgs.length > 0) && <button onClick={restart}>{t("New map", "新地圖")}</button>}
+            {s.phase === 'map' && s.ended && <button onClick={() => (act('summary'), openSummary())}>{t("Summary", "總結")}</button>}
+            {(s.ended || s.phase !== 'chat' || s.msgs.length > 0) && <button onClick={() => (act('new-map'), restart())}>{t("New map", "新地圖")}</button>}
             <button className="tm-keybtn" onClick={() => setKeyOpen(true)} title={t("Your Anthropic API key", "你的 Anthropic API 金鑰")}>
               {t("AI key", "AI 金鑰")}
             </button>
-            <button className="tm-lang" onClick={() => setLang(ZH ? 'en' : 'zh')} title={t('切換成中文 (Switch to Chinese)', 'Switch to English（切換成英文）')} aria-label={t('Language: English. Switch to Chinese', '語言：中文。切換成英文')}>
+            <button className="tm-lang" onClick={() => (act('lang', ZH ? 'en' : 'zh'), setTimeout(() => setLang(ZH ? 'en' : 'zh'), 60))} title={t('切換成中文 (Switch to Chinese)', 'Switch to English（切換成英文）')} aria-label={t('Language: English. Switch to Chinese', '語言：中文。切換成英文')}>
               {ZH ? <><b>中</b> / EN</> : <>中 / <b>EN</b></>}
             </button>
           </span>
@@ -488,15 +517,22 @@ export default function MapApp() {
             {s.risk ? '…' : summaryOf(s.cards.filter((c) => !c.side), s.edges).names.join(' · ') || 'Open'}
           </button>
         )}
-        {s.phase === 'map' && (
+        {(s.phase === 'map' || s.phase === 'chat') && (
           <button className="tm-q" aria-label={t("Help", "說明")} aria-pressed={help} onClick={() => setHelp(!help)}>
             ?
           </button>
         )}
-        {help && s.phase === 'map' && (
-          <p className="tm-help">
-            Drag a card to move it · drag a dot on its edge to another card to connect · drop a card onto another to stack · select a card, then the eye shows where it came from · double-click a card to edit, the canvas to add · click a line to keep or remove it · drag the canvas or scroll to pan, pinch or ⌘/Ctrl + scroll to zoom
-          </p>
+        {help && (s.phase === 'map' || s.phase === 'chat') && (
+          <div className="tm-help">
+            <p>
+              {s.phase === 'map'
+                ? t('Drag a card to move it · drag a dot on its edge to another card to connect · drop a card onto another to stack · select a card, then the eye shows where it came from · double-click a card to edit, the canvas to add · click a line to keep or remove it', '拖動卡片可以移動 · 從卡片邊緣的圓點拉線到另一張卡可以連起來 · 把卡片放到另一張上會疊在一起 · 選一張卡，再點眼睛可以看它從哪句話來 · 雙擊卡片可以編輯，雙擊空白處可以新增 · 點一條線可以保留或刪除')
+                : t('Talk it through with the AI first; the map appears when the story is laid out.', '先跟 AI 聊一聊，故事攤開之後，地圖就會出現。')}
+            </p>
+            <button className="tm-quiet" onClick={() => (setHelp(false), setTour(s.phase === 'chat' ? 'A' : 'B'))}>
+              {t('Replay the tour', '重看導覽')}
+            </button>
+          </div>
         )}
       </div>
       {keyOpen && <KeyPanel close={() => (setKeyOpen(false), setNeedKey(false), getKey() && (noKeyNag.current = false))} />}
@@ -563,6 +599,7 @@ export default function MapApp() {
       {hist && <HistoryPanel list={readHistory()} pick={openEarlier} close={() => setHist(false)} />}
       {sharePop && consent && <SharePanel c={consent} set={keepConsent} close={() => setSharePop(false)} />}
       {!s.demo && !consent && <ConsentModal done={keepConsent} />}
+      {tour && <Tour key={tour} id={tour} steps={tourSteps(tour, consent?.name ?? '', tourIds)} close={() => setTour(null)} />}
       {panel && <ExplainPanel collected={collected} current={current} />}
       {toast && <div className="tm-toast">{toast}</div>}
       {import.meta.env.DEV && !s.demo && <DevPanel s={s} setS={setS} openSummary={setSummary} crisis={() => setCrisis(true)} pane={setTalk} />}
@@ -1117,11 +1154,13 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
       if (drag.kind === 'link' && under[0] && !s.edges.some((x) => x.from === drag.from && x.to === under[0])) {
         const edge: Edge = { id: uid(), from: drag.from, to: under[0], t: Date.now() }
         set((st) => ({ ...st, edges: [...st.edges, edge] }))
+        act('link')
       }
       if (drag.kind === 'move' && moved.current) {
         const p = pt(e)
         const to = LOOK === 'v2' ? snap(s.cards.filter((c) => c.id !== drag.id).map(boxOf), p.x - drag.dx, p.y - drag.dy, sizeOf(card(drag.id)), ringKeep) : { x: p.x - drag.dx, y: p.y - drag.dy }
         moveTo(drag.id, to.x, to.y)
+        act('move')
         if (partner && under.includes(partner)) stack(drag.id, partner) // only the lit partner takes a stack
       }
       setDrag(null)
@@ -1316,6 +1355,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
     if (ticket !== asking.current) return
     const failed = !r ? ['no answer (no AI key, no connection, or the AI service failed)'] : 'failed' in r ? r.failed : null
     logIt(set, { t: 'comment', persona: custom ? `own voice: ${custom.name}` : persona, on: on.text, text: r?.text, trap: r?.trap, failed: failed ?? undefined })
+    act(failed ? 'comment-failed' : 'comment', `${custom ? 'own voice' : persona} on ${on.side ? 'a voice' : on.kind}`)
     if (failed) return setComment({ ...comment, persona, step: 'error' })
     const c = r as Comment
     const sz = sizeOf({ text: c.text, kind: c.kind, side: true })
@@ -1353,6 +1393,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
     return () => (removeEventListener('pointermove', move), removeEventListener('keydown', key))
   })
   const voiceName = (m: SideMeta) => personaName(m.persona, m.custom)
+  const idOf = (m: SideMeta) => (m.custom ? 'own voice' : m.persona) // the back office's timeline: the same in both languages
   const others = () => s.cards.filter((x) => !x.side?.draft).map((x) => ({ text: x.text, kind: x.kind }))
   // a conclusion card between the two sides of the exchange (the voice and the person's card, or the two voices), joined from both by
   // waiting lines (Nicole 2026-12-08); the view brings it into sight
@@ -1384,6 +1425,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
     const synth = { with: 'you' as const, turns, verdict: r.verdict, agree: r.agree.trim(), differ: r.differ.trim() }
     const text = pointsText(pointsOf({ ...m, synth })!)
     logIt(set, { t: 'challenge', persona: name, with: 'you', you, turns, conclusion: text })
+    act('challenge', `${idOf(m)}: ${r.verdict}`)
     setChalBusy(null)
     addConclusion(find(voiceId) ?? v, find(youId) ?? mine, text, r.kind, { persona: m.persona, ...(m.custom && { custom: m.custom }), on: youId, synth })
   }
@@ -1406,6 +1448,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
     const split = { common: r.common.trim(), a: r.a.trim(), b: r.b.trim() }
     const text = pointsText(pointsOf({ ...ma, synth: { with: mb.persona, ...(mb.custom && { withCustom: mb.custom }), turns, split } })!)
     logIt(set, { t: 'challenge', persona: na, with: nb, turns, point: r.point, conclusion: text })
+    act('debate', `${idOf(ma)} & ${idOf(mb)}`)
     setChalBusy(null)
     addConclusion(find(aId) ?? a, find(bId) ?? b, text, r.kind, { persona: ma.persona, ...(ma.custom && { custom: ma.custom }), on: bId, synth: { with: mb.persona, ...(mb.custom && { withCustom: mb.custom }), turns, point: r.point, split } })
   }
@@ -1661,6 +1704,9 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
                   const voice = chalCard.current.get(c.id)
                   chalCard.current.delete(c.id)
                   if (t) {
+                    if (voice) act('my-view')
+                    else if (added.current.has(c.id)) act('new-card')
+                    else if (t !== c.text) act('edit')
                     edit(c.id, (x) => ({ ...x, text: t }))
                     if (added.current.delete(c.id)) void sort(c.id, t, !voice)
                     if (voice && !bad) void runChallenge(voice, c.id, t)
@@ -1688,10 +1734,10 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
                     {/* every draft, conclusions too, has just Keep / Discard (Nicole 2026-12-09); on a conclusion the tapped points are what Keep keeps */}
                     {c.side.draft && (
                       <>
-                        <button className="solid" onClick={() => keepSide(c.id)}>
+                        <button className="solid" onClick={() => (act('keep', c.side!.synth ? `conclusion ${picks[c.id]?.length || 'all'} of ${pointsOf(c.side!)?.length ?? 1}` : idOf(c.side!)), keepSide(c.id))}>
                           {t("Keep", "留下")}
                         </button>
-                        <button onClick={() => (remove(c.id), setSel(null))}>{t("Discard", "丟棄")}</button>
+                        <button onClick={() => (act('discard', c.side!.synth ? 'conclusion' : idOf(c.side!)), remove(c.id), setSel(null))}>{t("Discard", "丟棄")}</button>
                       </>
                     )}
                     {/* challenge sits in the same row as Keep / Discard and is always there on a voice's card (Nicole 2026-12-08) */}
@@ -1735,7 +1781,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
             {kindMenu === c.id && (
               <div className="tm-kindmenu">
                 {PICKABLE.map((k) => (
-                  <button key={k} className={k === c.kind ? 'solid' : ''} onClick={() => (edit(c.id, (x) => ({ ...x, kind: k, pile: undefined, names: k === 'C' ? x.names : undefined })), setKindMenu(null))}>
+                  <button key={k} className={k === c.kind ? 'solid' : ''} onClick={() => (act('kind', k), edit(c.id, (x) => ({ ...x, kind: k, pile: undefined, names: k === 'C' ? x.names : undefined })), setKindMenu(null))}>
                     {LABEL[k]}
                   </button>
                 ))}
@@ -1976,7 +2022,7 @@ function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State
   // look=v3: the profiles as big cards in the middle of the screen, three a row (Figma 506:339; no hashtags since 2026-12-09);
   // the card is already picked, so choosing a voice asks for the comment at once
   const tile = (p: Profile, suggested = false) => (
-    <button key={p} className={`tm3-profile${suggested ? ' is-suggested' : ''}`} onClick={() => run(p)}>
+    <button key={p} className={`tm3-profile${suggested ? ' is-suggested' : ''}`} onClick={() => (act('pick-voice', `${p}${suggested ? ' (suggested)' : ''}`), run(p))}>
       <img src={profileImg(p)} alt="" draggable={false} />
       <b>{personaName(p)}</b>
       <span className="tm3-profile-line">{blurbOf(p)}</span>
