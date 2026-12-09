@@ -1,5 +1,6 @@
 // Earlier maps in this browser (the history icon, bottom left). "New map" and opening an old one file the current map here.
 // Stored as localStorage thought-map-v3-history: [{ at, state }], newest first; empty maps and the demo are not kept.
+import { t as tr } from './lang.ts'
 import type { State } from './MapApp.tsx'
 
 export type Entry = { at: number; state: State }
@@ -18,7 +19,7 @@ export function open(list: Entry[], sid: string, cur: State, at: number): { stat
 }
 export function titleOf(s: State) {
   const t = s.msgs.find((m) => m.role === 'you' && !m.naming)?.text.replace(/\s+/g, ' ').trim() ?? ''
-  if (!t) return 'Empty map'
+  if (!t) return tr('Empty map', '空白地圖')
   return t.length <= 60 ? t : `${t.slice(0, 60).replace(/\s+\S*$/, '')}…`
 }
 export const readHistory = (): Entry[] => {

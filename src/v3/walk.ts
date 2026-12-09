@@ -10,6 +10,7 @@ export type Why = { what: string; mech: string; ai: string; got?: Kind[] }
 
 type C = { id: string; text: string; kind?: Kind; names?: string[]; from?: number; at?: number; beside?: string }
 type E = { id: string; from: string; to: string }
+import { t } from './lang.ts'
 export type Option = { edge: string; kind: 'DE' | 'NEXT'; label: string }
 // The walk brings out every fact first, along the spine in story time, then the thoughts and feelings (each on the line it came from),
 // then the rest of the circle, so the person can close it.
@@ -104,10 +105,10 @@ function circlePlan(cards: C[], edges: E[]): { path: string[]; links: string[]; 
   const used = new Set<string>()
   for (const e of [...links.slice(lead.length + 1), close!].map((id) => ring.find((x) => x.id === id)!)) {
     const [a, b] = [by.get(e.from)!, by.get(e.to)!]
-    if (b.kind === 'B' && !used.has(b.id)) options.push({ edge: e.id, kind: 'DE', label: `See “${b.text}” another way` }), used.add(b.id)
+    if (b.kind === 'B' && !used.has(b.id)) options.push({ edge: e.id, kind: 'DE', label: t(`See “${b.text}” another way`, `換個方式看「${b.text}」`) }), used.add(b.id)
     const what = b.kind === 'A' ? b : a.kind === 'A' ? a : null
     const act = what && what.id !== path[0] ? what : null // the event it all started with happened to them: nothing to do differently there
-    if (act && !used.has(act.id)) options.push({ edge: e.id, kind: 'NEXT', label: `Do something other than “${act.text}”` }), used.add(act.id)
+    if (act && !used.has(act.id)) options.push({ edge: e.id, kind: 'NEXT', label: t(`Do something other than “${act.text}”`, `做「${act.text}」以外的事`) }), used.add(act.id)
   }
   return { path, links, ring: lead.length, close, options: options.sort((x, y) => (x.kind === y.kind ? 0 : x.kind === 'DE' ? -1 : 1)) }
 }
@@ -120,16 +121,16 @@ export const stages = (p: Plan) => ({ close: p.path.length, pick: p.path.length 
 // A thought "came" rather than "you told yourself": it turned up, nobody is blamed for it.
 // With the facts first (p given): the first fact opens the story line, the others follow it; a fact that comes back is where a line leads.
 export function ask(card: C, i: number, p?: Pick<Plan, 'path' | 'facts'>): string {
-  const q = `“${card.text}”`
+  const q = t(`“${card.text}”`, `「${card.text}」`)
   if (p?.facts) {
-    if (i === 0) return `First, what happened, in order: ${q}`
-    if (i < p.facts) return `Then: ${q}`
-    if (p.path.indexOf(card.id) < i) return `And that leads to: ${q}`
+    if (i === 0) return t(`First, what happened, in order: ${q}`, `先照順序看發生了什麼：${q}`)
+    if (i < p.facts) return t(`Then: ${q}`, `接著：${q}`)
+    if (p.path.indexOf(card.id) < i) return t(`And that leads to: ${q}`, `然後帶到：${q}`)
   }
-  if (i === 0) return `It started here: ${q}`
-  if (card.kind === 'B') return `Then a thought came: ${q}`
-  if (card.kind === 'C') return card.names?.length ? `And it left you feeling ${card.names.join(' and ')}.` : `And it left you feeling: ${q}`
-  return `And then: ${q}`
+  if (i === 0) return t(`It started here: ${q}`, `從這裡開始：${q}`)
+  if (card.kind === 'B') return t(`Then a thought came: ${q}`, `接著冒出一個念頭：${q}`)
+  if (card.kind === 'C') return card.names?.length ? t(`And it left you feeling ${card.names.join(' and ')}.`, `它讓你感到${card.names.join('、')}。`) : t(`And it left you feeling: ${q}`, `它讓你感到：${q}`)
+  return t(`And then: ${q}`, `然後：${q}`)
 }
 // Closing the circle is the person's move. The program has a guess (the closing line the AI drew), but it stays hidden
 // and the help comes in two steps:
@@ -137,12 +138,12 @@ export function ask(card: C, i: number, p?: Pick<Plan, 'path' | 'facts'>): strin
 //   2  the guess is shown as a dashed line and offered, not stated
 // (1 was a separate "two cards light up" step; it is level 0 now. Older saved maps may still hold it: it reads as 0.)
 export type Hint = 0 | 1 | 2
-export const askWhere = (tail: C) => `After “${tail.text}”, where does it take you?`
-export const askClose = (from: C, to: C) => `For some people, “${from.text}” makes “${to.text}” feel even truer. Is it like that for you?`
+export const askWhere = (tail: C) => t(`After “${tail.text}”, where does it take you?`, `「${tail.text}」之後，它把你帶到哪裡？`)
+export const askClose = (from: C, to: C) => t(`For some people, “${from.text}” makes “${to.text}” feel even truer. Is it like that for you?`, `有些人會因為「${from.text}」，更覺得「${to.text}」是真的。你也是這樣嗎？`)
 // what the box says once the circle is closed (no question: they just made the line themselves)
-export const sayCircle = (back: C) => `From “${back.text}” it went round, and came back to where it started.`
+export const sayCircle = (back: C) => t(`From “${back.text}” it went round, and came back to where it started.`, `從「${back.text}」繞了一圈，又回到起點。`)
 // they tapped a card they had added beside another: the open line now starts from that card, and where it leads on is theirs to say too
-export const askVia = (via: C, after: C) => `For some people, “${via.text}” leads on to “${after.text}” too. Is it like that for you?`
+export const askVia = (via: C, after: C) => t(`For some people, “${via.text}” leads on to “${after.text}” too. Is it like that for you?`, `有些人的「${via.text}」也會接著帶到「${after.text}」。你也是這樣嗎？`)
 // level 1: the guess and where it all started (and the card after that, if those are the same one); never the card they are on
 export function candidates(p: Plan, edges: E[]): string[] {
   const guess = edges.find((e) => e.id === p.close)
@@ -170,27 +171,27 @@ export const insertNew = <T extends L>(edges: T[], p: Plan, card: string, ids: [
 export function walkWhy(p: Plan, step: number, cards: C[], hint: Hint = 0): Why | null {
   const st = stages(p)
   const card = cards.find((c) => c.id === p.path[step])
-  const asks = 'Asks, does not decide. “Not quite” hands the map back to them.'
-  if (step === 0 && p.facts) return { what: 'The map starts with what happened, in the order it happened.', mech: 'A first: every fact on one line through the middle, ordered by when it happened, not by when it was said. Every card is cut from their words.', ai: 'Places the facts one at a time. The person only confirms.' }
-  if (step === 0) return { what: 'The map starts with what happened, in their words.', mech: 'Every card is cut from what they said. The AI adds nothing.', ai: 'Places the cards one at a time. The person only confirms.' }
-  if (step < p.facts) return { what: 'Another thing that happened, in its place in time.', mech: 'A · the story line: what happened, before any thought about it. Earlier on the left, later on the right.', ai: asks }
-  if (step === p.facts && p.facts > 1 && card?.kind === 'B') return { what: 'All that happened is out. Now the thoughts, each on the fact it came from.', mech: 'Separating A from B: the event and the thought about it are not the same thing.', ai: asks }
-  if (step < p.path.length && card?.kind === 'B') return { what: 'Confirming the line: what happened → what they told themselves.', mech: 'Separating A from B: the event and the thought about it are not the same thing.', ai: asks }
-  if (step < p.path.length && card?.kind === 'C') return { what: 'Confirming the line: the thought → the feeling.', mech: 'B → C: the feeling follows the thought, not the event itself.', ai: asks }
-  if (step < p.path.length) return { what: 'Confirming the line: the feeling → what they did.', mech: 'C → what they did. This is what keeps the circle turning.', ai: asks }
+  const asks = t('Asks, does not decide. “Not quite” hands the map back to them.', '只問，不替人決定。按「不太對」就把地圖交還給對方。')
+  if (step === 0 && p.facts) return { what: t('The map starts with what happened, in the order it happened.', '地圖從發生的事開始，照發生的順序排。'), mech: t('A first: every fact on one line through the middle, ordered by when it happened, not by when it was said. Every card is cut from their words.', '先放 A：所有事件排在中間一條線上，依發生時間排序，而不是依說出口的順序。每張卡都剪自對方的原話。'), ai: t('Places the facts one at a time. The person only confirms.', '一次放一件事，使用者只需要確認。') }
+  if (step === 0) return { what: t('The map starts with what happened, in their words.', '地圖從發生的事開始，用對方自己的話。'), mech: t('Every card is cut from what they said. The AI adds nothing.', '每張卡都剪自對方說過的話，AI 不加任何東西。'), ai: t('Places the cards one at a time. The person only confirms.', '一次放一張卡，使用者只需要確認。') }
+  if (step < p.facts) return { what: t('Another thing that happened, in its place in time.', '另一件發生的事，放在它的時間位置上。'), mech: t('A · the story line: what happened, before any thought about it. Earlier on the left, later on the right.', 'A · 故事線：發生了什麼，還沒有任何想法之前。早的在左，晚的在右。'), ai: asks }
+  if (step === p.facts && p.facts > 1 && card?.kind === 'B') return { what: t('All that happened is out. Now the thoughts, each on the fact it came from.', '發生的事都放好了。接下來是念頭，各自接在它來自的那件事上。'), mech: t('Separating A from B: the event and the thought about it are not the same thing.', '把 A 和 B 分開：事件，和對事件的想法，不是同一件事。'), ai: asks }
+  if (step < p.path.length && card?.kind === 'B') return { what: t('Confirming the line: what happened → what they told themselves.', '確認這條線：發生的事 → 對自己說的話。'), mech: t('Separating A from B: the event and the thought about it are not the same thing.', '把 A 和 B 分開：事件，和對事件的想法，不是同一件事。'), ai: asks }
+  if (step < p.path.length && card?.kind === 'C') return { what: t('Confirming the line: the thought → the feeling.', '確認這條線：念頭 → 感受。'), mech: t('B → C: the feeling follows the thought, not the event itself.', 'B → C：感受跟著念頭來，而不是跟著事件本身。'), ai: asks }
+  if (step < p.path.length) return { what: t('Confirming the line: the feeling → what they did.', '確認這條線：感受 → 做了什麼。'), mech: t('C → what they did. This is what keeps the circle turning.', 'C → 做了什麼。這就是讓循環一直轉下去的地方。'), ai: asks }
   if (!p.close) return null
   if (step === st.close)
     return [
-      { what: 'The last card has an open line. Where it leads is theirs to say.', mech: 'Guided discovery: two cards glow (the program’s guess and where it started), but any card can be tapped.', ai: 'Asks an open question. Points at where to look, does not say which one.' },
-      { what: 'The last card has an open line. Where it leads is theirs to say.', mech: 'Guided discovery: two cards glow (the program’s guess and where it started), but any card can be tapped.', ai: 'Asks an open question. Points at where to look, does not say which one.' },
-      { what: 'They were not sure, so the guess is put on the map as a dashed line.', mech: 'The guess is offered as something that happens to some people.', ai: 'Offers, does not state. “Not quite” removes the line.' },
+      { what: t('The last card has an open line. Where it leads is theirs to say.', '最後一張卡有一條開放的線。它通往哪裡，由對方決定。'), mech: t('Guided discovery: two cards glow (the program’s guess and where it started), but any card can be tapped.', '引導式發現：兩張卡會發光（程式的猜測與起點），但任何一張卡都可以點。'), ai: t('Asks an open question. Points at where to look, does not say which one.', '問一個開放的問題。指出可以看哪裡，但不說是哪一張。') },
+      { what: t('The last card has an open line. Where it leads is theirs to say.', '最後一張卡有一條開放的線。它通往哪裡，由對方決定。'), mech: t('Guided discovery: two cards glow (the program’s guess and where it started), but any card can be tapped.', '引導式發現：兩張卡會發光（程式的猜測與起點），但任何一張卡都可以點。'), ai: t('Asks an open question. Points at where to look, does not say which one.', '問一個開放的問題。指出可以看哪裡，但不說是哪一張。') },
+      { what: t('They were not sure, so the guess is put on the map as a dashed line.', '對方不確定，所以把猜測以虛線放上地圖。'), mech: t('The guess is offered as something that happens to some people.', '猜測以「有些人會這樣」的方式提出。'), ai: t('Offers, does not state. “Not quite” removes the line.', '只提出，不斷定。按「不太對」就移除這條線。') },
     ][hint]
-  if (step === st.pick) return { what: 'The circle is closed. Where to break it is their choice.', mech: 'Cut at a thought → see it another way (DE). Cut at something they did → do something different (Next step).', ai: 'The options come only from what they said. No new advice.' }
-  if (step === st.rest) return { what: 'The other half of the way out, from the chat.', mech: 'Another way to see it (DE) and one small step (Next step) together: a new thought, and something to do with it.', ai: 'Uses only what they already said. They confirm it, like every other card.' }
-  if (step >= st.done) return { what: 'The map is complete: all five labels, in their words.', mech: 'The circle, where it breaks, and what they will do. The summary puts it into one paragraph.', ai: 'Nothing new. The summary is built by the program from their own cards.' }
-  return { what: 'The chosen line fades and their own card goes in.', mech: 'The circle stays visible, but broken: “I know this circle, and how to step out of it.”', ai: 'Nothing new: the card was already theirs, from the chat.' }
+  if (step === st.pick) return { what: t('The circle is closed. Where to break it is their choice.', '循環接上了。要從哪裡打斷，由對方選。'), mech: t('Cut at a thought → see it another way (DE). Cut at something they did → do something different (Next step).', '從念頭切 → 換個方式看（另一種看法）。從做了的事切 → 做點不一樣的（下一步）。'), ai: t('The options come only from what they said. No new advice.', '選項只來自對方說過的話，不給新的建議。') }
+  if (step === st.rest) return { what: t('The other half of the way out, from the chat.', '出路的另一半，來自對話。'), mech: t('Another way to see it (DE) and one small step (Next step) together: a new thought, and something to do with it.', '另一種看法和一小步放在一起：一個新的想法，以及可以拿它做的事。'), ai: t('Uses only what they already said. They confirm it, like every other card.', '只用對方已經說過的話，並像其他卡片一樣由對方確認。') }
+  if (step >= st.done) return { what: t('The map is complete: all five labels, in their words.', '地圖完成了：五種標籤都有，全是對方的話。'), mech: t('The circle, where it breaks, and what they will do. The summary puts it into one paragraph.', '循環、從哪裡打斷，以及接下來要做什麼。總結把它們寫成一段話。'), ai: t('Nothing new. The summary is built by the program from their own cards.', '沒有新東西。總結由程式用對方自己的卡片組成。') }
+  return { what: t('The chosen line fades and their own card goes in.', '選中的線淡去，對方自己的卡片放進來。'), mech: t('The circle stays visible, but broken: “I know this circle, and how to step out of it.”', '循環仍看得見，但已經斷開：「我認得這個循環，也知道怎麼走出來。」'), ai: t('Nothing new: the card was already theirs, from the chat.', '沒有新東西：這張卡本來就是對方在對話中說的。') }
 }
 
 // after breaking the circle: the kind not chosen yet, and the question on it
 export const otherKind = (pick?: 'DE' | 'NEXT') => (pick === 'DE' ? 'NEXT' : pick === 'NEXT' ? 'DE' : undefined)
-export const askOther = (k: 'DE' | 'NEXT', c: C) => (k === 'NEXT' ? `And one small step: “${c.text}”` : `The other way you found: “${c.text}”`)
+export const askOther = (k: 'DE' | 'NEXT', c: C) => (k === 'NEXT' ? t(`And one small step: “${c.text}”`, `還有一小步：「${c.text}」`) : t(`The other way you found: “${c.text}”`, `你找到的另一種看法：「${c.text}」`))

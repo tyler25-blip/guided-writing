@@ -175,7 +175,7 @@ function Session({ s }: { s: State }) {
           <ul>
             {comments.map((c, i) => (
               <li key={i}>
-                <span className="rp-chip">{c.persona}</span> on “{c.on}” + “{c.fact}”
+                <span className="rp-chip">{c.persona}</span> on “{c.on}”{c.fact ? ` + “${c.fact}”` : ''}
                 {c.failed ? <p className="rp-risk">Not shown: {c.failed.join('; ')}{c.text ? ` — it wrote: “${c.text}”` : ''}</p> : <p>“{c.text}” · trap: {c.trap}</p>}
               </li>
             ))}

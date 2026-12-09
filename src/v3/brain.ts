@@ -3,8 +3,9 @@
 // Every output passes the program checks in mapchecks.ts; one rewrite, otherwise the page falls back to its stub.
 import type Anthropic from '@anthropic-ai/sdk'
 import { problems, replyProblems, saysCommon, trimmed } from './mapchecks.ts'
+import { wordCount } from './lang.ts'
 import { isCrisis } from '../triggers.ts'
-import { cleanCustom, commentLimit, commentProblems, customVoice, PERSONAS, type Comment, type Preset } from './side.ts'
+import { challengeProblems, cleanCustom, commentLimit, commentProblems, customVoice, debateProblems, ASK, goodTop, isProfile, PROFILE_CARD, PROFILES, softDebate, PERSONAS, type ChallengeReply, type Profile, type Comment, type Custom, type DebateReply, type Preset } from './side.ts'
 
 type Msg = { role: 'you' | 'ai'; text: string; declined?: boolean; naming?: boolean }
 // The AI's private understanding, updated every turn. Never shown in the chat.
@@ -64,18 +65,61 @@ No advice beyond that, no "should".
 ${NEVER}`
 
 const COMMENT = (voice: string, words = 30) => `${voice}
-The person invited you to leave ONE side comment on their thought map. They chose one thing they told themselves or felt, and one thing that happened. Comment only on those, in your voice, in at most ${words} words, speaking to them as "you".
+The person invited you to leave ONE side comment on their thought map. They chose one card on it (something that happened, something they told themselves, or something they felt). Comment on that card, in your voice, in at most ${words} words, speaking to them as "you". The rest of their map is context: use it only to understand the card.
 Return:
 kind: "DE" if your comment is another way to see the thought; "NEXT" if it is one small, concrete thing they could do soon (in their hands, phrased as an option, never an order).
 text: the comment itself.
-trap: in plain everyday words (at most 15 words), the thinking trap you noticed between what happened and what they told themselves, e.g. "reading his mind before he has said anything", "turning one time into always". Never a clinical or textbook label.
+trap: in plain everyday words (at most 15 words), the thinking trap you noticed around this card (between what happened and what they told themselves), e.g. "reading his mind before he has said anything", "turning one time into always". Never a clinical or textbook label.
 ${NEVER}`
+
+const CHALLENGE = (voice: string, words: number) => `${voice}
+Earlier you left a side comment on the person's thought map. They have now written their own view in answer to it. Read it honestly:
+- if their view holds up, agree with it and say what it adds (verdict "agree");
+- if part of it does not hold up, push back kindly on that part, using their own map (verdict "push").
+Never argue for its own sake, and never against something they plainly know about their own life.
+Return:
+verdict: "agree" or "push".
+reply: your answer, in your voice, at most ${words} words, speaking to them as "you", at most one question.
+Then the conclusion, as two points about their view (each one sentence of at most ${ASK.point} words, addressed to them as "you", phrased as a view, never an order, no question):
+agree: one specific thing in their view that you agree with, and why it holds. Begin with "You see that…" or with the thing itself; never "You're right", "You are right" or any other verdict on them.
+differ: one specific thing in their view you see differently, and how you see it. If you have no real difference with their view, return "" (an empty string); never invent one. With verdict "push" it is never empty.
+kind: "DE" if the points are another way to see their thought; "NEXT" if the agree point is one small, concrete thing they could do soon (in their hands, phrased as an option).
+${NEVER}`
+
+// two voices argue one concrete point; they may end apart (Nicole 2026-12-08): the point comes from the cards they commented on,
+// each turn answers the other first, a voice gives in only for a reason it names; the conclusion is three points (Nicole 2026-12-09):
+// what both accept, then each voice's case where they differ most (even, neither sounding more right)
+const DEBATE = `Two voices left side comments on the same person's thought map; each commented on one card (shown below). Let them argue it out honestly.
+First find the point: one concrete question about the cards the two voices commented on, which the two would answer differently, each from its own one move. Stay with those two cards; other cards on the map (what happened, what they did, what they felt) may be used as evidence. Never an abstract question about life.
+Then the exchange: 3 or 4 turns, taking turns, starting with voice A, at most ${ASK.turn} words a turn, at most one question a turn. They talk to each other about the person (calling the person "they"). Each voice keeps its own manner and its own one move (described below).
+- From the second turn on, each turn first answers one specific thing the other just said (grants it or argues against it), then adds its own point. Never just repeat its own earlier line.
+- A voice changes its position only if the other made a better point, and then it says which point convinced it (for example "Your point about the billing system convinces me"). Never a bare "Fair" or "Agreed".
+- Do not force agreement: two thoughtful people can end apart.
+Return:
+point: the question they argue about, at most ${ASK.issue} words.
+turns: the exchange, each with who ("a" or "b") and text.
+Then three points for the person, each one sentence of at most ${ASK.position} words, addressed to the person as "you", phrased as a view, never an order, no question:
+common: one thing both voices accept by the end of the exchange.
+a: voice A's case on the point where the two differ most.
+b: voice B's case on that same point, in the same form and about the same length as a. Neither a nor b may sound more right than the other.
+kind: "DE" if the three points are another way to see their thought; "NEXT" if they lead to one small, concrete thing they could do soon (in their hands, phrased as an option).
+${NEVER}`
+
+// which three voices fit the card the person picked for a side comment (Nicole 2026-12-09): the picker shows them first
+const RANK = `A person is making a map of a worry: cards for what happened, what they told themselves and what they felt. They picked one card and are about to invite one voice to comment on it. Each voice has one move, and some people it suits and some it does not (listed below).
+Pick the three voices whose one move would help most with this card, in their situation, best first. Respect "Not for": a voice that does not suit what the card shows is not picked.
+Return top: the three voices' ids, best first, three different ones.`
 
 const S = (props: Record<string, unknown>) => ({ type: 'object', additionalProperties: false, required: Object.keys(props), properties: props })
 const str = { type: 'string' }
 
+// the map in Chinese (Nicole 2026-12-09): the instructions stay in English (the voices were tested that way); every text returned is in Chinese
+const ZH_NOTE = `
+
+Language: write every piece of text you return (replies, cards, comments, points, questions, traps) in natural Traditional Chinese as used in Taiwan (繁體中文，台灣用語), even though these instructions are in English. Keep JSON keys and fixed values (such as DE, NEXT, agree, push, a, b, voice ids) exactly as specified. Where a limit is given in words, count two Chinese characters as one word. Use full-width punctuation (，。？「」). When you quote the person, quote their exact words. Never assume the person's gender. Where these instructions give an English phrase to start with (such as "You see that…"), write its Chinese equivalent (such as 「你看到…」), never the English words. Where they say to call the person "they", write 對方 (never 他們, 他 or 她).`
+
 // lenient: after a failed rewrite, still return the last answer (the caller filters what failed)
-async function ask<T>(client: Anthropic, model: string, system: string, content: string, schema: Record<string, unknown>, check: (t: T) => string[], lenient = false): Promise<T | null> {
+async function askIn<T>(client: Anthropic, model: string, system: string, content: string, schema: Record<string, unknown>, check: (t: T) => string[], lenient = false): Promise<T | null> {
   let feedback = ''
   let last: T | null = null
   for (let i = 0; i < 2; i++) {
@@ -113,11 +157,15 @@ const transcriptNumbered = (msgs: Msg[]) => {
     .map((m) => (m.role === 'you' ? `PERSON #${++n}: ${m.text.slice(0, 2000)}` : `AI: ${m.text.slice(0, 2000)}`))
     .join('\n\n')
 }
+// the map for a voice's context: kinds and words only (side comments not kept yet are left out by the caller)
+const map = (cards: unknown) => ((cards ?? []) as Card[]).slice(0, 20).map((c) => `- (${c.kind ?? '?'}) ${String(c.text).slice(0, 200)}`).join('\n')
 const list = (cards: Card[]) => cards.map((c) => `[${c.id}]${c.kind ? ` (${c.kind})` : ''} ${c.text.slice(0, 300)}`).join('\n')
 const risky = (cards: Card[]) => cards.some((c) => isCrisis(c.text))
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function mapRoute(client: Anthropic, model: string, path: string, b: any): Promise<unknown> {
+  const zh = b?.lang === 'zh'
+  const ask = <T,>(c: Anthropic, m: string, system: string, ...rest: [string, Record<string, unknown>, (t: T) => string[], boolean?]) => askIn<T>(c, m, zh ? system + ZH_NOTE : system, ...rest)
   switch (path) {
     case 'reply': {
       const msgs = b.msgs as Msg[]
@@ -125,7 +173,7 @@ export async function mapRoute(client: Anthropic, model: string, path: string, b
       const safety = async () => {
         // safety text is exempt from the no-"you need to" rule: asking them to call someone is the point
         const o = await ask<{ reply: string }>(client, model, SAFETY, content, S({ reply: str }), (o) => problems(o.reply, { maxWords: 140 }).filter((x) => !x.startsWith('strong advice')))
-        return { reply: o?.reply ?? 'I’m really glad you told me. Please reach a person now: TelefonSeelsorge 0800 111 0 111 (Germany, 24/7), 1925 (Taiwan, 24/7), or 112 / 119 in an emergency. Are you safe right now?', options: [], propose: false, risk: true }
+        return { reply: o?.reply ?? (zh ? '謝謝你願意告訴我。請現在就聯絡一個人：台灣安心專線 1925（24 小時）、德國 TelefonSeelsorge 0800 111 0 111（24 小時），緊急狀況請撥 110／119 或 112。你現在安全嗎？' : 'I’m really glad you told me. Please reach a person now: TelefonSeelsorge 0800 111 0 111 (Germany, 24/7), 1925 (Taiwan, 24/7), or 112 / 119 in an emergency. Are you safe right now?'), options: [], propose: false, risk: true }
       }
       if (b.risk || isCrisis(msgs.at(-1)?.text ?? '')) return safety()
       const used = msgs.some((m) => m.role === 'ai' && saysCommon(m.text))
@@ -160,7 +208,7 @@ export async function mapRoute(client: Anthropic, model: string, path: string, b
       const n = b.notes as Notes | undefined
       const notes = n ? `\n\nThe AI's private notes — core: ${n.core}; stuck: ${n.stuck}; what would help: ${n.help}` : ''
       type Made = { text: string; kind: Kind | 'NEXT'; from: number; at?: number; why: string }
-      const long = (t: string) => t.split(/\s+/).length > 24
+      const long = (t: string) => wordCount(t) > 24
       const bad = (c: Made) => trimmed(c.text, mine[c.from - 1] ?? mine.join(' '))
       const o = await ask<{ you: Made[]; skipped: { text: string; why: string }[] }>(
         client,
@@ -231,15 +279,59 @@ export async function mapRoute(client: Anthropic, model: string, path: string, b
       // a ready-made voice, or one the person described (name + a line about it, cut to length)
       const custom = b.persona === 'custom' ? cleanCustom(b.custom) : null
       const voice = custom ? customVoice(custom) : Object.keys(PERSONAS).includes(b.persona) ? PERSONAS[b.persona as Preset].voice : null
-      if (!voice || !b.thought?.text || !b.fact?.text) return null
-      if (isCrisis(`${b.thought.text} ${b.fact.text} ${custom ? `${custom.name} ${custom.about}` : ''}`)) return null // never comment on a risk disclosure
-      const content = `What happened: "${String(b.fact.text).slice(0, 300)}"\nWhat they ${b.thought.kind === 'C' ? 'felt' : 'told themselves'}: "${String(b.thought.text).slice(0, 300)}"\nThe rest of their map, for context only:\n${((b.cards ?? []) as Card[]).slice(0, 20).map((c) => `- (${c.kind ?? '?'}) ${String(c.text).slice(0, 200)}`).join('\n')}`
+      if (!voice || !b.thought?.text) return null
+      if (isCrisis(`${b.thought.text} ${b.fact?.text ?? ''} ${custom ? `${custom.name} ${custom.about}` : ''}`)) return null // never comment on a risk disclosure
+      // a voice's card (Nicole 2026-12-09): the new voice answers that comment, still speaking to the person
+      const what = b.thought.voice ? `A side comment ${String(b.thought.voice).slice(0, 40)} left on their map (another voice, not the person's own words; say where you agree with it or see it differently)` : b.thought.kind === 'A' ? 'Something that happened' : b.thought.kind === 'C' ? 'Something they felt' : 'Something they told themselves'
+      const content = `The card they chose: ${what}: "${String(b.thought.text).slice(0, 300)}"${b.fact?.text ? `\nAnd what happened: "${String(b.fact.text).slice(0, 300)}"` : ''}\nThe rest of their map, for context only:\n${((b.cards ?? []) as Card[]).slice(0, 20).map((c) => `- (${c.kind ?? '?'}) ${String(c.text).slice(0, 200)}`).join('\n')}`
       // lenient: after a failed rewrite, only hurtful words drop the comment (clinical, advice, judging); length and question marks are let through.
       // A dropped comment says why, for the AI report.
       const c = await ask<Comment>(client, model, COMMENT(voice, commentLimit(b.persona).words), content, S({ kind: { type: 'string', enum: ['DE', 'NEXT'] }, text: str, trap: str }), (x) => commentProblems(x, b.persona), true)
       if (!c) return { failed: ['the AI gave no answer'] }
       const hard = commentProblems(c, b.persona).filter((x) => !/words|questions/.test(x))
       return hard.length ? { failed: hard, text: c.text, trap: c.trap } : c
+    }
+    case 'challenge': {
+      // the person wrote their own view in answer to a voice's comment: the voice answers once, then a shared conclusion
+      const custom = b.persona === 'custom' ? cleanCustom(b.custom) : null
+      const voice = custom ? customVoice(custom) : Object.keys(PERSONAS).includes(b.persona) ? PERSONAS[b.persona as Preset].voice : null
+      if (!voice || !b.comment?.text || !b.you?.text) return null
+      if (isCrisis(`${b.you.text} ${b.comment.text}`)) return null
+      const content = `Your side comment: "${String(b.comment.text).slice(0, 500)}"${b.on?.text ? `\n(It was about their card: "${String(b.on.text).slice(0, 300)}")` : ''}\nTheir view, in answer: "${String(b.you.text).slice(0, 500)}"\nThe rest of their map, for context only:\n${map(b.cards)}`
+      const S2 = S({ verdict: { type: 'string', enum: ['agree', 'push'] }, reply: str, agree: str, differ: str, kind: { type: 'string', enum: ['DE', 'NEXT'] } })
+      const c = await ask<ChallengeReply>(client, model, CHALLENGE(voice, commentLimit(b.persona).words), content, S2, (x) => challengeProblems(x, b.persona), true)
+      if (!c) return { failed: ['the AI gave no answer'] }
+      const hard = challengeProblems(c, b.persona).filter((x) => !/words|questions/.test(x))
+      return hard.length ? { failed: hard } : c
+    }
+    case 'rank': {
+      const t = b.card?.text
+      if (!t || isCrisis(String(t))) return null // a risk disclosure gets no suggestions (the picker keeps its usual order)
+      // a voice's comment (Nicole 2026-12-09): that voice is left out, it never answers itself
+      const without = isProfile(b.without) ? (b.without as Profile) : undefined
+      const what = without ? `A side comment ${PERSONAS[without].name} left on their map` : b.card.kind === 'A' ? 'Something that happened' : b.card.kind === 'C' ? 'Something they felt' : 'Something they told themselves'
+      const voices = PROFILES.filter((p) => p !== without).map((p) => `- ${p}: ${PERSONAS[p].name}. ${PERSONAS[p].blurb} Suits: ${PROFILE_CARD[p].good.join(', ')}. Not for: ${PROFILE_CARD[p].bad.join(', ')}.`).join('\n')
+      const content = `The card they picked: ${what}: "${String(t).slice(0, 300)}"\nThe rest of their map:\n${map(b.cards)}\n\nThe voices:\n${voices}`
+      const r = await ask<{ top: string[] }>(client, model, RANK, content, S({ top: { type: 'array', items: { type: 'string', enum: PROFILES } } }), (x) => (goodTop(x.top, without) ? [] : [`name three different voices${without ? `, not ${without}` : ''}`]), true)
+      return r && goodTop(r.top, without) ? { top: r.top } : null
+    }
+    case 'debate': {
+      // two voices on the map talk it over, then agree on one conclusion for the person
+      const one = (v: { persona?: string; custom?: unknown; text?: string; on?: string }) => {
+        const custom = v?.persona === 'custom' ? cleanCustom(v.custom as Custom) : null
+        const voice = custom ? customVoice(custom) : Object.keys(PERSONAS).includes(v?.persona ?? '') ? PERSONAS[v.persona as Preset].voice : null
+        return voice && v.text ? { voice, name: custom?.name ?? PERSONAS[v.persona as Preset].name, text: String(v.text).slice(0, 500), on: String(v.on ?? '').slice(0, 500) } : null
+      }
+      const [a, z] = [one(b.a), one(b.b)]
+      if (!a || !z) return null
+      if (isCrisis(`${a.text} ${z.text}`)) return null
+      const on = (x: { on: string }) => (x.on ? ` (on the card "${x.on}")` : '')
+      const content = `Voice A: ${a.name}. ${a.voice}\nA's side comment${on(a)}: "${a.text}"\n\nVoice B: ${z.name}. ${z.voice}\nB's side comment${on(z)}: "${z.text}"\n\nTheir map:\n${map(b.cards)}`
+      const S3 = S({ point: str, turns: { type: 'array', items: S({ who: { type: 'string', enum: ['a', 'b'] }, text: str }) }, common: str, a: str, b: str, kind: { type: 'string', enum: ['DE', 'NEXT'] } })
+      const d = await ask<DebateReply>(client, model, DEBATE, content, S3, debateProblems, true)
+      if (!d) return { failed: ['the AI gave no answer'] }
+      const hard = debateProblems(d).filter((x) => !softDebate(x))
+      return hard.length || d.turns.length < 2 ? { failed: hard.length ? hard : ['too few turns'] } : d
     }
   }
   throw new Error('unknown map route')

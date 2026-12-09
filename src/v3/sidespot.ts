@@ -82,10 +82,13 @@ const STEP = 24 // the spots tried lie on a grid this fine around the thought…
 const REACH = 1440 // …this far out from its middle, each way
 const TRIES = 600 // at most this many spots get their lines worked out (the nearest first)
 
-export function sideSpot(on: RCard, size: { w: number; h: number }, cards: RCard[], edges: E[], opt: Opt = {}, kind: 'DE' | 'NEXT' = 'DE'): Pt {
+// also: a second card the draft is joined from (a conclusion card hangs from both sides of the exchange, Nicole 2026-12-08): the spots are
+// tried around the middle between the two, and both lines must run clear
+export function sideSpot(on: RCard, size: { w: number; h: number }, cards: RCard[], edges: E[], opt: Opt = {}, kind: 'DE' | 'NEXT' = 'DE', also?: RCard): Pt {
   const { w, h } = size
   const clear = (x: number, y: number) => cards.every((b) => x + w + PAD <= b.x || x >= b.x + b.w + PAD || y + h + PAD <= b.y || y >= b.y + b.h + PAD)
-  const [mx, my] = [on.x + on.w / 2, on.y + on.h / 2]
+  const mid = (c: RCard) => [c.x + c.w / 2, c.y + c.h / 2]
+  const [mx, my] = also ? [(mid(on)[0] + mid(also)[0]) / 2, (mid(on)[1] + mid(also)[1]) / 2] : mid(on)
   const spots: { x: number; y: number; d: number }[] = []
   for (let dx = -REACH; dx <= REACH; dx += STEP)
     for (let dy = -REACH; dy <= REACH; dy += STEP) {
@@ -95,7 +98,8 @@ export function sideSpot(on: RCard, size: { w: number; h: number }, cards: RCard
   spots.sort((p, q) => p.d - q.d)
   const base = tangles(cards, edges, opt)
   for (const p of spots.slice(0, TRIES)) {
-    const t = tangles([...cards, { id: DRAFT, text: '', kind, x: p.x, y: p.y, w, h }], [...edges, { id: `${DRAFT}-line`, from: on.id, to: DRAFT }], opt)
+    const lines = [{ id: `${DRAFT}-line`, from: on.id, to: DRAFT }, ...(also ? [{ id: `${DRAFT}-line2`, from: also.id, to: DRAFT }] : [])]
+    const t = tangles([...cards, { id: DRAFT, text: '', kind, x: p.x, y: p.y, w, h }], [...edges, ...lines], opt)
     if (t <= base) return { x: p.x, y: p.y }
   }
   return spots[0] ? { x: spots[0].x, y: spots[0].y } : { x: on.x, y: Math.max(...cards.map((b) => b.y + b.h)) + 60 }

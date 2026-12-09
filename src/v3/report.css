@@ -1,7 +1,7 @@
 /* The AI report (/v3/report): same light clinic tokens as map.css, but a plain scrolling page. */
 .rp { --ink: #0A0908; --mid: #45505E; --soft: #6A7482; --line: rgba(6, 74, 122, 0.16); --fill: rgba(225, 236, 250, 0.9); --accent: #1A73E8; --edge: #064A7A;
   --thought: #95CFFF; --another: #FAD990; --next: #C4E88F; --fact: #E6ECF3;
-  min-height: 100vh; color: var(--ink); font: 15px/1.5 Geist, Inter, system-ui, sans-serif; background: linear-gradient(180deg, #BED8F6 0, #FFFFFF 480px) #FFFFFF; color-scheme: light; }
+  min-height: 100vh; color: var(--ink); font: 15px/1.5 Geist, Inter, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif; background: linear-gradient(180deg, #BED8F6 0, #FFFFFF 480px) #FFFFFF; color-scheme: light; }
 .rp button, .rp .rp-btn { font: 500 13px/20px inherit; font-family: inherit; padding: 4px 12px; border: 0; border-radius: 999px; background: #FFFFFF; color: var(--accent); cursor: pointer; box-shadow: 0 0 0 1px rgba(6, 74, 122, 0.12); }
 .rp button:disabled { color: var(--soft); cursor: default; }
 .rp-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 24px; background: rgba(255, 255, 255, 0.86); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }

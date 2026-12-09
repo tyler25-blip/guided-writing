@@ -4,17 +4,19 @@
 import type { Msg, Notes, State } from './MapApp.tsx'
 import { arrange, lay, makeCards } from './build.ts'
 import type { Kind } from './place.ts'
-import { draftCard, keepCard, type Comment, type Custom, type Persona } from './side.ts'
+import { draftCard, keepCard, type ChallengeReply, type Comment, type Custom, type DebateReply, type Persona } from './side.ts'
 import { cardSize, sizeOf } from './size.ts'
 import { grid, nextTo, ringRoom } from './grid.ts'
 import { LOOK } from './look.ts'
 import { walkPlan, type Why } from './walk.ts'
+import { t, ZH } from './lang.ts'
+import { CARDS_ZH, CHALLENGE_ZH, DEBATE_ZH, DEMO_COMMENTS_ZH, DEMO_CUSTOM_ZH, DID_ZH, MORE_ZH, NEW_ZH, NEXT_ZH, OUTCOME_ZH, SCRIPT_ZH, SIDE_ZH } from './demo.zh.ts'
 
 // think: the AI's private notes for the AI report (/v3/report): why it asks what it asks, its guess at the core, how they're stuck, what would help; afterThink: the same for the reply after naming
 type Think = { asked: string; core: string; stuck: string; help: string }
 export type Step = { p: string; ai: string; options?: string[]; after?: string; propose?: boolean; why?: Why; afterWhy?: Why; think: Think; afterThink?: Think }
 // p = the person's line (pre-filled in the box), ai = the scripted reply; after = what the AI says once the person has named the feeling
-export const SCRIPT: Step[] = [
+const SCRIPT_EN: Step[] = [
   {
     p: "Um, so my boss stopped by my desk on his way out tonight and said we need to talk tomorrow. He didn't say about what.",
     ai: 'Hearing that on his way out, with no hint of what it’s about, leaves a whole night to fill in the blanks. When he said it, what went through your mind?',
@@ -69,12 +71,14 @@ export const SCRIPT: Step[] = [
     think: { asked: 'What happened, the thought and the feeling have all appeared (plus another way to see it and a step), so instead of another question it offers to spread it out as a map.', core: 'They want to walk in tomorrow knowing what to ask, not waiting for a verdict.', stuck: 'what-if', help: 'spread it out as a map' },
   },
 ]
-export const MORE = 'Of course. What else is on your mind about tomorrow?'
+// the map in Chinese tells the same story (demo.zh.ts); the AI's private notes stay in English
+export const SCRIPT: Step[] = ZH ? SCRIPT_EN.map((s, i) => ({ ...s, ...SCRIPT_ZH[i] })) : SCRIPT_EN
+export const MORE = ZH ? MORE_ZH : 'Of course. What else is on your mind about tomorrow?'
 export const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
 // the AI's reply after the person put a word to the feeling (the options step it answers is found by its text)
 export const afterNaming = (lastAi: string, names: string[]) => {
   const i = SCRIPT.findIndex((s) => s.ai === lastAi)
-  const joined = names.join(' and ')
+  const joined = names.join(t(' and ', '、'))
   return i < 0 || !SCRIPT[i].after ? null : { text: SCRIPT[i].after!.replace('{names}', joined.charAt(0).toUpperCase() + joined.slice(1)), why: whyNamed(SCRIPT[i], names), notes: demoNotes(i, names), next: i + 1 }
 }
 
@@ -100,11 +104,11 @@ export function demoNotes(i: number, names?: string[]): Notes {
 
 // the popup after naming says whether they picked one of the two words or wrote their own
 const whyNamed = (st: Step, names: string[]): Why | undefined =>
-  st.afterWhy && (names.every((n) => st.options?.includes(n)) ? { ...st.afterWhy, what: `They picked “${names.join('” and “')}” from the two words offered.`, mech: st.afterWhy.mech.replace(', in their word', '') } : st.afterWhy)
+  st.afterWhy && (names.every((n) => st.options?.includes(n)) ? { ...st.afterWhy, what: t(`They picked “${names.join('” and “')}” from the two words offered.`, `對方從兩個選項中選了「${names.join('」和「')}」。`), mech: st.afterWhy.mech.replace(', in their word', '') } : st.afterWhy)
 
 export type StoryCard = { key: string; text: string; kind: Kind; step: number; at?: number }
 // the scripted "AI cut": delete-only trims of the lines above (checked by trimmed() in demo.check.ts); at = a fact's place in story time (1 = earliest)
-export const CARDS: StoryCard[] = [
+const CARDS_EN: StoryCard[] = [
   { key: 'A_talk', text: 'my boss stopped by my desk on his way out tonight and said we need to talk tomorrow', kind: 'A', step: 0, at: 5 },
   { key: 'B_next', text: "I'm next", kind: 'B', step: 1 },
   { key: 'A_mar', text: 'Four people got laid off in March', kind: 'A', step: 1, at: 1 },
@@ -127,11 +131,12 @@ const LINES = [
   ['A_mar', 'B_next'], ['A_baby', 'B_cost'], ['A_asks', 'B_case'], ['A_anna', 'A_talk'],
   ['B_next', 'DE_mar'], ['B_next', 'DE_bill'], ['B_next', 'DE_verdict'], ['A_replay', 'NX'],
 ]
-export const NEXT = { when: 'I start replaying how he said it', will: 'write down what I’ll ask him first thing' }
+export const CARDS: StoryCard[] = ZH ? CARDS_EN.map((c) => ({ ...c, text: CARDS_ZH[c.key] })) : CARDS_EN
+export const NEXT = ZH ? NEXT_ZH : { when: 'I start replaying how he said it', will: 'write down what I’ll ask him first thing' }
 // closing the circle, "somewhere new": what the presenter can add between "replaying how he said it" and "I'm next" (pre-filled in the box)
-export const NEW: { text: string; kind: Kind } = { text: "if I'm not useful they'll let me go", kind: 'B' }
+export const NEW: { text: string; kind: Kind } = ZH ? NEW_ZH : { text: "if I'm not useful they'll let me go", kind: 'B' }
 // a card the presenter can add beside the one being placed (pre-filled once): the second thing in the same message, which the cut left out
-export const SIDE: Record<string, string> = { A_talk: "He didn't say about what" }
+export const SIDE: Record<string, string> = ZH ? SIDE_ZH : { A_talk: "He didn't say about what" }
 export const demoSide = (of: string, cards: { text: string }[]) => {
   const t = SIDE[CARDS.find((c) => c.text === of)?.key ?? ''] ?? ''
   return cards.some((c) => norm(c.text) === norm(t)) ? '' : t
@@ -139,7 +144,7 @@ export const demoSide = (of: string, cards: { text: string }[]) => {
 export const demoNewKind = (text: string): Kind | undefined => (norm(text) === norm(NEW.text) ? NEW.kind : undefined)
 
 // Side comments (Part 2): one scripted answer per persona, for "I'm next" + "my boss stopped by my desk…"
-export const DEMO_COMMENTS: Record<Persona, Comment> = {
+const DEMO_COMMENTS_EN: Record<Persona, Comment> = {
   friend: { kind: 'DE', text: 'Ugh, of course your chest is tight. You’ve been doing two people’s jobs since Anna left. “We need to talk” could easily be about that.', trap: 'filling his silence with the worst ending' },
   philosopher: { kind: 'DE', text: '“I’m next” treats one sentence as a verdict. A talk is a question that has not been asked yet.', trap: 'turning “we need to talk” into “you’re fired”' },
   cat: { kind: 'DE', text: 'You humans. He makes one noise on his way out and you forget dinner. I don’t speak boss. I know you: when Anna left, you stayed.', trap: 'hearing one sentence and filling in the whole ending' },
@@ -150,13 +155,48 @@ export const DEMO_COMMENTS: Record<Persona, Comment> = {
   kierkegaard: { kind: 'DE', text: "Your dread is not only fear. It also shows you what you care about. Nobody's chest goes tight over a job that means nothing to them. So before tomorrow's talk, ask yourself: what does this work mean to you, and what would you choose to do with it?", trap: 'hearing the dread only as danger, not as caring' },
   seneca: { kind: 'DE', text: 'Let us look straight at the worst case, so it loses its power over you. Suppose tomorrow he does let you go. You would still have your skills, and you have just shown you can carry the work of two people. What, exactly, would be left for you to fear?', trap: 'leaving the worst case vague, so it feels bigger' },
   berg: { kind: 'NEXT', text: '"I\'m next" is one way tomorrow could go, not the only one. Think of a time a hard talk at work went better than you feared. What did you do before or during it that helped? Which small part of that could you do again tomorrow morning?', trap: 'treating one possible ending as the only one' },
+  // the eight profiles added 2026-12-09 (written for this story; not from the survey)
+  frankl: { kind: 'DE', text: 'You cannot decide what he says tomorrow. You can decide how you walk in: as someone who has carried two people’s work since Anna left, and knows it. That stance is yours whatever the talk holds. How would you want to look back on the way you met it?', trap: 'treating tomorrow as something done to you, with no part of it left yours' },
+  rogers: { kind: 'DE', text: 'It sounds like one sentence has held the whole evening, and your chest has been carrying it. That makes sense: you have given a lot to this job since Anna left, and not knowing where you stand is hard. What is the hardest part of tonight for you?', trap: 'carrying the not-knowing alone all evening' },
+  beck: { kind: 'DE', text: 'Let’s set “I’m next” next to what is on your map. He said “we need to talk”. He did not say why. You also know the billing system, and you have done Anna’s work as well. Which of these facts points to “I’m next”, and which points somewhere else?', trap: 'treating a guess about his reason as a fact' },
+  ellis: { kind: 'DE', text: 'I hear a quiet demand in there: “I have to know tonight that my job is safe.” Nobody gets that guarantee, so the demand keeps you up. Try it as a wish: “I would really like to know it is safe.” What changes in your chest when it is a wish rather than a demand?', trap: 'turning a strong wish for certainty into a demand' },
+  montaigne: { kind: 'DE', text: 'My own mind does this too: it holds whole meetings that never take place. Tonight you have already had tomorrow’s talk a dozen times, each one worse than the last. But the talk has not happened yet. What is actually here this evening, apart from the rehearsal?', trap: 'living tomorrow’s talk many times before it happens' },
+  zhuangzi: { kind: 'DE', text: '“Next” is a curious label. The gnarled tree nobody wanted for timber is the one that lived longest. You are the one who knows the billing system nobody else knows. From the other side of his desk, which label fits better: next, or needed?', trap: 'fixing one label on yourself and seeing only that' },
+  camus: { kind: 'NEXT', text: 'Nobody can promise you how tomorrow goes, and that is hard to sit with. But this evening is still yours: dinner, a walk, someone you like to talk to. Not letting the talk take tonight as well is its own quiet win. What will you keep doing tonight anyway?', trap: 'letting an uncertain tomorrow take tonight as well' },
+  winnicott: { kind: 'NEXT', text: 'You have been doing two people’s work since Anna left. It does not have to be perfect to count; good enough has kept the billing going all this time. Tomorrow does not need a flawless answer either. What would a good enough version of the talk look like?', trap: 'holding yourself to doing it perfectly' },
   custom: { kind: 'NEXT', text: 'Love, I’ve sat through worse talks than this. You could write down what you’ve done since Anna left and take it in with you.', trap: 'waiting for a verdict instead of asking for the facts' },
 }
 // the voice the demo offers under "Your own voice" (pre-filled; the presenter can change it, the scripted answer stays the same)
-export const DEMO_CUSTOM: Custom = { name: 'My grandma', about: 'Raised five kids, has seen worse, says it straight but kindly' }
+export const DEMO_COMMENTS: Record<Persona, Comment> = ZH ? DEMO_COMMENTS_ZH : DEMO_COMMENTS_EN
+export const DEMO_CUSTOM: Custom = ZH ? DEMO_CUSTOM_ZH : { name: 'My grandma', about: 'Raised five kids, has seen worse, says it straight but kindly' }
 export const demoComment = (p: Persona) => DEMO_COMMENTS[p]
+// challenge (demo; every voice answers alike): the voice answers the person's own view (agrees when it names something they did, pushes back gently otherwise), then one conclusion
+export function demoChallenge(you: string): ChallengeReply {
+  if (ZH) return DID_ZH.test(you) ? CHALLENGE_ZH.agree : CHALLENGE_ZH.push
+  const agree = /\b(i|i've|i have|i did|i stayed|i took|i asked|i can|i could|i will)\b/i.test(you)
+  return agree
+    ? { verdict: 'agree', reply: 'Yes. What you wrote is something only you could know, and it is about what you did, not what he might say. That part holds.', kind: 'NEXT', agree: 'What you did since Anna left is real, whatever he says tomorrow.', differ: '' }
+    : { verdict: 'push', reply: 'I hear you. But that is still his part of tomorrow, and you cannot know it tonight. What is the part that is yours?', kind: 'DE', agree: 'Tomorrow’s talk matters to you, and that care is worth taking seriously.', differ: 'What he will say is still his part; what you bring and how you answer is yours.' }
+}
+// two voices argue it out (demo): a fixed exchange that fits the story, then the three points: what both accept and each one's case
+export function demoDebate(): DebateReply {
+  if (ZH) return DEBATE_ZH
+  return {
+    point: 'Tonight, should they look at the worst case first, or put the evening into what they will bring tomorrow?',
+    turns: [
+      { who: 'a', text: 'They keep replaying how he said it, and that is his part. Their part is tomorrow: what they bring and how they answer. Tonight belongs there.' },
+      { who: 'b', text: 'But “their part” assumes a clear head. “I’m next” is filling the whole evening, chest tight. Until they look at that fear once, it will crowd out any preparing.' },
+      { who: 'a', text: 'You are right that the fear is loud; the tight chest shows it. But looking at the worst case can become one more replay. Why not let preparing quiet it?' },
+      { who: 'b', text: 'Because a fear left vague keeps growing. One full look: if he lets them go, they still know the billing system no one else knows. Then preparing has room.' },
+    ],
+    kind: 'DE',
+    common: 'The fear is loud tonight, and what you bring tomorrow still matters.',
+    a: 'Tonight is for your half: what you bring tomorrow and how you answer.',
+    b: 'Tonight is for one full look at the worst case, before any preparing.',
+  }
+}
 // the real ending of the forum thread this story is adapted from, in his words (used by the check-in demo)
-export const DEMO_OUTCOME = { answer: 'yes' as const, note: 'I asked him first thing. He said it’s been a hard year, but he wants to keep me long term, and he’s giving me a raise.' }
+export const DEMO_OUTCOME = ZH ? OUTCOME_ZH : { answer: 'yes' as const, note: 'I asked him first thing. He said it’s been a hard year, but he wants to keep me long term, and he’s giving me a raise.' }
 
 // cards for the messages the person actually sent (from = their message number); fewer than 3 → the caller uses the program stubs
 export function demoMade(msgs: Msg[]) {
@@ -174,14 +214,15 @@ export function demoLines(cards: { id: string; text: string }[]) {
 }
 // no two cards in this story say the same thought
 export const demoPair = (_cards: { id: string; text: string }[]): { a: string; b: string }[] => []
-export const demoBreak = (from: string, to: string) => ({ question: `Between “${from}” and “${to}”, what is one small thing you could do at that moment?`, when_example: NEXT.when, will_example: NEXT.will })
+export const demoBreak = (from: string, to: string) => ({ question: t(`Between “${from}” and “${to}”, what is one small thing you could do at that moment?`, `在「${from}」和「${to}」之間，那個當下你可以做的一件小事是什麼？`), when_example: NEXT.when, will_example: NEXT.will })
 
 // the whole chat as the presenter would play it (the feeling named with one of the two words: dread)
 export function demoMsgs(): Msg[] {
   return SCRIPT.flatMap((s, i): Msg[] => {
     const out: Msg[] = [{ role: 'you', text: s.p }, { role: 'ai', text: s.ai, options: s.options, propose: s.propose, why: s.why, notes: demoNotes(i) }]
-    const an = s.after ? afterNaming(s.ai, ['dread'])! : null
-    return an ? [...out, { role: 'you', text: 'dread', naming: true }, { role: 'ai', text: an.text, why: an.why, notes: an.notes }] : out
+    const word = ZH ? '恐懼' : 'dread'
+    const an = s.after ? afterNaming(s.ai, [word])! : null
+    return an ? [...out, { role: 'you', text: word, naming: true }, { role: 'ai', text: an.text, why: an.why, notes: an.notes }] : out
   })
 }
 // states for the demo menu's jump buttons: the chat from the start, the map at the start of the guided walk, the map after it (summary open)
