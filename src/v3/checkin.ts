@@ -21,7 +21,7 @@ const uid = () => Math.random().toString(36).slice(2, 9)
 export function answerCard(step: CC, answer: 'yes' | 'partly', note: string, facts: CC[], now: number) {
   const ranks = facts.filter((f) => f.kind === 'A').map((f) => f.at ?? 0)
   const at = (ranks.length ? Math.max(...ranks, ranks.length) : 0) + 1
-  const text = note.trim() || t(`Did it: “${step.text}” — ${answer}`, `做了：「${step.text}」——${answer === 'yes' ? '有' : '部分'}`)
+  const text = note.trim() || t(`Did it: “${step.text}” — ${answer}`, `做了：「${step.text}」——${answer === 'yes' ? '有' : '做了一部分'}`)
   return { id: uid(), text, kind: 'A' as const, at, t: now, src: 'you' as const, from: undefined, stack: [] as string[], x: 0, y: 0 }
 }
 

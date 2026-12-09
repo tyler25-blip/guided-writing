@@ -195,7 +195,7 @@ const ZH: Partial<Record<Preset, { name: string; blurb: string }>> = {
 export const blurbOf = (p: Preset) => (ZH_ON && ZH[p]?.blurb) || PERSONAS[p].blurb
 export const personaName = (p: Persona, custom?: Custom | null) =>
   p === 'custom' ? custom?.name || t('Your own voice', '你自己的角色') : ((ZH_ON && ZH[p as Preset]?.name) || PERSONAS[p]?.name || RETIRED[p] || t('AI voice', 'AI 角色'))
-export const sideLabel = (p: Persona, custom?: Custom | null) => `${t('Side comment', '角色留言')} · ${personaName(p, custom)}`
+export const sideLabel = (p: Persona, custom?: Custom | null) => `${t('Side comment', '看法')} · ${personaName(p, custom)}`
 // a conclusion card's tag: who took part
 export const synthLabel = (m: SideMeta) => `${t('Conclusion', '結論')} · ${personaName(m.persona, m.custom)}${t(' & ', '與')}${m.synth?.with === 'you' ? t('you', '你') : personaName(m.synth!.with, m.synth!.withCustom)}`
 export const tagOf = (m: SideMeta) => (m.synth ? synthLabel(m) : sideLabel(m.persona, m.custom))

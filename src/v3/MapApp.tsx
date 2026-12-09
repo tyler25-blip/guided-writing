@@ -140,20 +140,20 @@ const stubReply = (msgs: Msg[]): Msg => {
   const kinds = new Set(mine.flatMap((m) => m.text.split(/(?<=[.!?])\s+|(?<=[。！？])/).map(guessKind)))
   const offered = msgs.filter((m) => m.options?.length).length
   const asked = msgs.filter((m) => m.role === 'ai' && INVITE.test(m.text)).length
-  if (msgs.at(-1)?.naming) return { role: 'ai', text: t("Thank you for putting a word to it. Is there anything about this that doesn’t quite fit that thought?", "謝謝你為它找到一個詞。這件事裡，有沒有什麼和那個念頭不太吻合？") }
+  if (msgs.at(-1)?.naming) return { role: 'ai', text: t("Thank you for putting a word to it. Is there anything about this that doesn’t quite fit that thought?", "謝謝你幫這個感受找到名字。這件事裡，有沒有什麼和那個念頭對不上的地方？") }
   // a feeling in the latest message that has no name yet → two different words to choose from
-  if (feels(mine.at(-1)?.text ?? '') && offered < 2) return { role: 'ai', text: t("That sounds like the feeling underneath all this. If you put a word to it, which is closer?", "這聽起來像是這一切底下的感受。如果要找一個詞，哪個比較接近？"), options: offered ? [t('afraid', '害怕'), t('ashamed', '羞愧')] : [t('dread', '恐懼'), t('overwhelmed', '招架不住')] }
+  if (feels(mine.at(-1)?.text ?? '') && offered < 2) return { role: 'ai', text: t("That sounds like the feeling underneath all this. If you put a word to it, which is closer?", "這聽起來是藏在這一切底下的感受。如果要說出來，哪個詞比較接近？"), options: offered ? [t('afraid', '害怕'), t('ashamed', '羞愧')] : [t('dread', '恐懼'), t('overwhelmed', '招架不住')] }
   const lastAi = msgs.findLast((m) => m.role === 'ai')?.text ?? ''
   if (asked && INVITE.test(lastAi)) {
-    if (asked === 1) return { role: 'ai', text: t("That is something that does not fit the thought, and it came from you. When you imagine it going wrong, what would that actually look like?", "這是和那個念頭不吻合的地方，而且是你自己說的。當你想像事情搞砸，實際上會是什麼樣子？") }
-    if (asked === 2) return { role: 'ai', text: t("So that is how it would really look. If a friend had this thought, what would you want them to tell themselves?", "所以實際上會是那樣。如果朋友有這個念頭，你會希望他對自己說什麼？") }
+    if (asked === 1) return { role: 'ai', text: t("That is something that does not fit the thought, and it came from you. When you imagine it going wrong, what would that actually look like?", "這是和那個念頭對不上的地方，而且是你自己說的。當你想像事情搞砸，實際上會是什麼樣子？") }
+    if (asked === 2) return { role: 'ai', text: t("So that is how it would really look. If a friend had this thought, what would you want them to tell themselves?", "所以真的發生的話，大概會是那樣。如果朋友有這個念頭，你會希望他對自己說什麼？") }
     return { role: 'ai', text: t("That is a kinder way to hold it, and it is yours. I think we have enough to lay this out.", "這是比較溫和的看待方式，而且是你自己的。我想我們已經有足夠的內容可以攤開來看了。"), propose: true }
   }
   if (asked) return { role: 'ai', text: t("Thanks for adding that. I think we have enough to lay this out.", "謝謝你補充。我想我們已經有足夠的內容可以攤開來看了。"), propose: true }
   if (kinds.has('A') && kinds.has('B') && kinds.has('C')) return { role: 'ai', text: t("There are quite a few threads here now, and they are all yours. I think we have enough to lay this out.", "現在這裡有好幾條線索，全是你自己的。我想我們已經有足夠的內容可以攤開來看了。"), propose: true }
-  if (!kinds.has('B')) return { role: 'ai', text: t("That is what is coming up for you. When it comes back, what goes through your mind?", "這是正在浮現的東西。當它又回來時，你腦中閃過什麼？") }
+  if (!kinds.has('B')) return { role: 'ai', text: t("That is what is coming up for you. When it comes back, what goes through your mind?", "這就是現在浮上來的感覺。當它又回來時，你腦中閃過什麼？") }
   if (!kinds.has('C')) return { role: 'ai', text: t("So there is a thought that keeps returning. How does that leave you feeling?", "所以有一個念頭一直回來。它讓你有什麼感受？") }
-  return { role: 'ai', text: t("Thank you. What happened right before it started?", "謝謝你。它開始之前，剛好發生了什麼？") }
+  return { role: 'ai', text: t("Thank you. What happened right before it started?", "謝謝你。在它開始之前，發生了什麼事？") }
 }
 // one card per sentence, whole sentences only (delete-only by construction); the message right after one of the AI's invitations is the person's own D/E
 const stubCards = (msgs: Msg[]) => {
@@ -316,7 +316,7 @@ export default function MapApp() {
     }
     if (checkin) return { key: `ci${checkin.id}${checkin.step}`, why: { what: t('Three days later, the map asks how the step went.', '三天後，地圖問這一步進行得如何。'), mech: t('Did it happen? The answer becomes a new fact, so the story continues on the same line.', '做到了嗎？回答會變成一件新的事，故事在同一條線上繼續。'), ai: t('Asked one question. Did not judge the outcome or add advice.', '只問一個問題，不評斷結果，也不加建議。') } }
     const draft = s.cards.findLast((c) => c.side?.draft)
-    if (draft?.side) return { key: `side${draft.id}`, why: { what: draft.side.persona === 'custom' ? t(`They described a voice of their own (“${personaName('custom', draft.side.custom)}”) and invited its side comment.`, `使用者描述了自己的角色（「${personaName('custom', draft.side.custom)}」），並邀請它留言。`) : t(`They invited a side comment from ${personaName(draft.side.persona).replace(/^(?!A )/, 'the ').toLowerCase()}.`, `使用者邀請${personaName(draft.side.persona)}留言。`), mech: t("A second voice, clearly marked. The trap is named in plain words, never as a label.", "第二個聲音，清楚標示。陷阱用白話說出來，絕不貼標籤。"), ai: t("Wrote one card in that voice. It stays a draft until they keep it.", "用那個聲音寫了一張卡。在使用者留下之前都是草稿。") } }
+    if (draft?.side) return { key: `side${draft.id}`, why: { what: draft.side.persona === 'custom' ? t(`They described a voice of their own (“${personaName('custom', draft.side.custom)}”) and invited its side comment.`, `使用者描述了自己的角色（「${personaName('custom', draft.side.custom)}」），並邀請它留言。`) : t(`They invited a side comment from ${personaName(draft.side.persona).replace(/^(?!A )/, 'the ').toLowerCase()}.`, `使用者邀請${personaName(draft.side.persona)}留言。`), mech: t("A second voice, clearly marked. The trap is named in plain words, never as a label.", "另一個人的看法，標示清楚。思考陷阱用白話說出來，絕不貼標籤。"), ai: t("Wrote one card in that voice. It stays a draft until they keep it.", "用那個角色的口吻寫了一張卡。在使用者留下之前都是草稿。") } }
     const w = plan && s.walk && walkWhy(plan, s.walk.step, s.cards, s.walk.hint)
     return w ? { key: `w${s.walk!.step}h${s.walk!.hint ?? 0}`, why: w } : null
   })()
@@ -499,7 +499,7 @@ export default function MapApp() {
             )}
             {s.phase === 'map' && !s.risk && !comment && onMap.some((c) => !c.side && (c.kind === 'A' || c.kind === 'B' || c.kind === 'C')) && (
               <button data-tour="invite" onClick={() => setComment(LOOK === 'v3' ? { step: 'pick' } : { step: 'persona' })} title={t("Invite an AI persona to comment on one card on your map", "邀請一位 AI 角色在你地圖上的一張卡留言")}>
-                {t("Side comment", "請角色留言")}
+                {t("Side comment", "聽聽看法")}
               </button>
             )}
             {s.phase === 'map' && s.ended && <button data-tour="summary" onClick={() => (act('summary'), openSummary())}>{t("Summary", "總結")}</button>}
@@ -576,7 +576,7 @@ export default function MapApp() {
               </button>
               {(['chat', 'laid', 'summary'] as const).map((to) => (
                 <button key={to} role="menuitem" onClick={() => jump(to)}>
-                  {{ chat: t("Start chat", "開始對話"), laid: t("Map — guided walk", "地圖：引導走一遍"), summary: t('Summary', '總結') }[to]}
+                  {{ chat: t("Start chat", "開始對話"), laid: t("Map — guided walk", "地圖：一步步走"), summary: t('Summary', '總結') }[to]}
                 </button>
               ))}
               <button role="menuitem" disabled={s.phase !== 'map' || !!s.walk || !s.cards.some((c) => c.kind === 'NEXT' && !c.side?.draft)} onClick={pretend}>
@@ -774,7 +774,7 @@ function NamingChips({ options, confirm }: { options: string[]; confirm: (w: str
           </button>
         ))}
         <button className="tm-chip" onClick={() => setOpen(true)}>
-          + my own word
+          + {t("my own word", "我自己的詞")}
         </button>
       </div>
       {open && (
@@ -786,7 +786,7 @@ function NamingChips({ options, confirm }: { options: string[]; confirm: (w: str
         </span>
       )}
       <button className="solid" disabled={!sel.length} onClick={() => confirm(sel)}>
-        {t("That’s it", "就這些")}
+        {t("That’s it", "選好了")}
       </button>
     </div>
   )
@@ -1772,7 +1772,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
                 ))}
                 {!c.names?.length && !ro && (
                   <button className="tm-nameit" onClick={() => setNaming(naming === c.id ? null : c.id)}>
-                    + name it
+                    + {t("name it", "說出感受")}
                   </button>
                 )}
               </span>
@@ -1808,7 +1808,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
                 {c.stack.map((st, i) => (
                   <div key={i}>
                     <span>{st}</span>
-                    {!ro && <button onClick={() => unstack(c.id, i)}>{t("pull out", "拉出來")}</button>}
+                    {!ro && <button onClick={() => unstack(c.id, i)}>{t("pull out", "移出這疊")}</button>}
                   </div>
                 ))}
               </div>
@@ -1866,7 +1866,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
 
       {open && (
         <div className="tm-pop">
-          <p>{t("This kind of circle is very common. Which of these links do you have the most power to cut? Tap that line.", "這種循環很常見。這幾條連結中，哪一條你最有力量切斷？點那條線。")}</p>
+          <p>{t("This kind of circle is very common. Which of these links do you have the most power to cut? Tap that line.", "這種循環很常見。這幾條線裡，哪一條你最有辦法剪斷？點那條線。")}</p>
           <span className="tm-actions">
             <button onClick={() => setOpenLoop(null)}>{t("Close", "關閉")}</button>
           </span>
@@ -1972,7 +1972,7 @@ function Exchange({ card, close }: { card: Card; close: () => void }) {
         <p className="tm-pill">{tagOf(m)}</p>
         {m.synth!.point && (
           <p className="tm3-point">
-            <b>{t("The point", "爭點")}</b> {m.synth!.point}
+            <b>{t("The point", "討論的重點")}</b> {m.synth!.point}
           </p>
         )}
         {m.synth!.turns.map((t, i) => (
@@ -2050,7 +2050,7 @@ function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State
           {top ? (
             <>
               {/* the three that fit the card best: each card outlined in blue (Nicole 2026-12-09) */}
-              <p className="tm3-profile-group">{t("Suggested for this card", "推薦給這張卡")}</p>
+              <p className="tm3-profile-group">{t("Suggested for this card", "適合這張卡的人")}</p>
               <span className="tm3-profile-row">{top.map((p) => tile(p, true))}</span>
               <p className="tm3-profile-group">{t("More voices", "其他角色")}</p>
               <span className="tm3-profile-row">{pickerOrder(top).slice(3).map((p) => tile(p))}</span>
@@ -2063,12 +2063,12 @@ function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State
     )
   if (comment.step === 'persona')
     return (
-      <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label={t("Invite a side comment", "邀請角色留言")}>
+      <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label={t("Invite a side comment", "想聽誰的看法")}>
         <p className="tm3-sidehead">
-          <b>{t("Invite a side comment", "邀請角色留言")}</b>
+          <b>{t("Invite a side comment", "想聽誰的看法")}</b>
           {close}
         </p>
-        <p className="tm-tip">{t("A second voice on your map. It is always marked, and stays a draft until you keep it.", "地圖上的第二個聲音。它一定會被標示出來，在你留下之前都只是草稿。")}</p>
+        <p className="tm-tip">{t("A second voice on your map. It is always marked, and stays a draft until you keep it.", "地圖上另一個人的看法。它一定會標示清楚，在你留下之前都只是草稿。")}</p>
         <span className="tm3-personas">
           {OLD.map((p) => (
             <button key={p} className="tm3-persona" onClick={() => set({ step: 'pick', persona: p })}>
@@ -2125,9 +2125,9 @@ function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State
   }
   if (!comment.persona)
     return (
-      <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label={t("Side comment: pick a card", "角色留言：選一張卡")}>
+      <div className="tm-ask docked tm3-sidepanel" style={at} role="dialog" aria-label={t("Side comment: pick a card", "聽聽看法：選一張卡")}>
         <p className="tm3-sidehead">
-          <b>{t("Side comment", "請角色留言")}</b>
+          <b>{t("Side comment", "聽聽看法")}</b>
           {close}
         </p>
         <p className="tm-how">{t("Tap one card on the map.", "點選地圖上的一張卡。")}</p>
@@ -2229,7 +2229,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
         <textarea autoFocus defaultValue={c.text} rows={2} id="tm-fix" onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), save(e.currentTarget.value))} />
         <span className="tm-actions">
           <button className="solid" onClick={() => save((document.getElementById('tm-fix') as HTMLTextAreaElement).value)}>
-            {t("That’s it", "就這些")}
+            {t("That’s it", "確定")}
           </button>
           <button className="tm-quiet" onClick={() => setFix(false)}>
             {t("Back", "返回")}
@@ -2243,7 +2243,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
         <p>{ask(card(plan.path[step])!, step, plan)}</p>
         <span className="tm-actions">
           <button className="solid" onClick={() => confirm(plan.links[step] || undefined)}>
-            {t("That’s it", "就這些")}
+            {t("That’s it", "對，沒錯")}
           </button>
           <button onClick={() => setFix(true)}>{t("Not quite", "不太對")}</button>
         </span>
@@ -2270,11 +2270,11 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
     body = (
       <>
         <p>{askWhere(card(walk.via ?? s.edges.find((e) => e.id === plan.close)?.from)!)}</p>
-        <p className="tm-how">{t("Tap one of the two glowing cards, or any other card.", "點選兩張發光的卡之一，或任何一張卡。")}</p>
+        <p className="tm-how">{t("Tap one of the two glowing cards, or any other card.", "點一張發光的卡，其他卡也可以。")}</p>
         <span className="tm-actions">
           {!walk.added && !walk.via && (
             <button className="tm-quiet" onClick={() => setFresh(true)}>
-              {t("Somewhere new", "別的地方")}
+              {t("Somewhere new", "其他地方")}
             </button>
           )}
           <button className="tm-quiet" onClick={moreHelp}>
@@ -2334,7 +2334,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
           <p>{askOther(other, more)}</p>
           <span className="tm-actions">
             <button className="solid" onClick={confirmOther}>
-              {t("That’s it", "就這些")}
+              {t("That’s it", "好，放上去")}
             </button>
             <button onClick={() => confirm()}>{t("Not now", "先不要")}</button>
           </span>
@@ -2391,7 +2391,7 @@ function Guide({ at, add, cancel }: { at: { x: number; y: number }; add: (fit: s
   return (
     <div className="tm-guide" style={{ left: at.x, top: at.y }} onPointerDown={(e) => e.stopPropagation()}>
       <label className="tm-field">
-        <span>{t("One thing that doesn’t quite fit:", "有一件不太吻合的事：")}</span>
+        <span>{t("One thing that doesn’t quite fit:", "有一件對不上的事：")}</span>
         <input id="tm-guide-fit" ref={first} autoFocus value={fit} onChange={(e) => setFit(e.target.value)} />
       </label>
       <label className="tm-field">
@@ -2575,7 +2575,7 @@ function Summary({ s, close }: { s: State; close: () => void }) {
             )}
             {side.length > 0 && (
               <section className="tm-sgroup k-side">
-                <span className="tm-kind">{t("Side comments", "角色留言")}</span>
+                <span className="tm-kind">{t("Side comments", "大家的看法")}</span>
                 {side.map((c) => (
                   <p key={c.id}>
                     <b>{personaName(c.side!.persona, c.side!.custom)}:</b> {c.text}
@@ -2596,7 +2596,7 @@ function Summary({ s, close }: { s: State; close: () => void }) {
           <p className="tm-hint">{t("Nothing was put on the map tonight, and that’s okay.", "今晚地圖上沒有放任何東西，這也沒關係。")}</p>
         )}
         <button className="solid" onClick={close}>
-          {t("That’s it", "就這些")}
+          {t("That’s it", "完成")}
         </button>
       </aside>
     </>
@@ -2634,7 +2634,7 @@ function CheckIn({ s, at, set, answer, later }: { s: State; at: Checking; set: (
           <button className="solid" onClick={() => later(at.id, false)}>
             {t("Ask again in 3 days", "3 天後再問")}
           </button>
-          <button onClick={() => later(at.id, true)}>{t("Let it go", "算了")}</button>
+          <button onClick={() => later(at.id, true)}>{t("Let it go", "不用了")}</button>
         </span>
       </>
     )
@@ -2646,7 +2646,7 @@ function CheckIn({ s, at, set, answer, later }: { s: State; at: Checking; set: (
           <button className="solid" onClick={() => set({ id: at.id, step: 'note', answer: 'yes' })}>
             {t("Yes", "好")}
           </button>
-          <button onClick={() => set({ id: at.id, step: 'note', answer: 'partly' })}>{t("Partly", "部分")}</button>
+          <button onClick={() => set({ id: at.id, step: 'note', answer: 'partly' })}>{t("Partly", "做了一部分")}</button>
           <button onClick={() => set({ id: at.id, step: 'notyet' })}>{t("Not yet", "還沒")}</button>
         </span>
       </>
