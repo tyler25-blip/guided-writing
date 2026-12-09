@@ -1770,8 +1770,9 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
                         <button onClick={() => (act('discard', c.side!.synth ? 'conclusion' : idOf(c.side!)), remove(c.id), setSel(null))}>{t("Discard", "丟棄")}</button>
                       </>
                     )}
-                    {/* challenge sits in the same row as Keep / Discard and is always there on a voice's card (Nicole 2026-12-08) */}
-                    {isVoice(c) && !ro && !walk && (
+                    {/* challenge sits in the same row as Keep / Discard and is always there on a voice's card (Nicole 2026-12-08),
+                        during the guided walk too: talking back to a voice must not wait for the summary (Tyler 2026-12-10) */}
+                    {isVoice(c) && !ro && (
                       <button
                         className="tm3-challenge"
                         disabled={picking || !!chal}
