@@ -185,6 +185,8 @@
 .tm .tm3-profile:hover, .tm .tm3-profile:focus-visible { transform: translateY(-3px); box-shadow: 0 0 0 2px rgba(26, 115, 235, 0.55), 0 14px 32px rgba(26, 115, 235, 0.16); }
 .tm3-profile img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: contain; mix-blend-mode: multiply; pointer-events: none; }
 .tm3-profile b { font-size: 21px; line-height: 26px; font-weight: 600; color: var(--ink); }
+.tm3-profile-name { display: flex; flex-direction: column; gap: 2px; }
+.tm3-profile-school { font-size: 12.5px; line-height: 17px; font-weight: 500; color: var(--soft); }
 .tm3-profile-line { font-size: 12.5px; line-height: 17px; color: var(--ink); min-height: 51px; }
 .tm3-profiles .tm3-headbtns { display: flex; align-items: center; gap: 4px; }
 .tm3-profile-group { margin: 6px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink); opacity: 0.7; }

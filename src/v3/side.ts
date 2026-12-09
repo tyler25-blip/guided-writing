@@ -192,6 +192,22 @@ const ZH: Partial<Record<Preset, { name: string; blurb: string }>> = {
   camus: { name: '卡繆', blurb: '沒有任何保證，但你仍然可以繼續。小事依然算數。' },
   winnicott: { name: '溫尼考特', blurb: '夠好就夠了，你不必做到完美。' },
 }
+// each thinker's school, shown small under the name on the voice cards (Nicole 2026-12-09)
+const SCHOOL: Record<Profile, [string, string]> = {
+  adler: ['Individual psychology', '個體心理學'],
+  kierkegaard: ['Existentialism', '存在主義'],
+  seneca: ['Stoicism', '斯多葛學派'],
+  berg: ['Solution-focused therapy', '焦點解決短期治療'],
+  frankl: ['Logotherapy', '意義治療'],
+  rogers: ['Person-centred therapy', '個人中心治療'],
+  beck: ['Cognitive therapy', '認知治療'],
+  ellis: ['Rational emotive therapy', '理情行為治療'],
+  montaigne: ['Renaissance scepticism', '文藝復興懷疑論'],
+  zhuangzi: ['Daoism', '道家'],
+  camus: ['Absurdism', '荒謬主義'],
+  winnicott: ['Object relations', '客體關係理論'],
+}
+export const schoolOf = (p: Profile) => t(...SCHOOL[p])
 export const blurbOf = (p: Preset) => (ZH_ON && ZH[p]?.blurb) || PERSONAS[p].blurb
 export const personaName = (p: Persona, custom?: Custom | null) =>
   p === 'custom' ? custom?.name || t('Your own voice', '你自己的角色') : ((ZH_ON && ZH[p as Preset]?.name) || PERSONAS[p]?.name || RETIRED[p] || t('AI voice', 'AI 角色'))

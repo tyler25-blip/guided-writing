@@ -22,7 +22,7 @@ import { curve, routes, spine, type Box } from './spine.ts'
 import { sideSpot as placeSide } from './sidespot.ts'
 import { grid, heads, nextTo, ringRoom, snap } from './grid.ts'
 import { answerCard, checkFor, DAY, dueSteps, icsFor, markAsked, snooze, type Check } from './checkin.ts'
-import { blurbOf, cleanCustom, conclusionCard, draftCard, goodTop, keepCard, MAX_ABOUT, MAX_NAME, OLD, personaName, pickerOrder, profileImg, rankByWords, sideLabel, keptPoints, pointsOf, pointsText, tagOf, type ChallengeReply, type Comment, type Custom, type DebateReply, type Persona, type Profile, type Point, type SideMeta, type Turn } from './side.ts'
+import { blurbOf, cleanCustom, conclusionCard, draftCard, goodTop, keepCard, MAX_ABOUT, MAX_NAME, OLD, personaName, pickerOrder, profileImg, rankByWords, schoolOf, sideLabel, keptPoints, pointsOf, pointsText, tagOf, type ChallengeReply, type Comment, type Custom, type DebateReply, type Persona, type Profile, type Point, type SideMeta, type Turn } from './side.ts'
 import { ai, getKey, hasServer, NEED_KEY, setDemo, setKey } from './link.ts'
 import { describe, feels, fitView, freeSpot, freeSpotLinked, guessKind, LABEL, optionsFor, segments, summaryOf, tidyPiles, zoomAt, layered, type Kind, type Piles, type View } from './place.ts'
 import { getConsent, newSid, saveConsent, upload, type Consent } from './cloud.ts'
@@ -2027,7 +2027,10 @@ function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State
   const tile = (p: Profile, suggested = false) => (
     <button key={p} className={`tm3-profile${suggested ? ' is-suggested' : ''}`} onClick={() => (act('pick-voice', `${p}${suggested ? ' (suggested)' : ''}`), run(p))}>
       <img src={profileImg(p)} alt="" draggable={false} />
-      <b>{personaName(p)}</b>
+      <span className="tm3-profile-name">
+        <b>{personaName(p)}</b>
+        <span className="tm3-profile-school">{schoolOf(p)}</span>
+      </span>
       <span className="tm3-profile-line">{blurbOf(p)}</span>
     </button>
   )
