@@ -39,7 +39,7 @@ type Step = { when: string; will: string } // a Next step card: "When {when}, I 
 export type Card = { id: string; text: string; src: Src; x: number; y: number; stack: string[]; kind?: Kind; names?: string[]; from?: number; at?: number; step?: Step; t?: number; pile?: Kind; beside?: string; side?: SideMeta; check?: Check; ring?: { x: number; y: number } } // ring = look=v3: where its copy sits on the loop's circle (onefact.ts), set by the layout; check = a next step's three-day check-in (Part 3); side = a side comment from an AI persona (draft until kept); pile = the pile it still lies in; from = index into msgs of the message it came from; at = story-time rank of a fact (1 = earliest, from the AI or the script); t = last edited; beside = the walk's card it was added beside (on a level with it)
 export type Edge = { id: string; from: string; to: string; label?: string; by?: 'ai'; t?: number; cut?: boolean; loop?: boolean } // cut: the line the person chose to break the circle at; loop: on the circle when the map was laid out; by: drawn by "Lay it out for me" until the person keeps it; label: older maps only
 // notes: the AI's private understanding after this reply (what material is there, the core, how they're stuck). Never shown in the chat.
-export type Notes = { have: Record<string, boolean>; named?: boolean; deAsked?: number; core: string; stuck: string; help: string; ready: boolean; heard?: { kind: string; text: string }[]; asked_because?: string } // heard / asked_because: for the AI report (/v3/report); older saves lack them
+export type Notes = { have: Record<string, boolean>; events?: number; named?: boolean; deAsked?: number; core: string; stuck: string; help: string; ready: boolean; heard?: { kind: string; text: string }[]; asked_because?: string } // heard / asked_because: for the AI report (/v3/report); older saves lack them
 export type Msg = { role: 'you' | 'ai'; text: string; propose?: boolean; declined?: boolean; notes?: Notes; options?: string[]; naming?: boolean; why?: Why } // why: the demo presenter's popup for this reply; propose: the AI offers a map; options: two words offered for the feeling; naming: the person's chosen words
 type Phase = 'chat' | 'layout' | 'map'
 // inviting a side comment: choose a persona (or describe one: step 'custom'), then pick one card on the map (on): a thought, a feeling or
@@ -438,9 +438,12 @@ export default function MapApp() {
   }
   // the cards on the map right now: during the guided walk only the ones it has brought out (facts come first, so a side
   // comment can be invited once a thought or feeling is out too)
-  const calm = !tour && !!consent && !s.demo && !s.risk && !keyOpen && !needKey && !help && !hist && !sharePop && !comment && !asking && !summary && !crisis && !checkin
+  // the demo shows the tour too (Nicole walks through it there); a real map waits for the consent window
+  const calm = !tour && (!!consent || !!s.demo) && !s.risk && !keyOpen && !needKey && !demoMenu && !help && !hist && !sharePop && !comment && !asking && !summary && !crisis && !checkin
   // the first part that applies to this screen and this device has not seen yet
-  const free = s.phase === 'map' && !s.walk && !s.ended
+  // the map is free to use once the guided walk is over; finishing the walk ends the session and opens the summary, so this is
+  // usually after the summary is closed (calm waits for that)
+  const free = s.phase === 'map' && !s.walk
   const due: [TourId, unknown][] = [['A', s.phase === 'chat'], ['B', free], ['C3', free && tourIds.conclusion], ['C1', free && tourIds.voice], ['C2', free && tourIds.voices]]
   const seen = calm ? seenTours() : []
   const nextTour = calm ? (due.find(([id, ok]) => ok && !seen.includes(id) && (id === 'A' || id === 'B' || seen.includes('B')))?.[0] ?? null) : null
@@ -499,7 +502,7 @@ export default function MapApp() {
                 {t("Side comment", "請角色留言")}
               </button>
             )}
-            {s.phase === 'map' && s.ended && <button onClick={() => (act('summary'), openSummary())}>{t("Summary", "總結")}</button>}
+            {s.phase === 'map' && s.ended && <button data-tour="summary" onClick={() => (act('summary'), openSummary())}>{t("Summary", "總結")}</button>}
             {(s.ended || s.phase !== 'chat' || s.msgs.length > 0) && <button onClick={() => (act('new-map'), restart())}>{t("New map", "新地圖")}</button>}
             <button className="tm-keybtn" onClick={() => setKeyOpen(true)} title={t("Your Anthropic API key", "你的 Anthropic API 金鑰")}>
               {t("AI key", "AI 金鑰")}
@@ -514,7 +517,7 @@ export default function MapApp() {
         {s.phase === 'map' && s.ended && !summary && (
           <button className="tm-pinned" onClick={openSummary} title={t("Open the summary", "開啟總結")}>
             <span className="tm-tag">{t("Tonight’s summary", "今晚的總結")}</span>
-            {s.risk ? '…' : summaryOf(s.cards.filter((c) => !c.side), s.edges).names.join(' · ') || 'Open'}
+            {s.risk ? '…' : summaryOf(s.cards.filter((c) => !c.side), s.edges).names.join(' · ') || t('Open', '打開')}
           </button>
         )}
         {(s.phase === 'map' || s.phase === 'chat') && (
@@ -1752,7 +1755,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
                           setChal({ from: c.id, ...center(c) })
                         }}
                       >
-                        {t("Challenge", "回應")}
+                        {t("Challenge", "辯論")}
                       </button>
                     )}
                   </span>

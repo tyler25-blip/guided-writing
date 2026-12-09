@@ -34,7 +34,7 @@
 | Arrange for me / Undo arrange | 幫我排好 / 復原排列 | |
 | Fit | 全覽 | |
 | Keep / Discard | 留下 / 丟棄 | 你之前就是這樣稱呼的 |
-| Challenge | 回應 | ★ 也可用「挑戰」「反駁」；這個按鈕同時用來寫自己的看法，或讓兩位角色辯論 |
+| Challenge | 辯論 | Nicole 2026-12-09 改定（原為「回應」）；這個按鈕同時用來寫自己的看法，或讓兩位角色辯論 |
 | Back / Cancel / Close | 返回 / 取消 / 關閉 | |
 | Who would you like to hear from? | 想聽聽誰的看法？ | |
 | Suggested for this card / More voices | 推薦給這張卡 / 其他角色 | |
