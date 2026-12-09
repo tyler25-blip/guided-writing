@@ -11,9 +11,10 @@ import { GlassDefs, glassStyle } from './Glass.tsx'
 import { CHROMIUM } from './glass.ts'
 import { DevPanel } from './dev.tsx'
 import { loops } from './graph.ts'
+import { tourDemoState } from './demo.ts'
 import { afterNaming, demoBreak, demoChallenge, demoComment, demoDebate, DEMO_CUSTOM, DEMO_OUTCOME, demoNewKind, demoSide, demoState, demoLines, demoMade, demoNotes, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
 import { ExplainPanel } from './ExplainPanel.tsx'
-import { ask, askClose, askOther, askVia, askWhere, candidates, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
+import { ask, askClose, askOther, askVia, askWhere, candidates, closeGuess, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
 import { arrange, lay, makeCards } from './build.ts'
 const laySpine = arrange // MapApp has its own `arrange` (the loose cards)
 import { sizeOf } from './size.ts'
@@ -63,7 +64,7 @@ export type Log =
 // spreadAt: how many messages had been sent when the cards were made; areas: column titles; mode: how the person chose to arrange
 // demo: the scripted story (/map?demo), demoStep: the next script line; piles: where the piles lie (manual layout); view: pan and zoom
 // walk: the guided map is running (step = its stage, see walk.ts); pick = where the person chose to break the circle; hint = how much help closing the circle has taken so far; added = they already wrote "somewhere new" once (one is the limit, so this step always ends); via = a card they added beside another and then tapped: the open line now starts from it
-export type State = { sid?: string; phase: Phase; msgs: Msg[]; cards: Card[]; edges: Edge[]; ended: boolean; mode?: 'auto' | 'manual'; risk?: boolean; log?: Log[]; acts?: Act[]; spreadAt?: number; areas?: { name: string; x: number; y: number }[]; demo?: boolean; demoStep?: number; piles?: Piles; view?: View; walk?: { step: number; pick?: 'DE' | 'NEXT'; hint?: Hint; added?: boolean; via?: string } }
+export type State = { tourDemo?: true; sid?: string; phase: Phase; msgs: Msg[]; cards: Card[]; edges: Edge[]; ended: boolean; mode?: 'auto' | 'manual'; risk?: boolean; log?: Log[]; acts?: Act[]; spreadAt?: number; areas?: { name: string; x: number; y: number }[]; demo?: boolean; demoStep?: number; piles?: Piles; view?: View; walk?: { step: number; pick?: 'DE' | 'NEXT'; hint?: Hint; added?: boolean; via?: string } }
 export const KEY = 'thought-map-v3'
 type Set = (f: (s: State) => State) => void
 type Entry = Log extends infer L ? (L extends Log ? Omit<L, 'at'> : never) : never
@@ -216,6 +217,7 @@ export default function MapApp() {
     was.current = { msgs: s.msgs.length, phase: s.phase, walk: !!s.walk, ended: s.ended }
   }, [s.msgs.length, s.phase, s.walk, s.ended])
   useEffect(() => {
+    if (s.tourDemo) return // the tour's sample map is never saved: the person's own map stays in storage
     localStorage.setItem(KEY, JSON.stringify(s))
   }, [s])
   // the study: consent on first visit; with it, the map is uploaded about 2 s after each change (never the demo)
@@ -444,8 +446,31 @@ export default function MapApp() {
   // the map is free to use once the guided walk is over; finishing the walk ends the session and opens the summary, so this is
   // usually after the summary is closed (calm waits for that)
   const free = s.phase === 'map' && !s.walk
-  const due: [TourId, unknown][] = [['A', s.phase === 'chat'], ['B', free], ['C3', free && tourIds.conclusion], ['C1', free && tourIds.voice], ['C2', free && tourIds.voices]]
+  // a real map: the map tour runs once on a sample map before the person's own map (startMapTour below), side comments included,
+  // so nothing pops up later; the presenter's demo keeps the tour in parts
+  const due: [TourId, unknown][] = s.demo
+    ? [['A', s.phase === 'chat'], ['B', free], ['C3', free && tourIds.conclusion], ['C1', free && tourIds.voice], ['C2', free && tourIds.voices]]
+    : [['A', s.phase === 'chat']]
   const seen = calm ? seenTours() : []
+  // the map tour on the sample map: the person's state waits in `held` and comes back when the tour closes (with what the tour logged)
+  const held = useRef<State | null>(null)
+  const startMapTour = () => {
+    if (held.current || s.phase !== 'map') return
+    held.current = s
+    setS(tourDemoState())
+    setTimeout(() => setTour('B'), 700) // after the sample map is laid out and in view
+  }
+  const closeTour = () => {
+    setTour(null)
+    const h = held.current
+    if (!h) return
+    held.current = null
+    setS((p) => ({ ...h, acts: [...(h.acts ?? []), ...(p.acts ?? [])] }))
+  }
+  const mapTourDue = calm && !s.demo && !s.tourDemo && s.phase === 'map' && !seen.includes('B')
+  useEffect(() => {
+    if (mapTourDue) startMapTour()
+  }, [mapTourDue]) // eslint-disable-line react-hooks/exhaustive-deps
   const nextTour = calm ? (due.find(([id, ok]) => ok && !seen.includes(id) && (id === 'A' || id === 'B' || seen.includes('B')))?.[0] ?? null) : null
   useEffect(() => {
     if (!nextTour) return
@@ -532,7 +557,7 @@ export default function MapApp() {
                 ? t('Drag a card to move it · drag a dot on its edge to another card to connect · drop a card onto another to stack · select a card, then the eye shows where it came from · double-click a card to edit, the canvas to add · click a line to keep or remove it', '拖動卡片可以移動 · 從卡片邊緣的圓點拉線到另一張卡可以連起來 · 把卡片放到另一張上會疊在一起 · 選一張卡，再點眼睛可以看它從哪句話來 · 雙擊卡片可以編輯，雙擊空白處可以新增 · 點一條線可以保留或刪除')
                 : t('Talk it through with the AI first; the map appears when the story is laid out.', '先跟 AI 聊一聊，故事攤開之後，地圖就會出現。')}
             </p>
-            <button className="tm-quiet" onClick={() => (setHelp(false), setTour(s.phase === 'chat' ? 'A' : 'B'))}>
+            <button className="tm-quiet" onClick={() => (setHelp(false), s.phase === 'map' && !s.demo ? startMapTour() : setTour(s.phase === 'chat' ? 'A' : 'B'))}>
               {t('Replay the tour', '重看導覽')}
             </button>
           </div>
@@ -602,7 +627,7 @@ export default function MapApp() {
       {hist && <HistoryPanel list={readHistory()} pick={openEarlier} close={() => setHist(false)} />}
       {sharePop && consent && <SharePanel c={consent} set={keepConsent} close={() => setSharePop(false)} />}
       {!s.demo && !consent && <ConsentModal done={keepConsent} />}
-      {tour && <Tour key={tour} id={tour} steps={tourSteps(tour, consent?.name ?? '', tourIds)} close={() => setTour(null)} />}
+      {tour && <Tour key={tour} id={tour} steps={tourSteps(tour, consent?.name ?? '', tourIds)} close={closeTour} />}
       {panel && <ExplainPanel collected={collected} current={current} />}
       {toast && <div className="tm-toast">{toast}</div>}
       {import.meta.env.DEV && !s.demo && <DevPanel s={s} setS={setS} openSummary={setSummary} crisis={() => setCrisis(true)} pane={setTalk} />}
@@ -813,6 +838,8 @@ function Layout({ s, set, done }: { s: State; set: Set; done: () => void }) {
         const a = s.demo ? null : await ai<{ lines: { from: string; to: string }[]; risk?: boolean }>('arrange', { cards: plain(cards) })
         if (a?.risk) return set((p) => ({ ...p, phase: 'chat', risk: true }))
         lines = a?.lines ?? (useScript ? demoLines(cards) : stubArrange(cards))
+        const guess = s.demo ? null : closeGuess(cards, lines) // no line back from the AI: the program guesses one, still hidden until the person closes the circle
+        if (guess) lines = [...lines, guess]
       }
       const laid = lay(cards, lines, { w: innerWidth, h: innerHeight })
       const arrangeLog: Log[] = lines ? [{ t: 'arrange', at: Date.now(), groups: [], lines: laid.edges.map((l) => ({ id: l.id, from: l.from, to: l.to, label: '' })) }] : []
@@ -2302,7 +2329,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
     body = (
       <>
         <p>{sayCircle(back!)}</p>
-        <p>{t("If you wanted this circle to stop, where would you start?", "如果想讓這個循環停下來，你會從哪裡開始？")}</p>
+        <p>{t("If you were to break this circle in one place, where would you start?", "如果要從一個地方打破這個循環，你會想從哪裡開始？")}</p>
         <span className="tm-actions tm-options">
           {plan.options.map((o) => (
             <button key={o.edge + o.kind} onClick={() => breakAt(o.edge, o.kind)}>
@@ -2676,7 +2703,7 @@ function Referral({ close }: { close: () => void }) {
   return (
     <div className="tm-referral" role="alert">
       <p>
-        <b>{t("It sounds like things are really heavy right now.", "聽起來你現在真的很沉重。")}</b> {t("You don’t have to carry this alone. Please reach out to someone now:", "你不必一個人扛著。請現在就聯絡某個人：")}
+        <b>{t("It sounds like things are really heavy right now.", "你現在一定很不好受。")}</b> {t("You don’t have to carry this alone. Please reach out to someone now:", "你不必一個人扛著。請現在就聯絡某個人：")}
       </p>
       <ul>
         <li>{t("Germany · TelefonSeelsorge: 0800 111 0 111 or 0800 111 0 222 (free, 24/7)", "德國 · TelefonSeelsorge：0800 111 0 111 或 0800 111 0 222（免費，24 小時）")}</li>

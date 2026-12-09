@@ -257,3 +257,24 @@ function withSide(st: State): State {
   const card = { ...keepCard(draftCard(c, { persona: DEMO_SIDE_PERSONA, on: on.id, fact: fact.id }, at)), t: 0 }
   return { ...st, cards: [...st.cards, card], edges: [...st.edges, { id: `side-${card.id}`, from: on.id, to: card.id }] }
 }
+
+// The map tour runs on this sample map, before the person's own map (Tyler 2026-12-09): the finished demo story plus three side comments,
+// one still a draft (Keep / Discard / Challenge) and two kept (two voices can talk it over), so every part of the tour has something to light.
+export function tourDemoState(size = { w: innerWidth, h: innerHeight }): State {
+  const st = demoState('summary', size)
+  const base: State = { ...st, ended: false, walk: undefined, tourDemo: true, cards: st.cards.filter((c) => !c.side), edges: st.edges.filter((e) => !e.id.startsWith('side-')) }
+  const on = base.cards.find((c) => c.kind === 'B')
+  const fact = base.cards.find((c) => c.kind === 'A')
+  if (!on || !fact) return base
+  const top = Math.min(...base.cards.map((c) => c.y))
+  const voices: [Persona, boolean][] = [['rogers', true], ['beck', false], ['ellis', false]]
+  let x = on.x
+  const side = voices.map(([persona, draft]) => {
+    const c = DEMO_COMMENTS[persona]
+    const { w, h } = cardSize(c.text, c.kind, LOOK, true)
+    const card = draftCard(c, { persona, on: on.id, fact: fact.id }, { x, y: top - h - 170 })
+    x += w + 40
+    return draft ? card : keepCard(card)
+  })
+  return { ...base, cards: [...base.cards, ...side], edges: [...base.edges, ...side.map((c) => ({ id: `side-${c.id}`, from: on.id, to: c.id }))] }
+}

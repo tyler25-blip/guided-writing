@@ -141,7 +141,7 @@ export type Hint = 0 | 1 | 2
 export const askWhere = (tail: C) => t(`After “${tail.text}”, where does it take you?`, `「${tail.text}」之後，它把你帶到哪裡？`)
 export const askClose = (from: C, to: C) => t(`For some people, “${from.text}” makes “${to.text}” feel even truer. Is it like that for you?`, `有些人會因為「${from.text}」，更覺得「${to.text}」是真的。你也是這樣嗎？`)
 // what the box says once the circle is closed (no question: they just made the line themselves)
-export const sayCircle = (back: C) => t(`From “${back.text}” it went round, and came back to where it started.`, `從「${back.text}」繞了一圈，又回到起點。`)
+export const sayCircle = (back: C) => t(`Do you see your circle? From “${back.text}” it goes round and comes back here.`, `你有看到你的思維循環了嗎？從「${back.text}」出發，繞了一圈又回到這裡。`)
 // they tapped a card they had added beside another: the open line now starts from that card, and where it leads on is theirs to say too
 export const askVia = (via: C, after: C) => t(`For some people, “${via.text}” leads on to “${after.text}” too. Is it like that for you?`, `有些人的「${via.text}」也會接著帶到「${after.text}」。你也是這樣嗎？`)
 // level 1: the guess and where it all started (and the card after that, if those are the same one); never the card they are on
@@ -195,3 +195,36 @@ export function walkWhy(p: Plan, step: number, cards: C[], hint: Hint = 0): Why 
 // after breaking the circle: the kind not chosen yet, and the question on it
 export const otherKind = (pick?: 'DE' | 'NEXT') => (pick === 'DE' ? 'NEXT' : pick === 'NEXT' ? 'DE' : undefined)
 export const askOther = (k: 'DE' | 'NEXT', c: C) => (k === 'NEXT' ? t(`And one small step: “${c.text}”`, `還有一小步：「${c.text}」`) : t(`The other way you found: “${c.text}”`, `你找到的另一種看法：「${c.text}」`))
+
+// The AI's lines may run A → B → … → C and stop, with no line back (Tyler 2026-12-09: then the map showed no circle and no way out).
+// When there is no circle at all, add the program's guess for the closing line: from the end of the longest A → B / C chain back to
+// that chain's first thought. Like the AI's own closing line it stays hidden; the person still closes the circle themselves.
+type Line = { from: string; to: string }
+export function closeGuess(cards: Pick<C, 'id' | 'kind'>[], lines: Line[]): Line | null {
+  const kind = new Map(cards.map((c) => [c.id, c.kind]))
+  const next = (id: string) => lines.filter((l) => l.from === id && (kind.get(l.to) === 'B' || kind.get(l.to) === 'C')).map((l) => l.to)
+  const hasCycle = (() => {
+    const state = new Map<string, number>() // 1 = on the current path, 2 = done
+    const visit = (id: string): boolean => {
+      if (state.get(id) === 1) return true
+      if (state.get(id) === 2) return false
+      state.set(id, 1)
+      const hit = lines.filter((l) => l.from === id).some((l) => visit(l.to))
+      state.set(id, 2)
+      return hit
+    }
+    return cards.some((c) => visit(c.id))
+  })()
+  if (hasCycle) return null
+  let best: string[] = []
+  const walkFrom = (path: string[]) => {
+    const more = next(path.at(-1)!).filter((id) => !path.includes(id))
+    if (!more.length) return void (path.length > best.length && (best = path))
+    for (const m of more) walkFrom([...path, m])
+  }
+  for (const c of cards) if (c.kind === 'A') walkFrom([c.id])
+  const first = best.find((id) => kind.get(id) === 'B')
+  const tail = best.at(-1)
+  if (!first || !tail || tail === first) return null
+  return { from: tail, to: first }
+}
