@@ -51,10 +51,10 @@ export function tourSteps(id: TourId, name: string, ids: { voice?: string; voice
       { at: q('[data-tour="summary"]'), text: t("Tonight's summary is here whenever you want to see it again. You can keep working on the map.", '想再看今晚的總結，隨時按這裡。地圖還可以繼續整理。') },
     ]
   if (id === 'C1')
-    return [{ at: cardEl(ids.voice), text: t('Keep it if it helps, discard it if not. Click “Challenge”, then an empty spot, to write your own view: the voice replies with one point it agrees with and one it sees differently.', '喜歡就按「留下」，不需要就「丟棄」。按「辯論」再點空白處，可以寫下你的看法，角色會回你一點同意、一點不同。') }]
+    return [{ at: cardEl(ids.voice), text: t('Keep it if it helps, discard it if not. To talk back, click “Challenge”, then an empty spot, and write what you think: the voice replies with one point it agrees with and one it sees differently.', '喜歡就按「留下」，不需要就「丟棄」。想和他對話，按「辯論」再點空白處，寫下你的想法，他會回你一點同意、一點不同。') }]
   if (id === 'C2') {
     const [a, b] = ids.voices ?? []
-    return [{ at: () => [...cardEl(a)(), ...cardEl(b)()], text: t('Click “Challenge” on one voice’s card, then click the other: the two talk it over about your thought.', '按一張留言卡的「辯論」，再點另一張留言卡，兩位角色會針對你的念頭討論一次。') }]
+    return [{ at: () => [...cardEl(a)(), ...cardEl(b)()], text: t('Click “Challenge” on one voice’s card, then click the other: the two talk it over about your thought. Or click an empty spot instead, and write back to that voice yourself.', '按一張留言卡的「辯論」，再點另一張留言卡，兩位角色會針對你的念頭討論一次。也可以改點空白處，寫下你的想法，直接和那位角色對話。') }]
   }
   return [{ at: cardEl(ids.conclusion), text: t('Click the points you want to keep, then “Keep”. If you pick none, all of them stay.', '點選你想留下的那幾點，再按「留下」。沒選的話，全部留下。') }]
 }
