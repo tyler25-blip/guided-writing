@@ -114,3 +114,22 @@
   - 第 1 輪：22/23 通過，但「同意」那一點以英文 "You see that" 開頭，辯論中稱呼對方為「他們」。
   - 修正 `ZH_NOTE` 後，第 2 輪：22/23 通過。剩下的一次是 Berg 多問了一個問題，仍照常顯示。
 - **未翻譯**：研究者 AI 報告頁（`/v3/report`）、開發面板、舊的 4 位角色 voice prompt。
+
+## 角色流派（2026-12-09，Nicole 要求在角色卡上補上流派）
+
+選角色的卡片上，名字下方會用一行小字標出流派（`src/v3/side.ts` 的 `SCHOOL`）。好朋友、哲學家、貓、小孩和自訂角色不出現在這組卡片中，所以沒有流派。
+
+| 角色 | 中文 | English |
+|---|---|---|
+| 阿德勒 | 個體心理學 | Individual psychology |
+| 齊克果 | 存在主義 | Existentialism |
+| 塞內卡 | 斯多葛學派 | Stoicism |
+| 柏格 | 焦點解決短期治療 | Solution-focused therapy |
+| 弗蘭克 | 意義治療 | Logotherapy |
+| 羅傑斯 | 個人中心治療 | Person-centred therapy |
+| 貝克 | 認知治療 | Cognitive therapy |
+| 艾里斯 | 理情行為治療 | Rational emotive therapy |
+| 蒙田 | 文藝復興懷疑論 | Renaissance scepticism |
+| 莊子 | 道家 | Daoism |
+| 卡繆 | 荒謬主義 | Absurdism |
+| 溫尼考特 | 客體關係理論 | Object relations |
