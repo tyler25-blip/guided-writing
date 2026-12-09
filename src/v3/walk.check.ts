@@ -1,6 +1,6 @@
 // node src/map/walk.check.ts
 import assert from 'node:assert/strict'
-import { ask, askOther, candidates, insertNew, rewire, sayCircle, stages, through, walkPlan, walkWhy } from './walk.ts'
+import { ask, askOther, candidates, closeGuess, insertNew, rewire, sayCircle, stages, through, walkPlan, walkWhy } from './walk.ts'
 
 type C = Parameters<typeof walkPlan>[0][number]
 type E = Parameters<typeof walkPlan>[1][number]
@@ -72,7 +72,7 @@ assert.deepEqual(p3.options.map((o) => [o.edge, o.kind]), [['n1', 'DE'], ['n2', 
 // they tap where it all started: the dinner is on the circle, but there is nothing to "do differently" about an event that happened to them
 assert.deepEqual(p2.options.map((o) => [o.edge, o.kind]), [['e1', 'DE'], ['e3', 'NEXT']])
 // the sentence about the circle starts on the circle (the dinner led into it, it is not where the circle "came back" to)
-assert.equal(sayCircle(cards[1]), 'From “they don’t like me” it went round, and came back to where it started.')
+assert.equal(sayCircle(cards[1]), 'Do you see your circle? From “they don’t like me” it goes round and comes back here.')
 // the circle through a card they added beside the thought: both lines are theirs (no line is added for them)
 const cards4 = [...cards, { id: 's1', text: 'I’m the extra one', kind: 'B' as const }]
 const edges4 = [...edges, { id: 'e9', from: 'a1', to: 's1' }]
@@ -122,3 +122,16 @@ assert.equal(stages(sp).close, 11)
 // a card added beside one during the walk does not change the walk's steps
 assert.deepEqual(walkPlan([...story, { id: 'side', text: 'He didn’t say about what', kind: 'A', beside: 'talk' } as SC], sl).path, sp.path)
 console.log('walk ok')
+
+// no circle in the AI's lines: the program guesses the closing line, from the end of the longest chain back to its first thought
+{
+  const k = [
+    { id: 'a1', kind: 'A' as const }, { id: 'a2', kind: 'A' as const }, { id: 'b0', kind: 'B' as const },
+    { id: 'b1', kind: 'B' as const }, { id: 'b2', kind: 'B' as const }, { id: 'c1', kind: 'C' as const }, { id: 'n1', kind: 'NEXT' as const },
+  ]
+  const l = [{ from: 'a1', to: 'b0' }, { from: 'a2', to: 'b1' }, { from: 'b1', to: 'b2' }, { from: 'b2', to: 'c1' }, { from: 'a2', to: 'n1' }]
+  assert.deepEqual(closeGuess(k, l), { from: 'c1', to: 'b1' })
+  assert.equal(closeGuess(k, [...l, { from: 'c1', to: 'b1' }]), null) // already a circle
+  assert.equal(closeGuess(k, [{ from: 'a1', to: 'b0' }]), null) // a single thought: nothing to close
+}
+console.log('closeGuess checks pass')

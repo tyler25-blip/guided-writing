@@ -13,7 +13,7 @@ import { DevPanel } from './dev.tsx'
 import { loops } from './graph.ts'
 import { afterNaming, demoBreak, demoChallenge, demoComment, demoDebate, DEMO_CUSTOM, DEMO_OUTCOME, demoNewKind, demoSide, demoState, demoLines, demoMade, demoNotes, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
 import { ExplainPanel } from './ExplainPanel.tsx'
-import { ask, askClose, askOther, askVia, askWhere, candidates, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
+import { ask, askClose, askOther, askVia, askWhere, candidates, closeGuess, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
 import { arrange, lay, makeCards } from './build.ts'
 const laySpine = arrange // MapApp has its own `arrange` (the loose cards)
 import { sizeOf } from './size.ts'
@@ -813,6 +813,8 @@ function Layout({ s, set, done }: { s: State; set: Set; done: () => void }) {
         const a = s.demo ? null : await ai<{ lines: { from: string; to: string }[]; risk?: boolean }>('arrange', { cards: plain(cards) })
         if (a?.risk) return set((p) => ({ ...p, phase: 'chat', risk: true }))
         lines = a?.lines ?? (useScript ? demoLines(cards) : stubArrange(cards))
+        const guess = s.demo ? null : closeGuess(cards, lines) // no line back from the AI: the program guesses one, still hidden until the person closes the circle
+        if (guess) lines = [...lines, guess]
       }
       const laid = lay(cards, lines, { w: innerWidth, h: innerHeight })
       const arrangeLog: Log[] = lines ? [{ t: 'arrange', at: Date.now(), groups: [], lines: laid.edges.map((l) => ({ id: l.id, from: l.from, to: l.to, label: '' })) }] : []
@@ -2299,7 +2301,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
     body = (
       <>
         <p>{sayCircle(back!)}</p>
-        <p>{t("If you wanted this circle to stop, where would you start?", "如果想讓這個循環停下來，你會從哪裡開始？")}</p>
+        <p>{t("If you were to break this circle in one place, where would you start?", "如果要從一個地方打破這個循環，你會想從哪裡開始？")}</p>
         <span className="tm-actions tm-options">
           {plan.options.map((o) => (
             <button key={o.edge + o.kind} onClick={() => breakAt(o.edge, o.kind)}>
@@ -2673,7 +2675,7 @@ function Referral({ close }: { close: () => void }) {
   return (
     <div className="tm-referral" role="alert">
       <p>
-        <b>{t("It sounds like things are really heavy right now.", "聽起來你現在真的很沉重。")}</b> {t("You don’t have to carry this alone. Please reach out to someone now:", "你不必一個人扛著。請現在就聯絡某個人：")}
+        <b>{t("It sounds like things are really heavy right now.", "你現在一定很不好受。")}</b> {t("You don’t have to carry this alone. Please reach out to someone now:", "你不必一個人扛著。請現在就聯絡某個人：")}
       </p>
       <ul>
         <li>{t("Germany · TelefonSeelsorge: 0800 111 0 111 or 0800 111 0 222 (free, 24/7)", "德國 · TelefonSeelsorge：0800 111 0 111 或 0800 111 0 222（免費，24 小時）")}</li>

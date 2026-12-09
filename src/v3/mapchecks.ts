@@ -16,6 +16,9 @@ const questions = (s: string) => (s.match(/[?？]/g) ?? []).length
 // "It's common / normal / many people…": fine once, a tic after that (the reviewers all noticed it).
 const COMMON_EN = /\b(common|normal|many people|lots of people|a lot of people|most people|very human|not alone)\b/i
 const COMMON_ZH = /(很常見|很正常|很多人|大部分的人|大多數人|多數人|並不孤單|不是只有你|人之常情)/
+// translated-sounding Chinese (Tyler 2026-12-09: the chat felt formulaic): a stock opener, or a phrase no one says out loud
+const STOCK_ZH = /^(聽起來|我聽到|我聽見|我能理解|我可以理解|我理解你)|這讓你感覺如何|你對此有(什麼|何)感受|這對你來說意味著什麼/
+export const stockZh = (s: string) => s.trim().match(STOCK_ZH)?.[0]
 const COMMON = { test: (s: string) => COMMON_EN.test(s) || COMMON_ZH.test(s) }
 const hitCommon = (s: string) => hit(COMMON_EN, s) ?? hit(COMMON_ZH, s)
 export const saysCommon = (s: string) => COMMON.test(s)
@@ -31,6 +34,8 @@ export function problems(text: string, o: { maxWords?: number; maxQ?: number; no
   }
   // a Chinese answer with English words in it ("You see that 你…"): the AI slipped back into the prompt's language
   if (/\p{Script=Han}/u.test(text) && /\b[A-Za-z]+ [A-Za-z]+\b/.test(text)) out.push(`mixes English into a Chinese answer: “${text.match(/\b[A-Za-z]+ [A-Za-z]+\b/)![0]}”`)
+  const stock = stockZh(text)
+  if (stock) out.push(`sounds translated or stock: “${stock}”; say it the way a Taiwanese friend would`)
   if (o.maxWords && w > o.maxWords) out.push(`${w} words (max ${o.maxWords})`)
   if (o.maxQ !== undefined && questions(text) > o.maxQ) out.push(`${questions(text)} questions (max ${o.maxQ})`)
   return out
