@@ -91,6 +91,7 @@ export function demoNotes(i: number, names?: string[]): Notes {
   const upto = CARDS.filter((c) => c.step <= i)
   return {
     have: Object.fromEntries(['A', 'B', 'C', 'DE'].map((k) => [k, upto.some((c) => c.kind === k)])),
+    events: upto.filter((c) => c.kind === 'A').length,
     named: !!names || i > SCRIPT.findIndex((x) => x.options),
     deAsked: DE_ASKED[i] ?? 0,
     core: t.core,

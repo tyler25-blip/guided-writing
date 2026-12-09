@@ -4,7 +4,7 @@ import { mapRoute } from './brain.ts'
 
 // a fake client that always answers with the same JSON
 const fake = (out: unknown) => ({ messages: { create: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(out) }] }) } }) as never
-const full = { have: { A: true, B: true, C: true, DE: true }, named: true, deAsked: 1, core: 'c', stuck: 'other', help: 'h', ready: true, heard: [], asked_because: 'all in' }
+const full = { have: { A: true, B: true, C: true, DE: true }, events: 3, named: true, deAsked: 1, core: 'c', stuck: 'other', help: 'h', ready: true, heard: [], asked_because: 'all in' }
 const reply = (notes: typeof full) => ({ notes, reply: 'That sounds heavy to carry. Shall we spread it out?'.replace('?', '.'), options: [], propose: true, risk: false })
 const chat = (n: number) => Array.from({ length: n }, (_, i) => [{ role: 'you', text: `line ${i} about my week` }, { role: 'ai', text: `reply ${i} here` }]).flat().slice(0, -1)
 
@@ -16,6 +16,8 @@ assert.ok(r4.reply)
 assert.equal(((await mapRoute(fake(reply(full)), 'm', 'reply', { msgs: chat(8) })) as { propose: boolean }).propose, true)
 // their 8th message, feeling not named yet: not offered
 assert.equal(((await mapRoute(fake(reply({ ...full, named: false })), 'm', 'reply', { msgs: chat(8) })) as { propose: boolean }).propose, false)
+// their 8th message, only two things that happened: not offered (Nicole 2026-12-09: the story line needs three)
+assert.equal(((await mapRoute(fake(reply({ ...full, events: 2 })), 'm', 'reply', { msgs: chat(8) })) as { propose: boolean }).propose, false)
 // their 12th message: offered even with material missing
 assert.equal(((await mapRoute(fake(reply({ ...full, named: false, deAsked: 0 })), 'm', 'reply', { msgs: chat(12) })) as { propose: boolean }).propose, true)
 // a reply that keeps judging still falls back (null → the page's stub)

@@ -254,6 +254,7 @@ function RoundView({ x, first }: { x: Round; first: boolean }) {
               </span>
             ))}
             <span className={n.named ? 'on' : ''}>feeling named</span>
+            <span className={(n.events ?? 0) >= 3 ? 'on' : ''}>events: {n.events ?? '?'}/3</span>
             <span className={n.deAsked ? 'on' : ''}>another-way invitations: {n.deAsked ?? 0}/3</span>
           </dd>
         </dl>
@@ -270,7 +271,7 @@ function RoundView({ x, first }: { x: Round; first: boolean }) {
 }
 
 // what they did, in order (acts.ts): how long each part took, then one line per action with the minute it happened
-const PART: Record<string, string> = { 'chat-start': 'Chat', map: 'Map walk', 'walk-end': 'Free map', ended: 'After “enough”' }
+const PART: Record<string, string> = { 'chat-start': 'Chat', map: 'Map walk', 'walk-end': 'Free map', ended: 'Map after the summary' }
 const ACT: Record<string, string> = {
   'chat-start': 'started the chat', map: 'map appeared', 'walk-end': 'guided walk finished', ended: 'pressed “That’s enough for now”',
   tour: 'tour', 'pick-voice': 'picked a voice', comment: 'side comment shown', 'comment-failed': 'side comment failed', keep: 'kept', discard: 'discarded',

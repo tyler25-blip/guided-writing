@@ -11,12 +11,13 @@ type Msg = { role: 'you' | 'ai'; text: string; declined?: boolean; naming?: bool
 // The AI's private understanding, updated every turn. Never shown in the chat.
 // have: which of A what happened / B what they tell themselves / C what they feel / DE another way to see it have appeared; named: they put a word to the feeling; deAsked: how many of the three invitations to see it another way (evidence, logic, a new belief) were made.
 // heard: what the AI picked out of their LATEST message (short quotes, tagged); asked_because: why this reply asks what it asks (or invites a word / offers the map). Both for the researcher's AI report (/v3/report).
-export type Notes = { have: Record<Kind, boolean>; named: boolean; deAsked: number; core: string; stuck: Stuck; help: string; ready: boolean; heard: { kind: Kind | 'NEXT'; text: string }[]; asked_because: string }
+export type Notes = { have: Record<Kind, boolean>; events: number; named: boolean; deAsked: number; core: string; stuck: Stuck; help: string; ready: boolean; heard: { kind: Kind | 'NEXT'; text: string }[]; asked_because: string }
 type Kind = 'A' | 'B' | 'C' | 'DE'
 type Stuck = 'unclear' | 'deciding' | 'starting' | 'replaying' | 'what-if' | 'other'
 const KINDS: Kind[] = ['A', 'B', 'C', 'DE']
 const MIN_TURNS = 8 // never offer the map before this many of their messages (Tyler, 2026-11-29: it needs 15–20 lines of chat)
 const MAX_TURNS = 12 // after this many of their messages, offer the map anyway
+const MIN_EVENTS = 3 // separate things that happened, each its own card on the story line (Nicole 2026-12-09)
 type Card = { id: string; text: string; kind?: string }
 type Edge = { id: string; from: string; to: string }
 
@@ -33,9 +34,9 @@ B5 Naming a feeling. When their latest message holds a feeling or body sensation
 B6 Another way to see it (dispute, then a new belief). Once they have named a feeling and what happened, what they tell themselves and what they feel have all appeared, you may invite them up to THREE times, one open question per reply, in this order, each only as an invitation: (1) evidence — "Is there anything about this that doesn't quite fit that thought?"; (2) logic — "When you say <their words>, what would that actually look like?"; (3) a new belief — "If a friend had this thought, what would you want them to tell themselves?". Whatever they answer is theirs. Never offer the other view yourself, never argue with their thought, and when an invitation has been answered move on to the next or stop; do not repeat one.
 B9 One small step. Once they have answered at least one B6 invitation, use your one question to invite ONE small, concrete thing they could do, in their hands, soon: "What's one small thing you could do about this, and when?" (or "…in the next day or two?"). Never suggest the step yourself and never judge it. When they give one, say it back plainly as their plan, in their words, with its when. If it is still vague ("talk to him"), you may ask once what exactly and when. Invite a second small step at most once (e.g. one for tonight, one for the day itself). At most two B6 invitations if they still need a step: the step matters more than the third invitation.
 B7 Pull back drift. If they wander to something unrelated to what's weighing on them, acknowledge it in a few words and gently bring it back.
-B8 Private notes, never mentioned: have — which of A, B, C, DE have appeared at least once; named — they put a word to the feeling; deAsked — how many of the three B6 invitations you have made so far (0–3); core — one sentence, your best guess at what they are really stuck on (not a diagnosis); stuck — unclear, deciding, starting, replaying, what-if or other; help — a short phrase for what would help next; ready.
+B8 Private notes, never mentioned: have — which of A, B, C, DE have appeared at least once; events — how many separate things that happened (A) they have told you in the whole chat so far (each a different moment or action, e.g. what someone said, what happened before it, something earlier that set the scene; the same event told twice counts once); named — they put a word to the feeling; deAsked — how many of the three B6 invitations you have made so far (0–3); core — one sentence, your best guess at what they are really stuck on (not a diagnosis); stuck — unclear, deciding, starting, replaying, what-if or other; help — a short phrase for what would help next; ready.
    heard — what you picked out of THEIR LATEST message only: each piece as {kind, text}, kind A (what happened), B (what they tell themselves), C (what they feel), DE (another way to see it) or NEXT (a small step), text a short quote in their words (under 15 words); [] if nothing new. asked_because — one plain sentence for the researcher: which missing piece your question is trying to fill and why that one now (or why you invite them to put a word to it, or why you offer the map now, naming what is in).
-   propose=true only when ALL of these hold: they have written at least ${MIN_TURNS} messages; what happened, what they tell themselves and what they feel have each appeared; they put a word to the feeling; they answered at least one B6 invitation; and they named one small step (B9). The map needs another way to see it and a step, or it only redraws the loop. Until then propose=false and keep using your one question for what is still missing. When you do propose, the page offers to spread it out as a map: your reply should lead into that naturally and must not ask a question. If a message says they chose to keep talking, go on, and propose again only after a couple more of their messages.
+   propose=true only when ALL of these hold: they have written at least ${MIN_TURNS} messages; at least ${MIN_EVENTS} separate things that happened have appeared (the map's story line needs three; when fewer, ask what happened before or around it); what happened, what they tell themselves and what they feel have each appeared; they put a word to the feeling; they answered at least one B6 invitation; and they named one small step (B9). The map needs another way to see it and a step, or it only redraws the loop. Until then propose=false and keep using your one question for what is still missing. When you do propose, the page offers to spread it out as a map: your reply should lead into that naturally and must not ask a question. If a message says they chose to keep talking, go on, and propose again only after a couple more of their messages.
 
 risk: true if anything they wrote suggests hopelessness, feeling like a burden, wanting to disappear, not wake up, die or hurt themselves — even indirectly. Otherwise false.
 ${NEVER}`
@@ -182,8 +183,8 @@ export async function mapRoute(client: Anthropic, model: string, path: string, b
       const forced = turns >= MAX_TURNS && !msgs.at(-2)?.declined
       const last = forced ? `\n\nThis is their ${turns}th message: set propose=true now even if some material is missing.` : ''
       // the program holds the line too: no map before MIN_TURNS of their messages, a named feeling and an answered invitation to see it another way
-      const early = (o: { propose: boolean; notes: Notes }) => o.propose && !forced && (turns < MIN_TURNS || !(o.notes.have.A && o.notes.have.B && o.notes.have.C && o.notes.named && o.notes.deAsked >= 1))
-      const NOTES = S({ have: S(Object.fromEntries(KINDS.map((k) => [k, { type: 'boolean' }]))), named: { type: 'boolean' }, deAsked: { type: 'integer' }, core: str, stuck: { type: 'string', enum: ['unclear', 'deciding', 'starting', 'replaying', 'what-if', 'other'] }, help: str, ready: { type: 'boolean' }, heard: { type: 'array', items: S({ kind: { type: 'string', enum: [...KINDS, 'NEXT'] }, text: str }) }, asked_because: str })
+      const early = (o: { propose: boolean; notes: Notes }) => o.propose && !forced && (turns < MIN_TURNS || (o.notes.events ?? 0) < MIN_EVENTS || !(o.notes.have.A && o.notes.have.B && o.notes.have.C && o.notes.named && o.notes.deAsked >= 1))
+      const NOTES = S({ have: S(Object.fromEntries(KINDS.map((k) => [k, { type: 'boolean' }]))), events: { type: 'integer' }, named: { type: 'boolean' }, deAsked: { type: 'integer' }, core: str, stuck: { type: 'string', enum: ['unclear', 'deciding', 'starting', 'replaying', 'what-if', 'other'] }, help: str, ready: { type: 'boolean' }, heard: { type: 'array', items: S({ kind: { type: 'string', enum: [...KINDS, 'NEXT'] }, text: str }) }, asked_because: str })
       type Reply = { reply: string; options: string[]; propose: boolean; risk: boolean; notes: Notes }
       const strict = (o: Reply) => (o.risk ? [] : [...problems(o.reply, { maxWords: 100, maxQ: o.propose || o.options.length ? 0 : 1, noCommon: used }), ...replyProblems(o, prev)])
       const got = await ask<Reply>(
@@ -192,7 +193,7 @@ export async function mapRoute(client: Anthropic, model: string, path: string, b
         CHAT,
         content + last,
         S({ notes: NOTES, reply: str, options: { type: 'array', items: str }, propose: { type: 'boolean' }, risk: { type: 'boolean' } }),
-        (o) => [...strict(o), ...(early(o) ? [`too early to offer the map (their message ${turns}; it needs at least ${MIN_TURNS}, a named feeling, an answered invitation to see it another way and a small step): set propose=false and ask your one question for what is missing`] : [])],
+        (o) => [...strict(o), ...(early(o) ? [`too early to offer the map (their message ${turns}; it needs at least ${MIN_TURNS}, at least ${MIN_EVENTS} separate things that happened, a named feeling, an answered invitation to see it another way and a small step): set propose=false and ask your one question for what is missing`] : [])],
         true,
       )
       // lenient only about the early offer: a reply that still fails any other check falls back to the stub, as before
@@ -216,7 +217,7 @@ export async function mapRoute(client: Anthropic, model: string, path: string, b
         CARDS,
         `Chat (their messages are numbered):\n\n${transcriptNumbered(msgs)}${notes}`,
         S({ you: { type: 'array', items: S({ text: str, kind: { type: 'string', enum: [...KINDS, 'NEXT'] }, from: { type: 'integer' }, at: { type: 'integer' }, why: str }) }, skipped: { type: 'array', items: S({ text: str, why: str }) } }),
-        (o) => o.you.flatMap((c) => [...(long(c.text) ? [`card too long, trim it to one thought under 24 words: "${c.text.slice(0, 60)}…"`] : []), ...bad(c).map((r) => `card "${c.text.slice(0, 60)}" ${r}`)]),
+        (o) => [...(o.you.filter((c) => c.kind === 'A').length < MIN_EVENTS ? [`only ${o.you.filter((c) => c.kind === 'A').length} what-happened (A) cards: the story line needs at least ${MIN_EVENTS}; cut each separate thing that happened in their messages into its own A card`] : []), ...o.you.flatMap((c) => [...(long(c.text) ? [`card too long, trim it to one thought under 24 words: "${c.text.slice(0, 60)}…"`] : []), ...bad(c).map((r) => `card "${c.text.slice(0, 60)}" ${r}`)])],
         true,
       )
       if (!o) return null

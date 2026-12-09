@@ -47,12 +47,14 @@ export function tourSteps(id: TourId, name: string, ids: { voice?: string; voice
       { at: q('.tm-card.is-B:not(.ghost), .tm-card.is-C:not(.ghost)'), text: t('Drag a card to move it. Drag from a dot on its edge to another card to connect them.', '拖動卡片可以移動；從邊緣的圓點拉一條線到另一張卡，可以把它們連起來。') },
       { at: q('[data-tour="invite"]'), text: t('Want another view? Invite a thinker to leave a comment beside one of your cards.', '想聽聽不同的看法時，可以請一位思想家在你的一張卡片旁留言。') },
       { at: q('[data-tour="enough"]'), text: t("When it feels like enough, click here to see tonight's summary.", '覺得夠了就按這裡，會看到今晚的總結。') },
+      // after the session ended there is no "enough" button, only Summary: one of the two is on the screen
+      { at: q('[data-tour="summary"]'), text: t("Tonight's summary is here whenever you want to see it again. You can keep working on the map.", '想再看今晚的總結，隨時按這裡。地圖還可以繼續整理。') },
     ]
   if (id === 'C1')
-    return [{ at: cardEl(ids.voice), text: t('Keep it if it helps, discard it if not. Click “Challenge”, then an empty spot, to write your own view: the voice replies with one point it agrees with and one it sees differently.', '喜歡就按「留下」，不需要就「丟棄」。按「回應」再點空白處，可以寫下你的看法，角色會回你一點同意、一點不同。') }]
+    return [{ at: cardEl(ids.voice), text: t('Keep it if it helps, discard it if not. Click “Challenge”, then an empty spot, to write your own view: the voice replies with one point it agrees with and one it sees differently.', '喜歡就按「留下」，不需要就「丟棄」。按「辯論」再點空白處，可以寫下你的看法，角色會回你一點同意、一點不同。') }]
   if (id === 'C2') {
     const [a, b] = ids.voices ?? []
-    return [{ at: () => [...cardEl(a)(), ...cardEl(b)()], text: t('Click “Challenge” on one voice’s card, then click the other: the two talk it over about your thought.', '按一張留言卡的「回應」，再點另一張留言卡，兩位角色會針對你的念頭討論一次。') }]
+    return [{ at: () => [...cardEl(a)(), ...cardEl(b)()], text: t('Click “Challenge” on one voice’s card, then click the other: the two talk it over about your thought.', '按一張留言卡的「辯論」，再點另一張留言卡，兩位角色會針對你的念頭討論一次。') }]
   }
   return [{ at: cardEl(ids.conclusion), text: t('Click the points you want to keep, then “Keep”. If you pick none, all of them stay.', '點選你想留下的那幾點，再按「留下」。沒選的話，全部留下。') }]
 }
