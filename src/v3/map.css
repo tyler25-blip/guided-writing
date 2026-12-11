@@ -118,6 +118,7 @@
 .tm-keypanel { position: fixed; left: 50%; top: 90px; transform: translateX(-50%); width: min(460px, 92vw); box-sizing: border-box; border-radius: 14px; padding: 18px 20px; z-index: 11; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--sh-lg); }
 .tm-keypanel p { margin: 0; }
 .tm-keynotes { margin: 0; padding-left: 1.1em; color: var(--mid); font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.tm-keyhint { margin: -4px 0 0; color: var(--mid); font-size: 13px; }
 .tm-kindmenu { position: absolute; z-index: 6; left: 0; top: calc(100% + 4px); display: flex; flex-direction: column; gap: 4px; border-radius: 12px; padding: 6px; box-shadow: var(--sh-md); }
 .tm-linepop { position: absolute; z-index: 5; transform: translate(-50%, 10px); display: flex; gap: 4px; border-radius: 999px; padding: 3px; box-shadow: var(--sh-md); }
 .tm-gap { position: absolute; z-index: 2; font-size: 12px; color: var(--mid); display: flex; gap: 6px; align-items: center; white-space: nowrap; border-radius: 999px; padding: 2px 4px 2px 10px; pointer-events: auto; box-shadow: var(--sh-md); }

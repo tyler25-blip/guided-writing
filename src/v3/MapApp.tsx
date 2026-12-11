@@ -133,15 +133,19 @@ function CalButton({ card }: { card: Card }) {
   )
 }
 
+// Enter that commits, not Enter that picks a character in a Chinese/Japanese input method (Hua 2026-12-11: her
+// challenge was sent half-typed). Safari reports the picking Enter as keyCode 229 with isComposing false.
+const enterKey = (e: React.KeyboardEvent) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229
+
 // --- stubs: used when the AI is unavailable ---------------------------------------------------
 // the AI's invitations to see it another way, in order: evidence, logic, a new belief (up to three; the person says every answer themselves)
-const INVITE = /doesn.t quite fit|actually look like|want them to tell themselves|不太吻合|實際上會是什麼樣子|對自己說什麼/
+const INVITE = /doesn.t quite fit|actually look like|want them to tell themselves|不太吻合|不一定對|實際上會是什麼樣子|對自己說什麼/
 const stubReply = (msgs: Msg[]): Msg => {
   const mine = msgs.filter((m) => m.role === 'you' && !m.naming)
   const kinds = new Set(mine.flatMap((m) => m.text.split(/(?<=[.!?])\s+|(?<=[。！？])/).map(guessKind)))
   const offered = msgs.filter((m) => m.options?.length).length
   const asked = msgs.filter((m) => m.role === 'ai' && INVITE.test(m.text)).length
-  if (msgs.at(-1)?.naming) return { role: 'ai', text: t("Thank you for putting a word to it. Is there anything about this that doesn’t quite fit that thought?", "謝謝你幫這個感受找到名字。這件事裡，有沒有什麼和那個念頭對不上的地方？") }
+  if (msgs.at(-1)?.naming) return { role: 'ai', text: t("Thank you for putting a word to it. Is there anything about this that doesn’t quite fit that thought?", "謝謝你幫這個感受找到名字。我們來檢查一下那個念頭是不是全部的事實：在你平常的生活裡，有沒有一些事情，讓你覺得它不一定對？") }
   // a feeling in the latest message that has no name yet → two different words to choose from
   if (feels(mine.at(-1)?.text ?? '') && offered < 2) return { role: 'ai', text: t("That sounds like the feeling underneath all this. If you put a word to it, which is closer?", "這聽起來是藏在這一切底下的感受。如果要說出來，哪個詞比較接近？"), options: offered ? [t('afraid', '害怕'), t('ashamed', '羞愧')] : [t('dread', '恐懼'), t('overwhelmed', '招架不住')] }
   const lastAi = msgs.findLast((m) => m.role === 'ai')?.text ?? ''
@@ -742,7 +746,7 @@ function Chat({ s, set, risky, onRisk, say, ro, focus, notice }: { s: State; set
               placeholder={t("Type…", "輸入…")}
               rows={2}
               onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), send())}
+              onKeyDown={(e) => enterKey(e) && (e.preventDefault(), send())}
             />
             <div className="tm-inrow">
               <button className="tm-mic" aria-label={t("Voice input", "語音輸入")} onClick={() => say(t('Voice input is coming soon', '語音輸入即將推出'))}>
@@ -805,7 +809,7 @@ function NamingChips({ options, confirm }: { options: string[]; confirm: (w: str
       </div>
       {open && (
         <span className="tm-ownrow">
-          <input id="tm-own-word" autoFocus value={v} maxLength={30} placeholder={t("your word", "你的詞")} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addOwn()} />
+          <input id="tm-own-word" autoFocus value={v} maxLength={30} placeholder={t("your word", "你的詞")} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => enterKey(e) && addOwn()} />
           <button onClick={addOwn} disabled={!v.trim()}>
             {t("Add", "新增")}
           </button>
@@ -1734,19 +1738,26 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
                 onBlur={(e) => {
                   const t = e.target.value.trim()
                   const bad = risky(t, 'card')
-                  const voice = chalCard.current.get(c.id)
+                  const fresh = chalCard.current.get(c.id)
                   chalCard.current.delete(c.id)
+                  // a view the voice already answered, now reworded (Hua 2026-12-11: her changes got no new answer):
+                  // the old conclusion goes and the voice answers the new words
+                  const old = !fresh && t && t !== c.text ? s.cards.filter((x) => x.side?.synth?.with === 'you' && x.side.on === c.id).map((x) => x.id) : []
+                  const voice = fresh ?? (old.length ? s.edges.find((e) => e.to === c.id && find(e.from)?.side && !find(e.from)?.side?.synth)?.from : undefined)
                   if (t) {
-                    if (voice) act('my-view')
+                    if (fresh) act('my-view')
                     else if (added.current.has(c.id)) act('new-card')
                     else if (t !== c.text) act('edit')
                     edit(c.id, (x) => ({ ...x, text: t }))
                     if (added.current.delete(c.id)) void sort(c.id, t, !voice)
-                    if (voice && !bad) void runChallenge(voice, c.id, t)
+                    if (voice && !bad) {
+                      if (old.length) set((st) => ({ ...st, cards: st.cards.filter((x) => !old.includes(x.id)), edges: st.edges.filter((e) => !old.includes(e.from) && !old.includes(e.to)) }))
+                      void runChallenge(voice, c.id, t)
+                    }
                   } else remove(c.id) // an empty new card disappears
                   setEditCard(null)
                 }}
-                onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), e.currentTarget.blur())}
+                onKeyDown={(e) => enterKey(e) && (e.preventDefault(), e.currentTarget.blur())}
               />
             ) : c.side && pointsOf(c.side) ? (
               <Points m={c.side} picked={c.side.draft && !ro ? (picks[c.id] ?? []) : undefined} onPick={(i) => togglePick(c.id, i)} />
@@ -2137,7 +2148,7 @@ function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State
         <p className="tm-tip">{t("Who would you like to hear from? It still comments kindly, and never gives orders.", "想聽聽誰的看法？它仍會溫和地留言，絕不下指令。")}</p>
         <label className="tm3-field">
           <span className="tm-tip">{t("Name", "名字")}</span>
-          <input value={c.name} maxLength={MAX_NAME} placeholder={t("e.g. My grandma", "例如：我奶奶")} autoFocus onChange={(e) => edit('name', e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} />
+          <input value={c.name} maxLength={MAX_NAME} placeholder={t("e.g. My grandma", "例如：我奶奶")} autoFocus onChange={(e) => edit('name', e.target.value)} onKeyDown={(e) => enterKey(e) && go()} />
         </label>
         <label className="tm3-field">
           <span className="tm-tip">{t("What they are like (optional)", "這個人是什麼樣子（選填）")}</span>
@@ -2241,7 +2252,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
     body = (
       <>
         <p>{t("What else was there, beside this? Put it in your own words.", "在這旁邊，還有什麼？用你自己的話寫下來。")}</p>
-        <textarea autoFocus defaultValue={pre} rows={2} id="tm-side" onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), save(e.currentTarget.value))} />
+        <textarea autoFocus defaultValue={pre} rows={2} id="tm-side" onKeyDown={(e) => enterKey(e) && (e.preventDefault(), save(e.currentTarget.value))} />
         <span className="tm-actions">
           <button className="solid" onClick={() => save((document.getElementById('tm-side') as HTMLTextAreaElement).value)}>
             {t("Add it", "加上去")}
@@ -2258,7 +2269,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
     body = (
       <>
         <p>{t("How would you put it, in your own words?", "用你自己的話，你會怎麼說？")}</p>
-        <textarea autoFocus defaultValue={c.text} rows={2} id="tm-fix" onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), save(e.currentTarget.value))} />
+        <textarea autoFocus defaultValue={c.text} rows={2} id="tm-fix" onKeyDown={(e) => enterKey(e) && (e.preventDefault(), save(e.currentTarget.value))} />
         <span className="tm-actions">
           <button className="solid" onClick={() => save((document.getElementById('tm-fix') as HTMLTextAreaElement).value)}>
             {t("That’s it", "確定")}
@@ -2287,7 +2298,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
     body = (
       <>
         <p>{t("Where does it take you? Put it in your own words.", "它把你帶到哪裡？用你自己的話寫下來。")}</p>
-        <textarea autoFocus defaultValue={s.demo && !s.cards.some((c) => norm(c.text) === norm(DEMO_NEW.text)) ? DEMO_NEW.text : ''} rows={2} id="tm-new" onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), save(e.currentTarget.value))} />
+        <textarea autoFocus defaultValue={s.demo && !s.cards.some((c) => norm(c.text) === norm(DEMO_NEW.text)) ? DEMO_NEW.text : ''} rows={2} id="tm-new" onKeyDown={(e) => enterKey(e) && (e.preventDefault(), save(e.currentTarget.value))} />
         <span className="tm-actions">
           <button className="solid" onClick={() => save((document.getElementById('tm-new') as HTMLTextAreaElement).value)}>
             {t("Add it", "加上去")}
@@ -2402,7 +2413,7 @@ function NameIt({ options, save }: { options: string[]; save: (w: string[]) => v
         ))}
       </span>
       <span className="tm-ownrow">
-        <input id="tm-nameit-word" value={v} maxLength={30} placeholder={t("my own word", "我自己的詞")} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addOwn()} />
+        <input id="tm-nameit-word" value={v} maxLength={30} placeholder={t("my own word", "我自己的詞")} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => enterKey(e) && addOwn()} />
         <button onClick={addOwn} disabled={!v.trim()}>
           {t("Add", "新增")}
         </button>
@@ -2440,6 +2451,10 @@ function Guide({ at, add, cancel }: { at: { x: number; y: number }; add: (fit: s
   )
 }
 
+// a pasted key, without what tends to come with it (Hua 2026-12-11: she pasted the quotes too and it would not save):
+// a NAME= or name: in front, quotes or brackets around it, spaces
+const cleanKey = (v: string) => v.trim().replace(/^[\w\s-]*[:=]\s*/, '').replace(/^[\s"'`“”‘’「」『』()（）[\]{}<>]+|[\s"'`“”‘’「」『』()（）[\]{}<>,;，；]+$/g, '')
+
 // The person's own Anthropic key: kept in this browser only, sent only to Anthropic.
 function KeyPanel({ close }: { close: () => void }) {
   const [v, setV] = useState('')
@@ -2456,6 +2471,7 @@ function KeyPanel({ close }: { close: () => void }) {
           <span>{t("Anthropic API key", "Anthropic API 金鑰")}</span>
           <input id="tm-key" type="password" autoComplete="off" spellCheck={false} placeholder="sk-ant-…" value={v} onChange={(e) => setV(e.target.value)} />
         </label>
+        <p className="tm-keyhint">{t("Paste only the key itself, starting with sk-ant-. No quotes or brackets around it, and nothing before it such as KEY= or a colon.", "只貼金鑰本身，從 sk-ant- 開頭。前後不需要引號或括號，前面也不要有 KEY= 或冒號。")}</p>
         <ul className="tm-keynotes">
           <li>{t("The key stays in this browser and is sent only to Anthropic. Your conversation goes straight from here to Anthropic too; this site has no server.", "金鑰只存在這個瀏覽器，只會傳給 Anthropic。你的對話也是直接從這裡傳給 Anthropic；這個網站沒有伺服器。")}</li>
           <li>{t("Use a key with a monthly spending limit. On a shared computer, press “Forget my key” when you are done.", "請使用設有每月消費上限的金鑰。在共用電腦上，用完請按「刪除我的金鑰」。")}</li>
@@ -2465,7 +2481,7 @@ function KeyPanel({ close }: { close: () => void }) {
           {t("Open the AI report ↗", "開啟 AI 報告 ↗")} <small>{t("(for researchers: what the AI heard and why it asked, round by round)", "（給研究者：AI 每一輪聽到了什麼、為什麼這樣問）")}</small>
         </a>
         <span className="tm-actions">
-          <button className="solid" disabled={!v.trim().startsWith('sk-')} onClick={() => (setKey(v.trim()), setHas(true), setV(''), close())}>
+          <button className="solid" disabled={!cleanKey(v).startsWith('sk-')} onClick={() => (setKey(cleanKey(v)), setHas(true), setV(''), close())}>
             {t("Save key", "儲存金鑰")}
           </button>
           {has && <button onClick={() => (setKey(''), setHas(false))}>{t("Forget my key", "刪除我的金鑰")}</button>}
