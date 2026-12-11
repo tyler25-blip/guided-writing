@@ -49,7 +49,7 @@ export function tourSteps(id: TourId, name: string, ids: { voice?: string; voice
       // the side comments, on the sample map's three comment cards (a real map has none yet when the tour runs)
       { at: cardEl(ids.voice), text: t('A comment arrives as a draft. Keep it if it helps, discard it if not.', '留言會先以草稿出現。有幫助就按「留下」，不需要就「丟棄」。') },
       { at: cardEl(ids.voice), text: t('To talk back, click “Challenge”, then an empty spot, and write what you think: the voice replies with one point it agrees with and one it sees differently.', '想回應他，按「辯論」再點空白處，寫下你的想法，他會回你一點同意、一點不同。') },
-      { at: () => [...cardEl(ids.voices?.[0])(), ...cardEl(ids.voices?.[1])()], text: t('Or click “Challenge” on one comment, then on another: the two voices talk it over and leave a conclusion. Click the points you want to keep, then “Keep”.', '也可以按一張留言的「辯論」，再點另一張，兩位會討論一次並留下結論。點選想留下的論點，再按「留下」。') },
+      { at: () => [...cardEl(ids.voices?.[0])(), ...cardEl(ids.voices?.[1])()], text: t('Or click “Challenge” on one comment, then on another comment on the same thought: the two voices talk it over and leave a conclusion. Click the points you want to keep, then “Keep”.', '也可以按一張留言的「辯論」，再點同一個念頭上的另一張留言，兩位會討論一次並留下結論。點選想留下的論點，再按「留下」。') },
       { at: q('[data-tour="enough"]'), text: t("When it feels like enough, click here to see tonight's summary.", '覺得夠了就按這裡，會看到今晚的總結。') },
       // after the session ended there is no "enough" button, only Summary: one of the two is on the screen
       { at: q('[data-tour="summary"]'), text: t("Tonight's summary is here whenever you want to see it again. You can keep working on the map.", '想再看今晚的總結，隨時按這裡。地圖還可以繼續整理。') },

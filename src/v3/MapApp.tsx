@@ -133,15 +133,19 @@ function CalButton({ card }: { card: Card }) {
   )
 }
 
+// Enter that commits, not Enter that picks a character in a Chinese/Japanese input method (Hua 2026-12-11: her
+// challenge was sent half-typed). Safari reports the picking Enter as keyCode 229 with isComposing false.
+const enterKey = (e: React.KeyboardEvent) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229
+
 // --- stubs: used when the AI is unavailable ---------------------------------------------------
 // the AI's invitations to see it another way, in order: evidence, logic, a new belief (up to three; the person says every answer themselves)
-const INVITE = /doesn.t quite fit|actually look like|want them to tell themselves|不太吻合|實際上會是什麼樣子|對自己說什麼/
+const INVITE = /doesn.t quite fit|actually look like|want them to tell themselves|不太吻合|不一定對|實際上會是什麼樣子|對自己說什麼/
 const stubReply = (msgs: Msg[]): Msg => {
   const mine = msgs.filter((m) => m.role === 'you' && !m.naming)
   const kinds = new Set(mine.flatMap((m) => m.text.split(/(?<=[.!?])\s+|(?<=[。！？])/).map(guessKind)))
   const offered = msgs.filter((m) => m.options?.length).length
   const asked = msgs.filter((m) => m.role === 'ai' && INVITE.test(m.text)).length
-  if (msgs.at(-1)?.naming) return { role: 'ai', text: t("Thank you for putting a word to it. Is there anything about this that doesn’t quite fit that thought?", "謝謝你幫這個感受找到名字。這件事裡，有沒有什麼和那個念頭對不上的地方？") }
+  if (msgs.at(-1)?.naming) return { role: 'ai', text: t("Thank you for putting a word to it. Is there anything about this that doesn’t quite fit that thought?", "謝謝你幫這個感受找到名字。我們來檢查一下那個念頭是不是全部的事實：在你平常的生活裡，有沒有一些事情，讓你覺得它不一定對？") }
   // a feeling in the latest message that has no name yet → two different words to choose from
   if (feels(mine.at(-1)?.text ?? '') && offered < 2) return { role: 'ai', text: t("That sounds like the feeling underneath all this. If you put a word to it, which is closer?", "這聽起來是藏在這一切底下的感受。如果要說出來，哪個詞比較接近？"), options: offered ? [t('afraid', '害怕'), t('ashamed', '羞愧')] : [t('dread', '恐懼'), t('overwhelmed', '招架不住')] }
   const lastAi = msgs.findLast((m) => m.role === 'ai')?.text ?? ''
@@ -367,7 +371,8 @@ export default function MapApp() {
     addEventListener(NEED_KEY, on)
     return () => removeEventListener(NEED_KEY, on)
   }, [])
-  const say = (t: string) => (setToast(t), setTimeout(() => setToast(''), 2200))
+  const toastTimer = useRef(0) // a new toast restarts the clock, so an older one's timer never cuts it short
+  const say = (t: string, ms = 2200) => (setToast(t), clearTimeout(toastTimer.current), (toastTimer.current = window.setTimeout(() => setToast(''), ms)))
   const reset = () => (setComment(null), setDebate(null), setSummary(false), setFocus(null), setTalk(true), setAsking(false), setUndo(null), setHist(false))
   // "New map": the current map goes into the history (bottom left) first
   const restart = () => {
@@ -538,7 +543,7 @@ export default function MapApp() {
           </span>
         </div>
         {s.phase === 'layout' && <Layout s={s} set={set} done={() => setTalk(false)} />}
-        {s.phase === 'map' && <MapCanvas key={JSON.stringify(s.view)} s={s} set={set} risky={risky} onOpen={openSource} onPick={(c) => talk && openSource(c)} onBlank={() => debate && (setDebate(null), setTalk(false))} plan={plan} onFinish={(cards) => (s.risk || cards.some((c) => c.kind === 'NEXT' && !c.side) ? end(cards) : setAsking(true))} fitAll={fitAll} comment={comment} setComment={setComment} />}
+        {s.phase === 'map' && <MapCanvas key={JSON.stringify(s.view)} say={say} s={s} set={set} risky={risky} onOpen={openSource} onPick={(c) => talk && openSource(c)} onBlank={() => debate && (setDebate(null), setTalk(false))} plan={plan} onFinish={(cards) => (s.risk || cards.some((c) => c.kind === 'NEXT' && !c.side) ? end(cards) : setAsking(true))} fitAll={fitAll} comment={comment} setComment={setComment} />}
         {s.phase === 'map' && s.ended && !summary && (
           <button className="tm-pinned" onClick={openSummary} title={t("Open the summary", "開啟總結")}>
             <span className="tm-tag">{t("Tonight’s summary", "今晚的總結")}</span>
@@ -741,7 +746,7 @@ function Chat({ s, set, risky, onRisk, say, ro, focus, notice }: { s: State; set
               placeholder={t("Type…", "輸入…")}
               rows={2}
               onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), send())}
+              onKeyDown={(e) => enterKey(e) && (e.preventDefault(), send())}
             />
             <div className="tm-inrow">
               <button className="tm-mic" aria-label={t("Voice input", "語音輸入")} onClick={() => say(t('Voice input is coming soon', '語音輸入即將推出'))}>
@@ -804,7 +809,7 @@ function NamingChips({ options, confirm }: { options: string[]; confirm: (w: str
       </div>
       {open && (
         <span className="tm-ownrow">
-          <input id="tm-own-word" autoFocus value={v} maxLength={30} placeholder={t("your word", "你的詞")} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addOwn()} />
+          <input id="tm-own-word" autoFocus value={v} maxLength={30} placeholder={t("your word", "你的詞")} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => enterKey(e) && addOwn()} />
           <button onClick={addOwn} disabled={!v.trim()}>
             {t("Add", "新增")}
           </button>
@@ -857,7 +862,7 @@ const PICKABLE: Kind[] = ['A', 'B', 'C', 'DE']
 
 // The canvas is a board with an inner layer that is panned and zoomed (transform); everything inside the layer is in canvas coordinates.
 // onPick: a card was clicked (the app jumps the open conversation to where it came from)
-function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fitAll, comment, setComment }: { s: State; set: Set; risky: (t: string, where?: string) => boolean; onOpen: (c: Card) => void; onPick: (c: Card) => void; onBlank: () => void; plan: Plan | null; onFinish: (cards: Card[]) => void; fitAll: number; comment: Commenting | null; setComment: (c: Commenting | null) => void }) {
+function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fitAll, comment, setComment, say }: { say: (t: string, ms?: number) => void; s: State; set: Set; risky: (t: string, where?: string) => boolean; onOpen: (c: Card) => void; onPick: (c: Card) => void; onBlank: () => void; plan: Plan | null; onFinish: (cards: Card[]) => void; fitAll: number; comment: Commenting | null; setComment: (c: Commenting | null) => void }) {
   const board = useRef<HTMLDivElement>(null)
   const refs = useRef(new Map<string, HTMLDivElement>())
   const [h, setH] = useState<Record<string, number>>({})
@@ -1573,7 +1578,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
             const d = pathOf(x)
             return (
               <g key={x.id} className={`tm3-edge${click ? ' can-click' : ''}`} onClick={click}>
-                <path className={'tm3-line' + (loop ? ' is-loop' : '') + (x.by === 'ai' ? ' is-waiting' : '') + (x.cut ? ' is-cut' : '')} d={d} pathLength={x.cut && LOOK === 'v3' ? 100 : undefined} markerEnd={`url(#tm3-arrow${loop ? '-loop' : ''})`} />
+                <path className={'tm3-line' + (loop ? ' is-loop' : '') + (x.by === 'ai' ? ' is-waiting' : '') + (x.cut ? ' is-cut' : '')} d={d} markerEnd={`url(#tm3-arrow${loop ? '-loop' : ''})`} />
                 {click && (
                   <path className="tm3-hit" d={d}>
                     <title>{cut ? cut.label : loop ? t('Write one thing you could do here', '在這裡寫下一件你可以做的事') : x.by === 'ai' ? t('Drawn for you. Click to keep or remove it', '這條線是幫你畫的，點一下可以留下或移除') : t('Click to remove this line', '點一下移除這條線')}</title>
@@ -1664,7 +1669,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
         {chal && (
           // near the right edge the hint sits to the left of the pointer, so it never runs off the board
           <span className={`tm3-chalhint${chal.x * view.z + view.x > innerWidth - 420 ? ' left' : ''}`} style={{ left: chal.x, top: chal.y, '--z': view.z } as React.CSSProperties}>
-            Click empty space to write your view, or another voice to let them talk · Esc cancels
+            {t('Click empty space to write your view, or another comment on the same thought to let the two talk · Esc cancels', '點空白處寫下你的看法，或點同一個念頭上的另一張留言讓兩位討論 · 按 Esc 取消')}
           </span>
         )}
         {partner && find(partner) && (
@@ -1696,6 +1701,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
                 // the challenge line lands on a card: another voice → the two talk it over; the voice itself → never mind; any other card → keep looking
                 if (c.id === chal.from) setChal(null)
                 else if (isVoice(c)) {
+                  // two voices only talk it over when both commented on the same thought (Tyler 2026-12-10): otherwise they discuss different things
+                  if (card(chal.from)?.side?.on !== c.side?.on) return say(t('Two voices can only debate when they commented on the same thought.', '要針對同一個念頭的留言，才能辯論。'), 5000)
                   setChal(null)
                   void runDebate(chal.from, c.id)
                 }
@@ -1731,19 +1738,26 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
                 onBlur={(e) => {
                   const t = e.target.value.trim()
                   const bad = risky(t, 'card')
-                  const voice = chalCard.current.get(c.id)
+                  const fresh = chalCard.current.get(c.id)
                   chalCard.current.delete(c.id)
+                  // a view the voice already answered, now reworded (Hua 2026-12-11: her changes got no new answer):
+                  // the old conclusion goes and the voice answers the new words
+                  const old = !fresh && t && t !== c.text ? s.cards.filter((x) => x.side?.synth?.with === 'you' && x.side.on === c.id).map((x) => x.id) : []
+                  const voice = fresh ?? (old.length ? s.edges.find((e) => e.to === c.id && find(e.from)?.side && !find(e.from)?.side?.synth)?.from : undefined)
                   if (t) {
-                    if (voice) act('my-view')
+                    if (fresh) act('my-view')
                     else if (added.current.has(c.id)) act('new-card')
                     else if (t !== c.text) act('edit')
                     edit(c.id, (x) => ({ ...x, text: t }))
                     if (added.current.delete(c.id)) void sort(c.id, t, !voice)
-                    if (voice && !bad) void runChallenge(voice, c.id, t)
+                    if (voice && !bad) {
+                      if (old.length) set((st) => ({ ...st, cards: st.cards.filter((x) => !old.includes(x.id)), edges: st.edges.filter((e) => !old.includes(e.from) && !old.includes(e.to)) }))
+                      void runChallenge(voice, c.id, t)
+                    }
                   } else remove(c.id) // an empty new card disappears
                   setEditCard(null)
                 }}
-                onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), e.currentTarget.blur())}
+                onKeyDown={(e) => enterKey(e) && (e.preventDefault(), e.currentTarget.blur())}
               />
             ) : c.side && pointsOf(c.side) ? (
               <Points m={c.side} picked={c.side.draft && !ro ? (picks[c.id] ?? []) : undefined} onPick={(i) => togglePick(c.id, i)} />
@@ -1770,8 +1784,9 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
                         <button onClick={() => (act('discard', c.side!.synth ? 'conclusion' : idOf(c.side!)), remove(c.id), setSel(null))}>{t("Discard", "丟棄")}</button>
                       </>
                     )}
-                    {/* challenge sits in the same row as Keep / Discard and is always there on a voice's card (Nicole 2026-12-08) */}
-                    {isVoice(c) && !ro && !walk && (
+                    {/* challenge sits in the same row as Keep / Discard and is always there on a voice's card (Nicole 2026-12-08),
+                        during the guided walk too: talking back to a voice must not wait for the summary (Tyler 2026-12-10) */}
+                    {isVoice(c) && !ro && (
                       <button
                         className="tm3-challenge"
                         disabled={picking || !!chal}
@@ -1921,7 +1936,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
           const bw = board.current?.clientWidth ?? 1200
           const at: React.CSSProperties =
             picking && bw >= WIDE ? { right: 16, top: '50%', transform: 'translateY(-50%)', width: 340, maxHeight: 'calc(100% - 32px)' } : { left: '50%', bottom: 16, transform: 'translateX(-50%)', width: Math.max(300, Math.min(460, bw - 2 * 232)), maxHeight: picking ? PICK_H : undefined }
-          return <WalkStep key={`${walk.step}-${hint}-${via ?? ''}`} s={s} walk={walk} at={at} hint={hint} viaAfter={viaAfter} takeVia={takeVia} moreHelp={moreHelp} takeGuess={takeGuess} addNew={addNew} beside={beside} setBeside={setBeside} addSide={addSide} confirm={confirm} confirmOther={confirmOther} fixCard={fixCard} dropClose={dropClose} breakAt={breakAt} leave={leave} finish={finishWalk} />
+          return <WalkStep key={`${walk.step}-${hint}-${via ?? ''}`} s={s} walk={walk} at={at} hint={hint} viaAfter={viaAfter} takeVia={takeVia} moreHelp={moreHelp} takeGuess={takeGuess} addNew={addNew} beside={beside} setBeside={setBeside} addSide={addSide} confirm={confirm} confirmOther={confirmOther} fixCard={fixCard} dropClose={dropClose} breakAt={breakAt} invite={() => (leave(), setComment(LOOK === 'v3' ? { step: 'pick' } : { step: 'persona' }))} leave={leave} finish={finishWalk} />
         })()}
       {comment && <SidePanel comment={comment} s={s} set={setComment} run={runComment} at={{ left: '50%', bottom: 16, transform: 'translateX(-50%)', width: Math.max(300, Math.min(460, (board.current?.clientWidth ?? 1200) - 2 * 232)) }} />}
       {!s.cards.length && <p className="tm-empty board">{t("Double-click anywhere to add a card.", "在任意空白處點兩下，新增一張卡。")}</p>}
@@ -2136,7 +2151,7 @@ function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State
         <p className="tm-tip">{t("Who would you like to hear from? It still comments kindly, and never gives orders.", "想聽聽誰的看法？它仍會溫和地留言，絕不下指令。")}</p>
         <label className="tm3-field">
           <span className="tm-tip">{t("Name", "名字")}</span>
-          <input value={c.name} maxLength={MAX_NAME} placeholder={t("e.g. My grandma", "例如：我奶奶")} autoFocus onChange={(e) => edit('name', e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} />
+          <input value={c.name} maxLength={MAX_NAME} placeholder={t("e.g. My grandma", "例如：我奶奶")} autoFocus onChange={(e) => edit('name', e.target.value)} onKeyDown={(e) => enterKey(e) && go()} />
         </label>
         <label className="tm3-field">
           <span className="tm-tip">{t("What they are like (optional)", "這個人是什麼樣子（選填）")}</span>
@@ -2210,7 +2225,7 @@ function SidePanel({ comment, s, set, run, at }: { comment: Commenting; s: State
 
 // the guided walk's question box: one stage at a time (see walk.ts for the order)
 type Walking = { step: number; pick?: 'DE' | 'NEXT'; added?: boolean; via?: string; plan: Plan; st: ReturnType<typeof stages> }
-function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, addNew, beside, setBeside, addSide, confirm, confirmOther, fixCard, dropClose, breakAt, leave, finish }: { s: State; walk: Walking; at: React.CSSProperties; hint: Hint; viaAfter?: string; takeVia: () => void; moreHelp: () => void; takeGuess: () => void; addNew: (text: string) => void; beside: { id: string; side: 'l' | 'r' } | null; setBeside: (b: { id: string; side: 'l' | 'r' } | null) => void; addSide: (id: string, side: 'l' | 'r', text: string) => void; confirm: (edge?: string) => void; confirmOther: () => void; fixCard: (id: string, text: string, edge?: string) => void; dropClose: () => void; breakAt: (edge: string, pick: 'DE' | 'NEXT') => void; leave: () => void; finish: () => void }) {
+function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, addNew, beside, setBeside, addSide, confirm, confirmOther, fixCard, dropClose, breakAt, invite, leave, finish }: { s: State; walk: Walking; at: React.CSSProperties; hint: Hint; viaAfter?: string; takeVia: () => void; moreHelp: () => void; takeGuess: () => void; addNew: (text: string) => void; beside: { id: string; side: 'l' | 'r' } | null; setBeside: (b: { id: string; side: 'l' | 'r' } | null) => void; addSide: (id: string, side: 'l' | 'r', text: string) => void; confirm: (edge?: string) => void; confirmOther: () => void; fixCard: (id: string, text: string, edge?: string) => void; dropClose: () => void; breakAt: (edge: string, pick: 'DE' | 'NEXT') => void; invite: () => void; leave: () => void; finish: () => void }) {
   const { step, plan, st } = walk
   const card = (id?: string) => s.cards.find((c) => c.id === id)
   const back = card(s.edges.find((e) => e.id === plan.close)?.to)
@@ -2221,6 +2236,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
         <button className="solid" onClick={finish}>
           {t("See the summary", "看總結")}
         </button>
+        <button onClick={invite}>{t("Hear other views", "聽聽其他看法")}</button>
         <button onClick={leave}>{t("Keep looking", "繼續看")}</button>
       </span>
     </>
@@ -2239,7 +2255,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
     body = (
       <>
         <p>{t("What else was there, beside this? Put it in your own words.", "在這旁邊，還有什麼？用你自己的話寫下來。")}</p>
-        <textarea autoFocus defaultValue={pre} rows={2} id="tm-side" onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), save(e.currentTarget.value))} />
+        <textarea autoFocus defaultValue={pre} rows={2} id="tm-side" onKeyDown={(e) => enterKey(e) && (e.preventDefault(), save(e.currentTarget.value))} />
         <span className="tm-actions">
           <button className="solid" onClick={() => save((document.getElementById('tm-side') as HTMLTextAreaElement).value)}>
             {t("Add it", "加上去")}
@@ -2256,7 +2272,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
     body = (
       <>
         <p>{t("How would you put it, in your own words?", "用你自己的話，你會怎麼說？")}</p>
-        <textarea autoFocus defaultValue={c.text} rows={2} id="tm-fix" onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), save(e.currentTarget.value))} />
+        <textarea autoFocus defaultValue={c.text} rows={2} id="tm-fix" onKeyDown={(e) => enterKey(e) && (e.preventDefault(), save(e.currentTarget.value))} />
         <span className="tm-actions">
           <button className="solid" onClick={() => save((document.getElementById('tm-fix') as HTMLTextAreaElement).value)}>
             {t("That’s it", "確定")}
@@ -2285,7 +2301,7 @@ function WalkStep({ s, walk, at, hint, viaAfter, takeVia, moreHelp, takeGuess, a
     body = (
       <>
         <p>{t("Where does it take you? Put it in your own words.", "它把你帶到哪裡？用你自己的話寫下來。")}</p>
-        <textarea autoFocus defaultValue={s.demo && !s.cards.some((c) => norm(c.text) === norm(DEMO_NEW.text)) ? DEMO_NEW.text : ''} rows={2} id="tm-new" onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), save(e.currentTarget.value))} />
+        <textarea autoFocus defaultValue={s.demo && !s.cards.some((c) => norm(c.text) === norm(DEMO_NEW.text)) ? DEMO_NEW.text : ''} rows={2} id="tm-new" onKeyDown={(e) => enterKey(e) && (e.preventDefault(), save(e.currentTarget.value))} />
         <span className="tm-actions">
           <button className="solid" onClick={() => save((document.getElementById('tm-new') as HTMLTextAreaElement).value)}>
             {t("Add it", "加上去")}
@@ -2400,7 +2416,7 @@ function NameIt({ options, save }: { options: string[]; save: (w: string[]) => v
         ))}
       </span>
       <span className="tm-ownrow">
-        <input id="tm-nameit-word" value={v} maxLength={30} placeholder={t("my own word", "我自己的詞")} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addOwn()} />
+        <input id="tm-nameit-word" value={v} maxLength={30} placeholder={t("my own word", "我自己的詞")} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => enterKey(e) && addOwn()} />
         <button onClick={addOwn} disabled={!v.trim()}>
           {t("Add", "新增")}
         </button>
@@ -2438,6 +2454,10 @@ function Guide({ at, add, cancel }: { at: { x: number; y: number }; add: (fit: s
   )
 }
 
+// a pasted key, without what tends to come with it (Hua 2026-12-11: she pasted the quotes too and it would not save):
+// a NAME= or name: in front, quotes or brackets around it, spaces
+const cleanKey = (v: string) => v.trim().replace(/^[\w\s-]*[:=]\s*/, '').replace(/^[\s"'`“”‘’「」『』()（）[\]{}<>]+|[\s"'`“”‘’「」『』()（）[\]{}<>,;，；]+$/g, '')
+
 // The person's own Anthropic key: kept in this browser only, sent only to Anthropic.
 function KeyPanel({ close }: { close: () => void }) {
   const [v, setV] = useState('')
@@ -2454,6 +2474,7 @@ function KeyPanel({ close }: { close: () => void }) {
           <span>{t("Anthropic API key", "Anthropic API 金鑰")}</span>
           <input id="tm-key" type="password" autoComplete="off" spellCheck={false} placeholder="sk-ant-…" value={v} onChange={(e) => setV(e.target.value)} />
         </label>
+        <p className="tm-keyhint">{t("Paste only the key itself, starting with sk-ant-. No quotes or brackets around it, and nothing before it such as KEY= or a colon.", "只貼金鑰本身，從 sk-ant- 開頭。前後不需要引號或括號，前面也不要有 KEY= 或冒號。")}</p>
         <ul className="tm-keynotes">
           <li>{t("The key stays in this browser and is sent only to Anthropic. Your conversation goes straight from here to Anthropic too; this site has no server.", "金鑰只存在這個瀏覽器，只會傳給 Anthropic。你的對話也是直接從這裡傳給 Anthropic；這個網站沒有伺服器。")}</li>
           <li>{t("Use a key with a monthly spending limit. On a shared computer, press “Forget my key” when you are done.", "請使用設有每月消費上限的金鑰。在共用電腦上，用完請按「刪除我的金鑰」。")}</li>
@@ -2463,7 +2484,7 @@ function KeyPanel({ close }: { close: () => void }) {
           {t("Open the AI report ↗", "開啟 AI 報告 ↗")} <small>{t("(for researchers: what the AI heard and why it asked, round by round)", "（給研究者：AI 每一輪聽到了什麼、為什麼這樣問）")}</small>
         </a>
         <span className="tm-actions">
-          <button className="solid" disabled={!v.trim().startsWith('sk-')} onClick={() => (setKey(v.trim()), setHas(true), setV(''), close())}>
+          <button className="solid" disabled={!cleanKey(v).startsWith('sk-')} onClick={() => (setKey(cleanKey(v)), setHas(true), setV(''), close())}>
             {t("Save key", "儲存金鑰")}
           </button>
           {has && <button onClick={() => (setKey(''), setHas(false))}>{t("Forget my key", "刪除我的金鑰")}</button>}
