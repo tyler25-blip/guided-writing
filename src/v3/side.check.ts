@@ -1,7 +1,7 @@
 // node src/v3/side.check.ts
 import assert from 'node:assert/strict'
-import { challengeProblems, cleanCustom, keptPoints, pointsOf, pointsText, commentLimit, commentProblems, conclusionCard, customVoice, debateProblems, draftCard, keepCard, MAX_ABOUT, MAX_NAME, OLD, PERSONAS, PROFILE_CARD, PROFILES, personaName, sideLabel, softDebate, splitText, tagOf } from './side.ts'
-import { demoChallenge, demoDebate } from './demo.ts'
+import { cleanCustom, keptPoints, pointsOf, pointsText, commentLimit, commentProblems, conclusionCard, customVoice, debateProblems, draftCard, keepCard, MAX_ABOUT, MAX_NAME, OLD, PERSONAS, PROFILE_CARD, PROFILES, personaName, sideLabel, softDebate, splitText, tagOf } from './side.ts'
+import { demoDebate } from './demo.ts'
 
 assert.deepEqual(Object.keys(PERSONAS), [...OLD, ...PROFILES]) // v2 / base offer the first four, v3 the four profiles
 assert.deepEqual(OLD, ['friend', 'philosopher', 'cat', 'kid'])
@@ -60,17 +60,6 @@ assert.equal(personaName('scientist' as never), 'Scientist') // a retired voice 
 const one = draftCard(ok, { persona: 'adler', on: 'c1' }, { x: 0, y: 0 })
 assert.equal(one.side?.fact, undefined)
 assert.equal(tagOf(one.side!), 'Side comment · Adler')
-// challenge: the voice answers once (agree / push back), then two points (Nicole 2026-12-09): what it agrees with, what it sees differently
-const reply = { verdict: 'push' as const, reply: 'I hear you. But that is still his part of tomorrow. What is the part that is yours?', kind: 'DE' as const, agree: 'Tomorrow’s talk matters to you, and that is worth taking seriously.', differ: 'What he will say is his part; how you answer is yours.' }
-assert.deepEqual(challengeProblems(reply, 'adler'), [])
-assert.ok(challengeProblems({ ...reply, agree: 'What do you think?' }, 'adler').length) // a question in a point
-assert.ok(challengeProblems({ ...reply, reply: 'You should just ask him.' }, 'adler').length) // an order
-assert.ok(challengeProblems({ ...reply, differ: 'word '.repeat(26) }, 'adler').length) // over 25 words
-assert.deepEqual(challengeProblems({ ...reply, differ: 'Your map shows he relies on your billing knowledge, so what you bring and say tomorrow can still matter a great deal.' }, 'adler'), []) // 22 words: fine since 2026-12-09
-assert.ok(challengeProblems({ ...reply, verdict: 'maybe' as never }, 'adler').length)
-assert.ok(challengeProblems({ ...reply, differ: '' }, 'adler').length) // pushing back needs a point of difference
-assert.deepEqual(challengeProblems({ ...reply, verdict: 'agree', differ: '' }, 'adler'), []) // no difference: one point only
-for (const you of ['I stayed calm and finished the report', 'He will fire me']) assert.deepEqual(challengeProblems(demoChallenge(you), 'adler'), []) // the demo's answers pass
 // points: a voice's answer has two points, or one when it has no difference; a two-voice card has three; picking keeps some
 const mv = { persona: 'adler' as const, on: 'c1', trap: '', synth: { with: 'you' as const, turns: [], agree: 'A', differ: 'B' } }
 assert.deepEqual(pointsOf(mv), [{ who: 'Adler agrees', text: 'A' }, { who: 'Adler sees it differently', text: 'B' }])

@@ -5,7 +5,8 @@ import type Anthropic from '@anthropic-ai/sdk'
 import { problems, replyProblems, saysCommon, trimmed } from './mapchecks.ts'
 import { wordCount } from './lang.ts'
 import { isCrisis } from '../triggers.ts'
-import { challengeProblems, cleanCustom, commentLimit, commentProblems, customVoice, debateProblems, ASK, goodTop, isProfile, PROFILE_CARD, PROFILES, softDebate, PERSONAS, type ChallengeReply, type Profile, type Comment, type Custom, type DebateReply, type Preset } from './side.ts'
+import { cleanCustom, commentLimit, commentProblems, customVoice, debateProblems, ASK, goodTop, isProfile, PROFILE_CARD, PROFILES, softDebate, PERSONAS, type Profile, type Comment, type Custom, type DebateReply, type Preset, type Turn } from './side.ts'
+import { mineOf, quoteOf, SAID_WORDS, softSum, softTalk, sumProblems, talkProblems, TALK_ASK, type SumUp } from './talk.ts'
 
 type Msg = { role: 'you' | 'ai'; text: string; declined?: boolean; naming?: boolean }
 // The AI's private understanding, updated every turn. Never shown in the chat.
@@ -77,17 +78,24 @@ text: the comment itself.
 trap: in plain everyday words (at most 15 words), the thinking trap you noticed around this card (between what happened and what they told themselves), e.g. "reading his mind before he has said anything", "turning one time into always". Never a clinical or textbook label.
 ${NEVER}`
 
-const CHALLENGE = (voice: string, words: number) => `${voice}
-Earlier you left a side comment on the person's thought map. They have now written their own view in answer to it. Read it honestly:
-- if their view holds up, agree with it and say what it adds (verdict "agree");
-- if part of it does not hold up, push back kindly on that part, using their own map (verdict "push").
-Never argue for its own sake, and never against something they plainly know about their own life.
-Return:
-verdict: "agree" or "push".
-reply: your answer, in your voice, at most ${words} words, speaking to them as "you", at most one question.
-Then the conclusion, as two points about their view (each one sentence of at most ${ASK.point} words, addressed to them as "you", phrased as a view, never an order, no question):
-agree: one specific thing in their view that you agree with, and why it holds. Begin with "You see that…" or with the thing itself; never "You're right", "You are right" or any other verdict on them.
-differ: one specific thing in their view you see differently, and how you see it. If you have no real difference with their view, return "" (an empty string); never invent one. With verdict "push" it is never empty.
+// the person talks with a voice in a small window (Nicole 2026-12-14): one reply at a time, until they sum it up themselves
+const TALK = (voice: string) => `${voice}
+Earlier you left a side comment on the person's thought map. They are now talking with you about it, in a small chat window. Write your next line only.
+- Answer the one thing they just said, in your own manner and with your own one move. At most ${TALK_ASK} words, speaking to them as "you". Plain spoken language.
+- If what they said holds up, grant it and name which point of theirs it is; do not just agree. If part of it does not hold up, say so kindly, using what is on their own map. Neither argue for its own sake nor nod along.
+- They know their own life; never contradict what they plainly know about it.
+- At most one question, and not in every line: a line may simply end. Never ask what they already answered.
+- Never repeat an earlier line of yours, in other words either. If they come back to the same point, look at it from another side or stay with it quietly.
+- Never end or sum up the conversation, never suggest stopping, never offer a conclusion: they decide when it is enough.
+Return text: the line itself, without your name in front.
+${NEVER}`
+
+const SUMUP = (voice: string) => `${voice}
+You talked with the person about a side comment you left on their thought map (below). They pressed "Sum it up". Make one conclusion of the conversation:
+said: the one thing THEY said in the conversation that matters most, quoted from a single line of theirs, at most ${SAID_WORDS} words. Only their exact words in their order; you may leave out the beginning or the end of the line, nothing in the middle. Never your words.
+Then your two points about what they said in the whole conversation, not only the last line (each one sentence of at most ${ASK.point} words, addressed to them as "you", phrased as a view, never an order, no question):
+agree: one specific thing they said that you agree with, and why it holds. Begin with "You see that…" or with the thing itself; never "You're right" or any other verdict on them.
+differ: one specific thing you still see differently, and how you see it. If no real difference is left, return "" (an empty string); never invent one.
 kind: "DE" if the points are another way to see their thought; "NEXT" if the agree point is one small, concrete thing they could do soon (in their hands, phrased as an option).
 ${NEVER}`
 
@@ -308,18 +316,29 @@ export async function mapRoute(client: Anthropic, model: string, path: string, b
       const hard = commentProblems(c, b.persona).filter((x) => !/words|questions/.test(x))
       return hard.length ? { failed: hard, text: c.text, trap: c.trap } : c
     }
-    case 'challenge': {
-      // the person wrote their own view in answer to a voice's comment: the voice answers once, then a shared conclusion
+    // the person talks with a voice about its comment: the voice's next line, or the conclusion of the whole conversation
+    case 'talk':
+    case 'sumup': {
       const custom = b.persona === 'custom' ? cleanCustom(b.custom) : null
       const voice = custom ? customVoice(custom) : Object.keys(PERSONAS).includes(b.persona) ? PERSONAS[b.persona as Preset].voice : null
-      if (!voice || !b.comment?.text || !b.you?.text) return null
-      if (isCrisis(`${b.you.text} ${b.comment.text}`)) return null
-      const content = `Your side comment: "${String(b.comment.text).slice(0, 500)}"${b.on?.text ? `\n(It was about their card: "${String(b.on.text).slice(0, 300)}")` : ''}\nTheir view, in answer: "${String(b.you.text).slice(0, 500)}"\nThe rest of their map, for context only:\n${map(b.cards)}`
-      const S2 = S({ verdict: { type: 'string', enum: ['agree', 'push'] }, reply: str, agree: str, differ: str, kind: { type: 'string', enum: ['DE', 'NEXT'] } })
-      const c = await ask<ChallengeReply>(client, model, CHALLENGE(voice, commentLimit(b.persona).words), content, S2, (x) => challengeProblems(x, b.persona), true)
+      const turns = ((b.turns ?? []) as Turn[]).map((x) => ({ who: x.who, text: String(x.text).slice(0, 1000) }))
+      const mine = mineOf({ turns })
+      if (!voice || !b.comment?.text || !mine.length) return null
+      if (mine.some((x) => isCrisis(x))) return null
+      const content = `Your side comment: "${String(b.comment.text).slice(0, 500)}"${b.on?.text ? `\n(It was about their card: "${String(b.on.text).slice(0, 300)}")` : ''}\nThe rest of their map, for context only:\n${map(b.cards)}\n\nThe conversation since then:\n${turns.slice(-20).map((x) => `${x.who === 'you' ? 'PERSON' : 'YOU'}: ${x.text}`).join('\n')}`
+      if (path === 'talk') {
+        const before = [String(b.comment.text), ...turns.filter((x) => x.who !== 'you').map((x) => x.text)]
+        const c = await ask<{ text: string }>(client, model, TALK(voice), content, S({ text: str }), (x) => talkProblems(x.text, before), true)
+        if (!c) return { failed: ['the AI gave no answer'] }
+        const hard = talkProblems(c.text, before).filter((x) => !softTalk(x))
+        return hard.length ? { failed: hard } : c
+      }
+      const c = await ask<SumUp>(client, model, SUMUP(voice), content, S({ said: str, agree: str, differ: str, kind: { type: 'string', enum: ['DE', 'NEXT'] } }), (x) => sumProblems(x, mine), true)
       if (!c) return { failed: ['the AI gave no answer'] }
-      const hard = challengeProblems(c, b.persona).filter((x) => !/words|questions/.test(x))
-      return hard.length ? { failed: hard } : c
+      const bad = sumProblems(c, mine)
+      const hard = bad.filter((x) => !softSum(x))
+      // a quote that is not theirs is never shown: the program quotes them itself
+      return hard.length ? { failed: hard } : bad.some((x) => x.startsWith('said:')) ? { ...c, said: quoteOf(mine) } : c
     }
     case 'rank': {
       const t = b.card?.text

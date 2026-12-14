@@ -2,7 +2,7 @@
 // The person's lines keep fillers (嗯、就是) so the delete-only trimming shows; every card is a run of characters cut from its line
 // (checked in zh.check.ts). The AI's private notes (think) stay in English: they are read only in the researchers' AI report.
 import type { Kind } from './place.ts'
-import type { ChallengeReply, Comment, Custom, DebateReply, Persona } from './side.ts'
+import type { Comment, Custom, DebateReply, Persona } from './side.ts'
 import type { Why } from './walk.ts'
 
 export type ZhStep = { p: string; ai: string; options?: string[]; after?: string; why: Why; afterWhy?: Why }
@@ -97,12 +97,13 @@ export const DEMO_COMMENTS_ZH: Record<Persona, Comment> = {
 }
 export const DEMO_CUSTOM_ZH: Custom = { name: '我奶奶', about: '養大五個孩子，看過更糟的事，說話直接但溫柔' }
 
-export const CHALLENGE_ZH: { agree: ChallengeReply; push: ChallengeReply } = {
-  agree: { verdict: 'agree', reply: '對。你寫的是只有你自己才知道的事，而且是關於你做了什麼，不是他可能會說什麼。這部分站得住。', kind: 'NEXT', agree: '安娜離職後你做的事是真的，不管他明天說什麼。', differ: '' },
-  push: { verdict: 'push', reply: '嗯，懂。但那仍然是明天屬於他的部分，你今晚沒辦法知道。屬於你的部分是什麼？', kind: 'DE', agree: '明天的談話對你很重要，這份在乎值得認真看待。', differ: '他會說什麼仍是他的部分；你帶什麼去、怎麼回答，才是你的。' },
-}
-// the person's view names something they did → the voice agrees
-export const DID_ZH = /我(做|留|問|拿|帶|寫|完成|可以|會|已經|有|把|自己)/
+// talking with a voice: two scripted exchanges, then one line that keeps it open; the two points of the conclusion
+export const CHAT_ZH = [
+  { you: '可是我的工作保不保得住，是他決定的啊', ai: '那個決定確實在他手上。可是你今晚一直重播他說話的語氣，這樣重播，他的決定會改變嗎？' },
+  { you: '不會，但我停不下來', ai: '會一直回來，是因為這份工作對你很重要。這份在乎可以留著。除了重播，今晚還有什麼是你碰得到的？' },
+]
+export const TALK_ON_ZH = '這句話我先放在心裡。你可以再多說一點。'
+export const SUM_ZH = { agree: '決定在他手上，今晚沒有人能先知道答案。', differ: '今晚怎麼過還是你的；一直重播，並不會改變他的決定。', kind: 'DE' as const }
 
 export const DEBATE_ZH: DebateReply = {
   point: '今晚，他們該先看清最壞的情況，還是把晚上花在明天要帶去的東西上？',

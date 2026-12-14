@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import { langFrom, wordCount } from './lang.ts'
 import { problems, replyProblems, trimmed, ownWords } from './mapchecks.ts'
-import { challengeProblems, commentProblems, debateProblems, softDebate } from './side.ts'
+import { commentProblems, debateProblems, softDebate } from './side.ts'
+import { softTalk, sumProblems, talkProblems } from './talk.ts'
 
 // language: stored choice first, then the browser
 assert.equal(langFrom('zh', 'en-US'), 'zh')
@@ -43,10 +44,13 @@ assert.ok(commentProblems({ ...ok, text: ok.text + '你應該先睡一覺。' },
 assert.deepEqual(commentProblems({ ...ok, text: '你寫下「我必須完美」。這是一個很強的願望。今晚它摸起來像什麼？' }, 'ellis'), []) // their own words in 「」 are not an order
 assert.ok(commentProblems({ ...ok, trap: '把對明天的猜測當成已經決定的事'.repeat(3) }, 'montaigne').includes('trap over 15 words'))
 
-// agree / differ in Chinese
-const reply = { verdict: 'push' as const, reply: '決定確實在他手上。但你的地圖上寫著，他說只有你懂帳務系統。今晚可以先寫下什麼？', kind: 'DE' as const, agree: '你看到決定在他手上，這部分明天你控制不了。', differ: '他仰賴你對帳務的了解，所以你明天帶去的東西仍然重要。' }
-assert.deepEqual(challengeProblems(reply, 'adler'), [])
-assert.ok(challengeProblems({ ...reply, agree: '你說得對，決定在他手上。' }, 'adler').some((p) => p.startsWith('judges the person')))
+// talking with a voice in Chinese: a reply, and the conclusion (their words, agree, differ)
+assert.deepEqual(talkProblems('決定確實在他手上。但你的地圖上寫著，他說只有你懂帳務系統。今晚可以先寫下什麼？', []), [])
+assert.ok(talkProblems('你應該先睡一覺。', []).some((p) => !softTalk(p)))
+const sum = { said: '是他決定的', agree: '你看到決定在他手上，這部分明天你控制不了。', differ: '他仰賴你對帳務的了解，所以你明天帶去的東西仍然重要。', kind: 'DE' as const }
+assert.deepEqual(sumProblems(sum, ['可是我的工作保不保得住，是他決定的啊']), [])
+assert.ok(sumProblems({ ...sum, said: '老闆決定一切' }, ['可是我的工作保不保得住，是他決定的啊']).length)
+assert.ok(sumProblems({ ...sum, agree: '你說得對，決定在他手上。' }, ['是他決定的啊']).some((p) => p.startsWith('judges the person')))
 
 // a debate in Chinese: giving in needs a reason
 const deb = { point: '今晚該先準備清單，還是先面對最壞的情況？', kind: 'DE' as const, turns: [{ who: 'a' as const, text: '明天他說什麼是他的課題。他們今晚可以先寫下這段時間做了哪些事。' }, { who: 'b' as const, text: '有道理。' }], common: '你今晚可以準備，明天的談話也還不是判決。', a: '你的力氣最好花在整理你扛下的工作。', b: '你的平靜來自說出最壞的情況和剩下的東西。' }
@@ -78,7 +82,7 @@ assert.equal(segments('老闆說明天要談談', '明天要談談').filter((x) 
 console.log('zh place checks pass')
 
 // the Chinese demo story: every card is a delete-only cut of its line; the scripted voices pass the same checks as the real AI
-import { CARDS_ZH, CHALLENGE_ZH, DEBATE_ZH, DEMO_COMMENTS_ZH, DID_ZH, SCRIPT_ZH, SHORT_ZH } from './demo.zh.ts'
+import { CARDS_ZH, CHAT_ZH, DEBATE_ZH, DEMO_COMMENTS_ZH, SCRIPT_ZH, SHORT_ZH, SUM_ZH, TALK_ON_ZH } from './demo.zh.ts'
 import { CARDS as CARDS_EN, SCRIPT as SCRIPT_EN } from './demo.ts'
 import { PROFILES } from './side.ts'
 assert.equal(SCRIPT_ZH.length, SCRIPT_EN.length)
@@ -86,9 +90,8 @@ assert.deepEqual(Object.keys(CARDS_ZH).sort(), CARDS_EN.map((c) => c.key).sort()
 for (const c of CARDS_EN) assert.deepEqual(trimmed(CARDS_ZH[c.key], SCRIPT_ZH[c.step].p), [], c.key)
 SCRIPT_ZH.forEach((s, i) => assert.deepEqual(problems(s.ai, { maxQ: s.options ? 0 : 1 }), [], `script ${i}`))
 for (const p of PROFILES) assert.deepEqual(commentProblems(DEMO_COMMENTS_ZH[p], p), [], p)
-assert.deepEqual(challengeProblems(CHALLENGE_ZH.agree, 'adler'), [])
-assert.deepEqual(challengeProblems(CHALLENGE_ZH.push, 'adler'), [])
-assert.ok(DID_ZH.test('我留下來把安娜的帳務報表做完了') && !DID_ZH.test('反正明天他會決定一切'))
+for (const text of [...CHAT_ZH.map((x) => x.ai), TALK_ON_ZH]) assert.deepEqual(talkProblems(text, []), [], text)
+assert.deepEqual(sumProblems({ ...SUM_ZH, said: CHAT_ZH[0].you }, CHAT_ZH.map((x) => x.you)), [])
 assert.deepEqual(debateProblems(DEBATE_ZH).filter((p) => !softDebate(p)), [])
 for (const [full, short] of Object.entries(SHORT_ZH)) assert.ok([...short].length < [...full].length, short)
 console.log('zh demo checks pass')
