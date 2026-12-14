@@ -142,6 +142,13 @@ function Session({ s }: { s: State }) {
   const off = offeredAt(r)
   const cut = cardsLog(s)
   const comments = (s.log ?? []).filter((l): l is Extract<Log, { t: 'comment' }> => l.t === 'comment')
+  const talks = (s.log ?? []).filter((l): l is Extract<Log, { t: 'talk' }> => l.t === 'talk')
+  // was the conclusion kept? its card holds the same conversation (the voice's comment comes first)
+  const ending = (k: Extract<Log, { t: 'talk' }>) => {
+    if (k.end !== 'conclusion') return k.end === 'closed' ? 'closed without summing up' : 'still open'
+    const c = s.cards.find((x) => x.side?.synth?.with === 'you' && x.side.on === k.voice && x.side.synth.turns.length === k.turns.length + 1)
+    return `summed up, ${!c ? 'conclusion discarded or replaced' : c.side!.draft ? 'conclusion still a draft' : 'conclusion kept'}`
+  }
   if (!r.length) return <p className="rp-empty">The chat has no AI reply yet.</p>
   return (
     <>
@@ -179,6 +186,24 @@ function Session({ s }: { s: State }) {
               <li key={i}>
                 <span className="rp-chip">{c.persona}</span> on “{c.on}”{c.fact ? ` + “${c.fact}”` : ''}
                 {c.failed ? <p className="rp-risk">Not shown: {c.failed.join('; ')}{c.text ? ` — it wrote: “${c.text}”` : ''}</p> : <p>“{c.text}” · trap: {c.trap}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {!!talks.length && (
+        <section className="rp-cards" aria-label="Talks with a voice">
+          <h2>Talks with a voice</h2>
+          <ul>
+            {talks.map((k, i) => (
+              <li key={i}>
+                <span className="rp-chip">{k.persona}</span> on “{k.on}” · {k.turns.filter((x) => x.who === 'you').length} rounds · {ending(k)}
+                {k.turns.map((x, j) => (
+                  <p key={j}>
+                    <b>{x.who === 'you' ? 'They' : x.who}:</b> {x.text}
+                  </p>
+                ))}
+                {k.conclusion && <p className="rp-soft" style={{ whiteSpace: 'pre-line' }}>{k.conclusion}</p>}
               </li>
             ))}
           </ul>
@@ -275,6 +300,7 @@ const PART: Record<string, string> = { 'chat-start': 'Chat', map: 'Map walk', 'w
 const ACT: Record<string, string> = {
   'chat-start': 'started the chat', map: 'map appeared', 'walk-end': 'guided walk finished', ended: 'pressed “That’s enough for now”',
   tour: 'tour', 'pick-voice': 'picked a voice', comment: 'side comment shown', 'comment-failed': 'side comment failed', keep: 'kept', discard: 'discarded',
+  'talk-open': 'opened the talk with', 'talk-closed': 'closed the talk with', 'talk-summed': 'summed up the talk with', 'talk-failed': 'no answer from',
   challenge: 'answered a voice', 'my-view': 'wrote their own view', debate: 'two voices talked it over', kind: 'changed a card’s kind to', link: 'drew a line',
   move: 'moved a card', edit: 'edited a card', 'new-card': 'added a card', arrange: 'Arrange for me', 'undo-arrange': 'undid Arrange', enough: 'pressed enough',
   summary: 'opened the summary', 'new-map': 'started a new map', lang: 'switched language to', progress: 'progress ring',

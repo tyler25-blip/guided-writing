@@ -84,11 +84,12 @@ const TRIES = 600 // at most this many spots get their lines worked out (the nea
 
 // also: a second card the draft is joined from (a conclusion card hangs from both sides of the exchange, Nicole 2026-12-08): the spots are
 // tried around the middle between the two, and both lines must run clear
-export function sideSpot(on: RCard, size: { w: number; h: number }, cards: RCard[], edges: E[], opt: Opt = {}, kind: 'DE' | 'NEXT' = 'DE', also?: RCard): Pt {
+// near: try the spots around this point instead (where the small window with a voice was open, Nicole 2026-12-14)
+export function sideSpot(on: RCard, size: { w: number; h: number }, cards: RCard[], edges: E[], opt: Opt = {}, kind: 'DE' | 'NEXT' = 'DE', also?: RCard, near?: Pt): Pt {
   const { w, h } = size
   const clear = (x: number, y: number) => cards.every((b) => x + w + PAD <= b.x || x >= b.x + b.w + PAD || y + h + PAD <= b.y || y >= b.y + b.h + PAD)
   const mid = (c: RCard) => [c.x + c.w / 2, c.y + c.h / 2]
-  const [mx, my] = also ? [(mid(on)[0] + mid(also)[0]) / 2, (mid(on)[1] + mid(also)[1]) / 2] : mid(on)
+  const [mx, my] = near ? [near.x, near.y] : also ? [(mid(on)[0] + mid(also)[0]) / 2, (mid(on)[1] + mid(also)[1]) / 2] : mid(on)
   const spots: { x: number; y: number; d: number }[] = []
   for (let dx = -REACH; dx <= REACH; dx += STEP)
     for (let dy = -REACH; dy <= REACH; dy += STEP) {

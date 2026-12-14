@@ -1,5 +1,7 @@
 # v3 side comment：單卡留言＋Challenge
 
+> 2026-12-14 起，「點空白處寫一張想法卡」改成小視窗對話，見 [2026-12-14-voice-chat-window.md](2026-12-14-voice-chat-window.md)。兩位角色互辯的部分仍以本檔為準。
+
 日期：2026-12-08　狀態：已實作，未 commit（分支 `feat/v3-challenge`）
 
 ## 1. 決定（2026-12-08，林育靖）

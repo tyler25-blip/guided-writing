@@ -247,7 +247,7 @@ export function commentProblems(c: Comment, persona?: string): string[] {
 }
 
 // on = the one card it answers (a thought, a feeling or what happened; Nicole 2026-12-08: one card is enough); fact = older maps only (a fact picked too)
-// synth = a conclusion card: what came out when the person challenged this voice (with: 'you') or set it against another voice on the map;
+// synth = a conclusion card: what came out when the person talked with this voice (with: 'you') or set it against another voice on the map;
 // its whole exchange is kept for the left pane (the eye)
 export type Turn = { who: string; text: string } // who: 'you', or a persona's name
 // point = what two voices argued about; split = the conclusion of two voices, three points (Nicole 2026-12-09):
@@ -256,8 +256,12 @@ export type Turn = { who: string; text: string } // who: 'you', or a persona's n
 export type Split = { common?: string; a: string; b: string; cue?: string; kept?: 'a' | 'b' | 'both' }
 // agree / differ: a voice answering the person's own view (Nicole 2026-12-09): one point it agrees with, one it sees differently ('' when none)
 // pick: the points the person kept (indices into pointsOf); none picked = all kept
-export type Synth = { with: 'you' | Persona; withCustom?: Custom; turns: Turn[]; verdict?: 'agree' | 'push'; point?: string; split?: Split; agree?: string; differ?: string; pick?: number[] }
-export type SideMeta = { persona: Persona; custom?: Custom; on: string; fact?: string; trap: string; draft?: boolean; synth?: Synth } // custom = the voice the person described (persona 'custom')
+// said: the person's own words from the conversation (Nicole 2026-12-14); always kept, never picked away
+export type Synth = { with: 'you' | Persona; said?: string; withCustom?: Custom; turns: Turn[]; verdict?: 'agree' | 'push'; point?: string; split?: Split; agree?: string; differ?: string; pick?: number[] }
+// talk = the person's conversation with this voice, in the small window (Nicole 2026-12-14; talk.ts). turns: after the voice's comment;
+// at: where the window opens (canvas coordinates); draft: typed, not sent; done: how many turns the last conclusion card covers
+export type Talk = { turns: Turn[]; at?: { x: number; y: number }; draft?: string; done?: number }
+export type SideMeta = { persona: Persona; custom?: Custom; on: string; fact?: string; trap: string; draft?: boolean; synth?: Synth; talk?: Talk } // custom = the voice the person described (persona 'custom')
 export type DraftCard = { id: string; text: string; kind: 'DE' | 'NEXT'; src: 'side'; side: SideMeta; x: number; y: number; stack: string[]; t: number }
 const uid = () => Math.random().toString(36).slice(2, 9)
 
@@ -270,12 +274,10 @@ export function keepCard<T extends { side?: SideMeta }>(c: T): T {
   return { ...c, side: rest }
 }
 
-// --- challenge (Nicole 2026-12-08): the person drags a line from a voice's card
-//   to an empty spot: they write their own view, the voice answers once (agrees, or pushes back), then a conclusion card;
-//   to another voice's card: the two voices talk it over (3–4 turns), then a conclusion card.
+// --- challenge (Nicole 2026-12-08): the person draws a line from a voice's card
+//   to an empty spot: a small window opens there and they talk with the voice (talk.ts; Nicole 2026-12-14);
+//   to another voice's card on the same thought: the two voices talk it over (3–4 turns), then a conclusion card.
 // The conclusion is a draft like a side comment (Keep / Discard); the exchange is read in the left pane.
-// agree: one point of the person's view the voice agrees with; differ: one point it sees differently, '' when it has none (Nicole 2026-12-09)
-export type ChallengeReply = { verdict: 'agree' | 'push'; reply: string; kind: 'DE' | 'NEXT'; agree: string; differ: string }
 // common: what both voices accept; a, b: each voice's case where they differ most
 export type DebateReply = { point: string; turns: { who: 'a' | 'b'; text: string }[]; kind: 'DE' | 'NEXT'; common: string; a: string; b: string }
 export const CONCLUSION_WORDS = 40
@@ -290,7 +292,7 @@ const CONCEDE = both(/^\W*(fair|agreed|true|right|exactly|good point|you'?re rig
 const REASON = both(/\b(because|since|convinc\w*|point about|right that|right about|you said)\b/i, /(因為|既然|說服|你提到|你說的|這一點|那一點)/)
 const SIDING = both(/\b(wrong|mistaken?|naive|clearly|obviously|only sensible)\b/i, /(錯了|搞錯|天真|顯然|很明顯|唯一合理)/)
 // the voices' lines: no orders, no clinical words, no judging, kept short; the conclusion is a calm, shared view (no questions)
-function lineProblems(text: string, what: string, max: number, q: number): string[] {
+export function lineProblems(text: string, what: string, max: number, q: number): string[] {
   const out: string[] = []
   if (!text.trim()) out.push(`empty ${what}`)
   if (words(text) > max) out.push(`${what} over ${max} words`)
@@ -298,17 +300,6 @@ function lineProblems(text: string, what: string, max: number, q: number): strin
   if (ADVICE.test(unquoted(text))) out.push(`advice word in ${what}`)
   out.push(...problems(unquoted(text), { maxQ: q }).filter((p) => !p.startsWith('strong advice') && !p.startsWith('clinical') && !p.startsWith('analysis')).map((p) => `${p} (${what})`))
   return out
-}
-export function challengeProblems(r: ChallengeReply, persona?: string): string[] {
-  const lim = commentLimit(persona)
-  return [
-    ...(r.verdict !== 'agree' && r.verdict !== 'push' ? ['bad verdict'] : []),
-    ...(r.kind !== 'DE' && r.kind !== 'NEXT' ? ['bad kind'] : []),
-    ...lineProblems(r.reply, 'reply', lim.words, 1),
-    ...lineProblems(r.agree, 'agree point', POINT_WORDS, 0),
-    ...(r.differ?.trim() ? lineProblems(r.differ, 'differ point', POINT_WORDS, 0) : []),
-    ...(r.verdict === 'push' && !r.differ?.trim() ? ['pushes back but names no point of difference'] : []),
-  ]
 }
 export function debateProblems(r: DebateReply): string[] {
   const out: string[] = []
@@ -346,14 +337,16 @@ export function pointsOf(m: SideMeta): Point[] | null {
     const sp = y.split
     return [sp.common && { who: AGREED, text: sp.common }, sp.kept !== 'b' && { who: na, text: sp.a }, sp.kept !== 'a' && { who: nb, text: sp.b }, (!sp.kept || sp.kept === 'both') && sp.cue && { who: '', text: sp.cue }].filter((x): x is Point => !!x)
   }
-  if (y.agree) return [{ who: t(`${na} agrees`, `${na}同意`), text: y.agree }, ...(y.differ?.trim() ? [{ who: t(`${na} sees it differently`, `${na}看法不同`), text: y.differ }] : [])]
+  if (y.agree) return [...(y.said ? [{ who: t('You said', '你說'), text: y.said }] : []), { who: t(`${na} agrees`, `${na}同意`), text: y.agree }, ...(y.differ?.trim() ? [{ who: t(`${na} sees it differently`, `${na}看法不同`), text: y.differ }] : [])]
   return null
 }
+// the first point is the person's own words: it always stays and cannot be picked (Nicole 2026-12-14)
+export const isSaid = (m: SideMeta, i: number) => i === 0 && !!m.synth?.said
 // the points kept: those picked, or all when none were picked
 export const keptPoints = (m: SideMeta) => {
   const all = pointsOf(m) ?? []
   const pick = m.synth?.pick
-  return pick?.length ? all.filter((_, i) => pick.includes(i)) : all
+  return pick?.length ? all.filter((_, i) => pick.includes(i) || isSaid(m, i)) : all
 }
 export const pointsText = (ps: Point[]) => ps.map((p) => (p.who ? `${p.who}: ${p.text}` : p.text)).join('\n')
 

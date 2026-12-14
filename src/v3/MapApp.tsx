@@ -12,7 +12,7 @@ import { CHROMIUM } from './glass.ts'
 import { DevPanel } from './dev.tsx'
 import { loops } from './graph.ts'
 import { tourDemoState } from './demo.ts'
-import { afterNaming, demoBreak, demoChallenge, demoComment, demoDebate, DEMO_CUSTOM, DEMO_OUTCOME, demoNewKind, demoSide, demoState, demoLines, demoMade, demoNotes, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
+import { afterNaming, demoBreak, demoComment, demoDebate, demoSumUp, demoTalk, DEMO_TALK, DEMO_CUSTOM, DEMO_OUTCOME, demoNewKind, demoSide, demoState, demoLines, demoMade, demoNotes, demoPair, MORE, NEW as DEMO_NEW, norm, SCRIPT } from './demo.ts'
 import { ExplainPanel } from './ExplainPanel.tsx'
 import { ask, askClose, askOther, askVia, askWhere, candidates, closeGuess, insertNew, otherKind, rewire, sayCircle, stages, through, walkPlan, walkWhy, type Hint, type Plan, type Why } from './walk.ts'
 import { arrange, lay, makeCards } from './build.ts'
@@ -23,7 +23,7 @@ import { curve, routes, spine, type Box } from './spine.ts'
 import { sideSpot as placeSide } from './sidespot.ts'
 import { grid, heads, nextTo, ringRoom, snap } from './grid.ts'
 import { answerCard, checkFor, DAY, dueSteps, icsFor, markAsked, snooze, type Check } from './checkin.ts'
-import { blurbOf, cleanCustom, conclusionCard, draftCard, goodTop, keepCard, MAX_ABOUT, MAX_NAME, OLD, personaName, pickerOrder, profileImg, rankByWords, schoolOf, sideLabel, keptPoints, pointsOf, pointsText, tagOf, type ChallengeReply, type Comment, type Custom, type DebateReply, type Persona, type Profile, type Point, type SideMeta, type Turn } from './side.ts'
+import { blurbOf, cleanCustom, conclusionCard, draftCard, goodTop, keepCard, MAX_ABOUT, MAX_NAME, OLD, personaName, pickerOrder, profileImg, rankByWords, schoolOf, sideLabel, keptPoints, pointsOf, pointsText, tagOf, isSaid, type Comment, type Talk, type Custom, type DebateReply, type Persona, type Profile, type Point, type SideMeta, type Turn } from './side.ts'
 import { ai, getKey, hasServer, NEED_KEY, setDemo, setKey } from './link.ts'
 import { describe, feels, fitView, freeSpot, freeSpotLinked, guessKind, LABEL, optionsFor, segments, summaryOf, tidyPiles, zoomAt, layered, type Kind, type Piles, type View } from './place.ts'
 import { getConsent, newSid, saveConsent, upload, type Consent } from './cloud.ts'
@@ -31,6 +31,9 @@ import { act, onAct, type Act } from './acts.ts'
 import { ChatProgress } from './Progress.tsx'
 import { progressOf } from './progress.ts'
 import { Tour } from './Tour.tsx'
+import { enterKey } from './keys.ts'
+import { VoiceChat } from './VoiceChat.tsx'
+import { canDebate, inProgress, mineOf, PHONE, unanswered, type SumUp } from './talk.ts'
 import { seenTours, tourSteps, type TourId } from './tour.ts'
 import { file as fileMap, open as openOld, readHistory, writeHistory } from './history.ts'
 import { ConsentModal, HistoryPanel, SharePanel } from './Study.tsx'
@@ -61,7 +64,10 @@ export type Log =
   | { t: 'summary'; at: number; restate: string; stuck: string; step: string }
   | { t: 'risk'; at: number; where: string; text: string }
   | { t: 'comment'; at: number; persona: string; on: string; fact?: string; text?: string; trap?: string; failed?: string[] } // a side comment asked for (fact: older maps); failed = why none came (for the AI report)
-  | { t: 'challenge'; at: number; persona: string; with: string; you?: string; turns?: Turn[]; point?: string; conclusion?: string; failed?: string[] } // a voice challenged by the person (with 'you') or set against another voice
+  | { t: 'challenge'; at: number; persona: string; with: string; you?: string; turns?: Turn[]; point?: string; conclusion?: string; failed?: string[] } // two voices that debated (older maps also: the person's one-line answer to a voice, with 'you')
+  // the person talked with a voice (Nicole 2026-12-14): the whole conversation, kept up to date while it goes on (voice = its card's id);
+  // end: still open, the window closed, or summed up
+  | { t: 'talk'; at: number; voice: string; persona: string; on: string; turns: Turn[]; end: 'open' | 'closed' | 'conclusion'; conclusion?: string }
   | { t: 'close'; at: number; level: Hint; how: 'tap' | 'new' | 'offered' | 'none'; from: string; to: string; guess: string } // how the circle was closed: at which hint level, and whether it matches the program's guess
 // spreadAt: how many messages had been sent when the cards were made; areas: column titles; mode: how the person chose to arrange
 // demo: the scripted story (/map?demo), demoStep: the next script line; piles: where the piles lie (manual layout); view: pan and zoom
@@ -82,6 +88,8 @@ const TAG: Record<Kind, string> = { A: t('What happened', '發生了什麼'), B:
 const uid = () => Math.random().toString(36).slice(2, 9)
 const fresh = (): State => ({ sid: newSid(), phase: 'chat', msgs: [], cards: [], edges: [], ended: false }) // sid: this map's id in the study cloud and the history
 // /map?demo opens the scripted story, fresh; the address is tidied after the first render so a reload keeps going from the saved state
+// what they typed to a voice but never sent stays in this browser
+const unsentOut = (s: State): State => ({ ...s, cards: s.cards.map((c) => (c.side?.talk?.draft ? { ...c, side: { ...c.side, talk: { ...c.side.talk, draft: undefined } } } : c)) })
 const ENTER_DEMO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo')
 const load = (): State => {
   if (ENTER_DEMO) return { ...fresh(), demo: true, demoStep: 0 }
@@ -134,10 +142,6 @@ function CalButton({ card }: { card: Card }) {
     </span>
   )
 }
-
-// Enter that commits, not Enter that picks a character in a Chinese/Japanese input method (Hua 2026-12-11: her
-// challenge was sent half-typed). Safari reports the picking Enter as keyCode 229 with isComposing false.
-const enterKey = (e: React.KeyboardEvent) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229
 
 // --- stubs: used when the AI is unavailable ---------------------------------------------------
 // the AI's invitations to see it another way, in order: evidence, logic, a new belief (up to three; the person says every answer themselves)
@@ -234,7 +238,7 @@ export default function MapApp() {
   useEffect(() => {
     if (!consent?.share || s.demo || !s.sid || !s.msgs.length) return
     const sid = s.sid
-    const t = setTimeout(() => void upload(sid, consent.name, s).then((ok) => ok && !consent.sids.includes(sid) && keepConsent({ ...consent, sids: [...consent.sids, sid] })), 2000)
+    const t = setTimeout(() => void upload(sid, consent.name, unsentOut(s)).then((ok) => ok && !consent.sids.includes(sid) && keepConsent({ ...consent, sids: [...consent.sids, sid] })), 2000)
     return () => clearTimeout(t)
   }, [s, consent])
   // a next step made anywhere (the chat's cards, the walk, a loop line, a kept side comment) gets its check-in date
@@ -257,7 +261,7 @@ export default function MapApp() {
   // the guided tour (Tour.tsx): each part once, when its screen is calm; "?" replays the part for this screen
   const [tour, setTour] = useState<TourId | null>(null)
   const voices = s.cards.filter((c) => c.side && !c.side.synth)
-  const tourIds = { voice: voices.find((c) => c.side!.draft)?.id, voices: ((k) => (k.length >= 2 ? [k[0].id, k[1].id] : undefined))(voices.filter((c) => !c.side!.draft)) as [string, string] | undefined, conclusion: s.cards.find((c) => c.side?.synth && c.side.draft)?.id }
+  const tourIds = { voice: voices.find((c) => c.side!.draft)?.id, voices: ((k) => k.flatMap((a, i) => k.slice(i + 1).filter((b) => canDebate(a, b)).map((b) => [a.id, b.id] as [string, string]))[0])(voices.filter((c) => !c.side!.draft)), conclusion: s.cards.find((c) => c.side?.synth && c.side.draft)?.id }
   // the three-day check-in: one next step whose day has come, asked once a day (Part 3)
   const [checkin, setCheckin] = useState<null | { id: string; step: 'ask' | 'note' | 'notyet'; answer?: 'yes' | 'partly' }>(null)
   useEffect(() => {
@@ -1124,7 +1128,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
   useEffect(() => {
     const el = board.current!
     const wheel = (e: WheelEvent) => {
-      if ((e.target as Element | null)?.closest?.('.tm3-profiles-scrim')) return // the voice picker scrolls itself; the map stays put
+      if ((e.target as Element | null)?.closest?.('.tm3-profiles-scrim, .tm3-talk')) return // the voice picker and the talk window scroll themselves; the map stays put
       e.preventDefault()
       const r = el.getBoundingClientRect()
       const [cx, cy] = [e.clientX - r.left, e.clientY - r.top]
@@ -1215,7 +1219,10 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
   useEffect(() => {
     if (!pan) return
     const move = (e: PointerEvent) => setView((v) => ({ ...v, x: pan.vx + e.clientX - pan.sx, y: pan.vy + e.clientY - pan.sy }))
-    const up = () => setPan(null)
+    const up = (e: PointerEvent) => {
+      setPan(null)
+      if (Math.hypot(e.clientX - pan.sx, e.clientY - pan.sy) < 4) closeTalk() // a click on the empty map, not a drag
+    }
     addEventListener('pointermove', move)
     addEventListener('pointerup', up)
     return () => {
@@ -1337,12 +1344,12 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
     setOpenLoop(null)
   }
   // a card the person added: the AI (or a keyword guess) says what kind it is; a thought gets the "another way to see it" guide
-  const sort = async (id: string, text: string, guided = true) => {
+  const sort = async (id: string, text: string) => {
     const r = s.demo ? null : await ai<{ kind: Kind }>('kind', { text })
     const kind = r?.kind ?? guessKind(text)
     edit(id, (c) => ({ ...c, kind }))
     const card = find(id)
-    if (guided && kind === 'B' && card) setGuide({ id, ...guideAt(card, h[id] ?? 60) }) // a card written to challenge a voice gets no guide: the voice answers it
+    if (kind === 'B' && card) setGuide({ id, ...guideAt(card, h[id] ?? 60) })
   }
   const addDE = (b: Card, fit: string, other: string) => {
     if ([fit, other].some((t) => risky(t, 'another way to see it'))) return setGuide(null)
@@ -1376,7 +1383,9 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
     setView(fitView(shown.map(boxOf), b.clientWidth, b.clientHeight - ph - 32, 60, 1))
   }, [panelStep]) // eslint-disable-line react-hooks/exhaustive-deps
   // a free spot for the draft near the thought it answers (sidespot.ts): clear of every card, and neither its line nor any other line crosses a card or a line
-  const sideSpot = (on: Card, w: number, dh: number, kind: 'DE' | 'NEXT', also?: Card) => placeSide({ ...on, ...boxOf(on) }, { w, h: dh }, rCards, live, rOpt, kind, also && { ...also, ...boxOf(also) })
+  // near: around this point instead (where the talk window was); gone: cards about to leave the map
+  const sideSpot = (on: Card, w: number, dh: number, kind: 'DE' | 'NEXT', also?: Card, near?: { x: number; y: number }, gone: string[] = []) =>
+    placeSide({ ...on, ...boxOf(on) }, { w, h: dh }, rCards.filter((c) => !gone.includes(c.id)), live.filter((e) => !gone.includes(e.from) && !gone.includes(e.to)), rOpt, kind, also && { ...also, ...boxOf(also) }, near)
   const asking = useRef(0)
   useEffect(() => {
     if (!comment) asking.current++ // the panel was closed
@@ -1415,12 +1424,12 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
     if (d.x < x0 || d.y < y0 || d.x + d.w > x1 || d.y + d.h > y1) setView(fitView([...shown.map(boxOf), d], b.clientWidth, b.clientHeight, 60, 1))
   }
 
-  // --- challenge (Nicole 2026-12-08): from a voice's card, a line follows the pointer. Click an empty spot: a new card for the person's own view,
-  // and once written the voice answers it once. Click another voice's card: the two talk it over. Either way a conclusion card (a draft) follows.
+  // --- challenge (Nicole 2026-12-08): from a voice's card, a line follows the pointer. Click an empty spot: a small window opens there and the
+  // person talks with the voice until they sum it up (Nicole 2026-12-14). Click another voice on the same card: the two talk it over.
+  // Either way a conclusion card (a draft) follows.
   const isVoice = (c?: Card) => !!c?.side && !c.side.synth
   const [chalRaw, setChal] = useState<{ from: string; x: number; y: number } | null>(null)
   const chal = picking ? null : chalRaw // inviting a side comment ends a challenge
-  const chalCard = useRef(new Map<string, string>()) // a new card for the person's view → the voice it answers
   const [chalBusy, setChalBusy] = useState<{ at: string; text: string; retry?: () => void } | null>(null)
   const chalTicket = useRef(0)
   useEffect(() => {
@@ -1434,40 +1443,141 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
   const voiceName = (m: SideMeta) => personaName(m.persona, m.custom)
   const idOf = (m: SideMeta) => (m.custom ? 'own voice' : m.persona) // the back office's timeline: the same in both languages
   const others = () => s.cards.filter((x) => !x.side?.draft).map((x) => ({ text: x.text, kind: x.kind }))
-  // a conclusion card between the two sides of the exchange (the voice and the person's card, or the two voices), joined from both by
-  // waiting lines (Nicole 2026-12-08); the view brings it into sight
-  const addConclusion = (a: Card, after: Card, text: string, kind: 'DE' | 'NEXT', meta: Parameters<typeof conclusionCard>[2]) => {
+  // a conclusion card: between the two voices of a debate, or where the talk window was (near), joined from the voice(s) by waiting lines
+  // (Nicole 2026-12-08); the view brings it into sight. gone: an earlier conclusion it replaces
+  const addConclusion = (a: Card, also: Card | undefined, text: string, kind: 'DE' | 'NEXT', meta: Parameters<typeof conclusionCard>[2], at?: { x: number; y: number }, gone: string[] = []) => {
     const sz = sizeOf({ text, kind, side: true })
     const dh = LOOK === 'v2' ? sz.h : sz.h + 70
-    const d = conclusionCard(text, kind, meta, LOOK === 'v2' ? nextTo(shown.map(boxOf), boxOf(after), sz, kind, ringKeep) : sideSpot(after, sz.w, dh, kind, a))
-    set((st) => ({ ...st, cards: [...st.cards, d], edges: [...st.edges, { id: uid(), from: a.id, to: d.id, by: 'ai' }, { id: uid(), from: after.id, to: d.id, by: 'ai' }] }))
+    const main = also ?? a
+    const d = conclusionCard(text, kind, meta, LOOK === 'v2' ? nextTo(shown.map(boxOf), boxOf(main), sz, kind, ringKeep) : sideSpot(main, sz.w, dh, kind, also && a, at && { x: at.x + sz.w / 2, y: at.y + dh / 2 }, gone))
+    set((st) => ({
+      ...st,
+      cards: [...st.cards.filter((c) => !gone.includes(c.id)), d],
+      edges: [...st.edges.filter((e) => !gone.includes(e.from) && !gone.includes(e.to)), ...[a, also].filter((x): x is Card => !!x).map((x) => ({ id: uid(), from: x.id, to: d.id, by: 'ai' as const }))],
+    }))
     setSel(d.id)
     inSight({ x: d.x, y: d.y, w: sz.w, h: dh })
   }
-  const runChallenge = async (voiceId: string, youId: string, you: string) => {
-    const v = find(voiceId)
-    const mine = find(youId)
-    if (!v?.side || !mine) return setChalBusy(null)
-    const m = v.side
-    const name = voiceName(m)
-    const ticket = ++chalTicket.current
-    setChalBusy({ at: youId, text: t(`${name} is reading your view…`, `${name}正在讀你的看法…`) })
-    const r = s.demo ? demoChallenge(you) : await ai<ChallengeReply | { failed: string[] }>('challenge', { persona: m.persona, custom: m.custom, comment: { text: v.text }, on: { text: find(m.on)?.text }, you: { text: you }, cards: others() })
-    if (ticket !== chalTicket.current) return
-    const failed = !r ? ['no answer (no AI key, no connection, or the AI service failed)'] : 'failed' in r ? r.failed : null
-    if (failed || !r || 'failed' in r) {
-      logIt(set, { t: 'challenge', persona: name, with: 'you', you, failed: failed ?? undefined })
-      return setChalBusy({ at: youId, text: t(`${name} couldn’t answer right now.`, `${name}現在沒辦法回應。`), retry: () => void runChallenge(voiceId, youId, you) })
-    }
-    const turns: Turn[] = [{ who: name, text: v.text }, { who: 'you', text: you }, { who: name, text: r.reply }]
-    // two points (Nicole 2026-12-09): what the voice agrees with in their view, and what it sees differently (only when it does)
-    const synth = { with: 'you' as const, turns, verdict: r.verdict, agree: r.agree.trim(), differ: r.differ.trim() }
-    const text = pointsText(pointsOf({ ...m, synth })!)
-    logIt(set, { t: 'challenge', persona: name, with: 'you', you, turns, conclusion: text })
-    act('challenge', `${idOf(m)}: ${r.verdict}`)
-    setChalBusy(null)
-    addConclusion(find(voiceId) ?? v, find(youId) ?? mine, text, r.kind, { persona: m.persona, ...(m.custom && { custom: m.custom }), on: youId, synth })
+
+  // --- talking with a voice in the small window (VoiceChat.tsx, talk.ts). The conversation lives on the voice's card, so closing the window,
+  // a reload or a slow answer loses nothing
+  const [talkOn, setTalkOn] = useState<string | null>(null)
+  const talkNow = useRef<string | null>(null) // the same, for an answer that comes back after the window closed
+  useEffect(() => void (talkNow.current = talkOn))
+  const [talkBusy, setTalkBusy] = useState<Record<string, 'reply' | 'sum'>>({})
+  const [sumFailed, setSumFailed] = useState<string | null>(null)
+  const [winBox, setWinBox] = useState<Box | null>(null) // where the window is on the screen, for its line
+  const busyWith = (id: string, w: 'reply' | 'sum' | null) => setTalkBusy(({ [id]: _was, ...rest }) => (w ? { ...rest, [id]: w } : rest))
+  const setTalk = (id: string, f: (k: Talk) => Talk) =>
+    set((st) => ({ ...st, cards: st.cards.map((c) => (c.id === id && c.side ? { ...c, side: { ...c.side, talk: f(c.side.talk ?? { turns: [] }) } } : c)) }))
+  // one entry per conversation in the log, brought up to date until it is summed up; talking on after that starts a new one
+  const logTalk = (id: string, v: Card, turns: Turn[], end: 'open' | 'closed' | 'conclusion', conclusion?: string) => {
+    const on = find(v.side!.on)?.text ?? ''
+    set((p) => {
+      if (!p.cards.some((c) => c.id === id)) return p // the voice's card was thrown away meanwhile
+      const log = p.log ?? []
+      const i = log.findLastIndex((l) => l.t === 'talk' && l.voice === id)
+      const was = log[i]
+      const entry: Log = { t: 'talk', at: Date.now(), voice: id, persona: voiceName(v.side!), on, turns, end, ...(conclusion && { conclusion }) }
+      return { ...p, log: was?.t === 'talk' && was.end !== 'conclusion' ? log.map((l, j) => (j === i ? entry : l)) : [...log, entry] }
+    })
   }
+  const closeTalk = () => {
+    if (!talkOn) return
+    const v = find(talkOn)
+    const k = v?.side?.talk
+    if (v && k && inProgress(k)) {
+      logTalk(v.id, v, k.turns, 'closed')
+      act('talk-closed', `${idOf(v.side!)}, ${mineOf(k).length} lines so far`)
+    }
+    setTalkOn(null)
+    setWinBox(null)
+  }
+  const openTalk = (id: string) => {
+    setSumFailed(null)
+    setSel(null)
+    setTalkOn(id)
+    const v = find(id)
+    if (v?.side) act('talk-open', idOf(v.side))
+  }
+  // 30 s at most; an answer that comes later is dropped
+  const inTime = <T,>(p: Promise<T | null>) => Promise.race([p, new Promise<null>((done) => setTimeout(() => done(null), 30_000))])
+  const about = (v: Card, turns: Turn[]) => ({ persona: v.side!.persona, custom: v.side!.custom, comment: { text: v.text }, on: { text: find(v.side!.on)?.text }, turns, cards: others() })
+  const askVoice = async (id: string, turns: Turn[]) => {
+    const v = find(id)
+    if (!v?.side) return
+    busyWith(id, 'reply')
+    logTalk(id, v, turns, 'open')
+    const n = turns.filter((x) => x.who === 'you').length
+    const r = s.demo ? await new Promise<{ text: string }>((done) => setTimeout(() => done({ text: demoTalk(n - 1) }), 700)) : await inTime(ai<{ text: string } | { failed: string[] }>('talk', about(v, turns)))
+    busyWith(id, null)
+    if (!r || 'failed' in r) return act('talk-failed', idOf(v.side)) // their line stays; the window offers to try again
+    const next = [...turns, { who: voiceName(v.side), text: r.text.trim() }]
+    setTalk(id, (k) => ({ ...k, turns: next }))
+    logTalk(id, v, next, talkNow.current === id ? 'open' : 'closed')
+  }
+  const sendTalk = (id: string, text: string) => {
+    if (risky(text, 'talking with a voice')) return closeTalk() // not stored, not sent
+    const turns = [...(find(id)?.side?.talk?.turns ?? []), { who: 'you', text }]
+    setSumFailed(null)
+    setTalk(id, (k) => ({ ...k, turns, draft: undefined }))
+    void askVoice(id, turns)
+  }
+  const sumTalk = async (id: string) => {
+    const v = find(id)
+    const k = v?.side?.talk
+    if (!v?.side || !k) return
+    setSumFailed(null)
+    busyWith(id, 'sum')
+    const r = s.demo ? await new Promise<SumUp>((done) => setTimeout(() => done(demoSumUp(mineOf(k))), 700)) : await inTime(ai<SumUp | { failed: string[] }>('sumup', about(v, k.turns)))
+    busyWith(id, null)
+    if (!r || 'failed' in r) return (act('talk-failed', `${idOf(v.side)}: summing up`), setSumFailed(id))
+    summed.current = { id, turns: k.turns, r }
+    bumpSummed((n) => n + 1)
+  }
+  // the conclusion is placed from the map as it is when the answer comes, not as it was when they pressed the button
+  const summed = useRef<{ id: string; turns: Turn[]; r: SumUp } | null>(null)
+  const [, bumpSummed] = useState(0)
+  useEffect(() => {
+    const x = summed.current
+    summed.current = null
+    const v = x && find(x.id)
+    if (!x || !v?.side) return
+    const m = v.side
+    const said = [{ who: voiceName(m), text: v.text }, ...x.turns]
+    const synth = { with: 'you' as const, turns: said, said: x.r.said.trim(), agree: x.r.agree.trim(), differ: x.r.differ.trim() }
+    const text = pointsText(pointsOf({ persona: m.persona, custom: m.custom, on: v.id, trap: '', synth })!)
+    setTalk(v.id, (k) => ({ ...k, done: x.turns.length }))
+    logTalk(v.id, v, x.turns, 'conclusion', text)
+    act('talk-summed', `${idOf(m)}, ${mineOf({ turns: x.turns }).length} lines`)
+    if (talkOn === v.id) {
+      setTalkOn(null)
+      setWinBox(null)
+    }
+    // a conclusion of this conversation that is still a draft makes room for the new one; a kept one stays
+    const old = s.cards.filter((c) => c.side?.synth?.with === 'you' && c.side.on === v.id && c.side.draft).map((c) => c.id)
+    addConclusion(v, undefined, text, x.r.kind, { persona: m.persona, ...(m.custom && { custom: m.custom }), on: v.id, synth }, m.talk?.at, old)
+  })
+  // Esc closes the window; the keyboard goes back to the voice's card
+  useEffect(() => {
+    if (!talkOn) return
+    const id = talkOn
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return
+      closeTalk()
+      setTimeout(() => board.current?.querySelector<HTMLElement>(`[data-card="${id}"] .tm3-talkdot, [data-card="${id}"] .tm3-challenge`)?.focus())
+    }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  })
+  const talkCard = talkOn && !picking && !ro ? find(talkOn) : undefined
+  // what the line can do: shown beside the pointer, or along the bottom on a phone (no pointer, no Esc key there)
+  const narrow = innerWidth <= PHONE
+  const chalFrom = chal ? find(chal.from) : undefined
+  const chalName = chalFrom?.side ? voiceName(chalFrom.side) : ''
+  const chalHint = shown.some((c) => canDebate(chalFrom, c))
+    ? t(`Click empty space to talk with ${chalName}, or a lit comment to let the two debate`, `點空白處跟${chalName}聊，或點發亮的留言讓兩位辯論`)
+    : t(`Click empty space to talk with ${chalName}`, `點空白處跟${chalName}聊`)
   const runDebate = async (aId: string, bId: string) => {
     const [a, b] = [find(aId), find(bId)]
     if (!a?.side || !b?.side) return
@@ -1537,15 +1647,11 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
         if (e.target !== board.current) return
         onBlank()
         if (chal) {
-          // the challenge line lands on an empty spot: a new card for the person's own view, joined from the voice
-          const p = pt(e)
-          const id = uid()
-          added.current.add(id)
-          chalCard.current.set(id, chal.from)
-          set((st) => ({ ...st, cards: [...st.cards, { id, text: '', src: 'you', x: p.x - wOf({ text: '' }) / 2, y: p.y - 20, stack: [], t: Date.now() }], edges: [...st.edges, { id: uid(), from: chal.from, to: id, t: Date.now() }] }))
+          // the challenge line lands on an empty spot: the window to talk with the voice opens there
+          const [p, id] = [pt(e), chal.from]
+          setTalk(id, (k) => ({ ...k, at: p }))
           setChal(null)
-          setSel(id)
-          addEventListener('pointerup', () => setEditCard(id), { once: true }) // opened once the button is let go: the press would take the focus away again
+          addEventListener('pointerup', () => openTalk(id), { once: true }) // opened once the button is let go: the press would take the focus away again
           return
         }
         setSel(null)
@@ -1602,6 +1708,10 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
           {openLines.map((o) => (
             <path key={o.key} className="tm3-line is-open" d={o.d} markerEnd={o.key === 'via' ? 'url(#tm3-arrow)' : undefined} />
           ))}
+          {talkCard && winBox && (() => {
+            const a = center(talkCard)
+            return <line x1={a.x} y1={a.y} x2={(winBox.x + winBox.w / 2 - view.x) / view.z} y2={(winBox.y + winBox.h / 2 - view.y) / view.z} className="tm3-temp is-challenge" />
+          })()}
           {chal && find(chal.from) && (() => {
             const a = center(card(chal.from))
             return <line x1={a.x} y1={a.y} x2={chal.x} y2={chal.y} className="tm3-temp is-challenge" />
@@ -1670,10 +1780,10 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
             )}
           </span>
         )}
-        {chal && (
+        {chal && !narrow && (
           // near the right edge the hint sits to the left of the pointer, so it never runs off the board
-          <span className={`tm3-chalhint${chal.x * view.z + view.x > innerWidth - 420 ? ' left' : ''}`} style={{ left: chal.x, top: chal.y, '--z': view.z } as React.CSSProperties}>
-            {t('Click empty space to write your view, or another comment on the same thought to let the two talk · Esc cancels', '點空白處寫下你的看法，或點同一個念頭上的另一張留言讓兩位討論 · 按 Esc 取消')}
+          <span className={`tm3-chalhint${chal.x * view.z + view.x > innerWidth - 540 ? ' left' : ''}`} style={{ left: chal.x, top: chal.y, '--z': view.z } as React.CSSProperties}>
+            {chalHint} · {t('Esc cancels', '按 Esc 取消')}
           </span>
         )}
         {partner && find(partner) && (
@@ -1696,7 +1806,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
             key={c.id}
             data-card={c.id}
             ref={(el) => void (el ? refs.current.set(c.id, el) : refs.current.delete(c.id))}
-            className={`tm-card tm3-card is-${c.kind ?? 'none'}${ghost ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${picking && comment!.on === c.id ? ' is-picked' : ''}${c.side?.synth ? ' is-synth' : ''}${chal && isVoice(c) && c.id !== chal.from ? ' is-target' : ''}${LOOK === 'v2' ? ' ' + sizeClass(box.w, box.h) : ''}${v2Pair.has(c.id) ? ' is-pair' : ''}${twinLit === c.id ? ' is-twin' : ''}`}
+            className={`tm-card tm3-card is-${c.kind ?? 'none'}${ghost ? ' ghost' : ''}${choosing && canTap(c.id) ? ' pickable' : ''}${choosing && c.id === tailId ? ' tail' : ''}${lit.includes(c.id) ? ' cand' : ''}${sel === c.id ? ' sel' : ''}${partner === c.id ? ' lit' : ''}${c.stack.length ? ' stacked' : ''}${drag?.kind === 'move' && drag.id === c.id ? ' dragging' : ''}${c.side ? ' is-side' : ''}${c.side?.draft ? ' is-draft' : ''}${picking ? (canPick(c) && (comment!.step === 'pick' || comment!.step === 'error') ? ' is-pickable' : ' is-unpickable') : ''}${chal && c.id !== chal.from ? (canDebate(find(chal.from), c) ? ' is-pickable' : ' is-unpickable') : ''}${picking && comment!.on === c.id ? ' is-picked' : ''}${c.side?.synth ? ' is-synth' : ''}${chal && canDebate(find(chal.from), c) ? ' is-target' : ''}${LOOK === 'v2' ? ' ' + sizeClass(box.w, box.h) : ''}${v2Pair.has(c.id) ? ' is-pair' : ''}${twinLit === c.id ? ' is-twin' : ''}`}
             style={{ left: c.x, top: c.y, width: box.w, ...(LOOK === 'v2' ? { height: box.h } : {}), ...(LOOK === 'v3' && CHROMIUM && c.kind !== 'A' && !ghost ? glassStyle(box.w, box.h) : {}) }}
             onPointerDown={(e) => {
               if (editCard === c.id || (e.target as HTMLElement).closest('button,input')) return
@@ -1705,8 +1815,8 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
                 // the challenge line lands on a card: another voice → the two talk it over; the voice itself → never mind; any other card → keep looking
                 if (c.id === chal.from) setChal(null)
                 else if (isVoice(c)) {
-                  // two voices only talk it over when both commented on the same thought (Tyler 2026-12-10): otherwise they discuss different things
-                  if (card(chal.from)?.side?.on !== c.side?.on) return say(t('Two voices can only debate when they commented on the same thought.', '要針對同一個念頭的留言，才能辯論。'), 5000)
+                  // two voices only talk it over when both commented on the same card (Tyler 2026-12-10): otherwise they discuss different things
+                  if (!canDebate(find(chal.from), c)) return say(find(chal.from)?.side?.on === c.side?.on ? t('A voice can’t debate itself.', '同一位角色不會跟自己辯論。') : t('Two voices can only debate when they commented on the same card.', '要在同一張卡上留言，才能辯論。'), 5000)
                   setChal(null)
                   void runDebate(chal.from, c.id)
                 }
@@ -1741,23 +1851,12 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
                 defaultValue={c.text}
                 onBlur={(e) => {
                   const t = e.target.value.trim()
-                  const bad = risky(t, 'card')
-                  const fresh = chalCard.current.get(c.id)
-                  chalCard.current.delete(c.id)
-                  // a view the voice already answered, now reworded (Hua 2026-12-11: her changes got no new answer):
-                  // the old conclusion goes and the voice answers the new words
-                  const old = !fresh && t && t !== c.text ? s.cards.filter((x) => x.side?.synth?.with === 'you' && x.side.on === c.id).map((x) => x.id) : []
-                  const voice = fresh ?? (old.length ? s.edges.find((e) => e.to === c.id && find(e.from)?.side && !find(e.from)?.side?.synth)?.from : undefined)
+                  risky(t, 'card')
                   if (t) {
-                    if (fresh) act('my-view')
-                    else if (added.current.has(c.id)) act('new-card')
+                    if (added.current.has(c.id)) act('new-card')
                     else if (t !== c.text) act('edit')
                     edit(c.id, (x) => ({ ...x, text: t }))
-                    if (added.current.delete(c.id)) void sort(c.id, t, !voice)
-                    if (voice && !bad) {
-                      if (old.length) set((st) => ({ ...st, cards: st.cards.filter((x) => !old.includes(x.id)), edges: st.edges.filter((e) => !old.includes(e.from) && !old.includes(e.to)) }))
-                      void runChallenge(voice, c.id, t)
-                    }
+                    if (added.current.delete(c.id)) void sort(c.id, t)
                   } else remove(c.id) // an empty new card disappears
                   setEditCard(null)
                 }}
@@ -1777,12 +1876,12 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
               <>
                 <span className="tm3-sidetag">{tagOf(c.side)}</span>
                 {c.side.trap && <span className="tm3-trap">{t("Noticed: ", "注意到：")}{c.side.trap}</span>}
-                {(c.side.draft || (isVoice(c) && !ro && !walk)) && (
+                {(c.side.draft || (isVoice(c) && !ro)) && (
                   <span className="tm3-draftbar">
                     {/* every draft, conclusions too, has just Keep / Discard (Nicole 2026-12-09); on a conclusion the tapped points are what Keep keeps */}
                     {c.side.draft && (
                       <>
-                        <button className="solid" onClick={() => (act('keep', c.side!.synth ? `conclusion ${picks[c.id]?.length || 'all'} of ${pointsOf(c.side!)?.length ?? 1}` : idOf(c.side!)), keepSide(c.id))}>
+                        <button className="solid" onClick={() => (act('keep', c.side!.synth ? `conclusion ${picks[c.id]?.length || 'all'} of ${(pointsOf(c.side!)?.length ?? 1) - (c.side!.synth.said ? 1 : 0)}` : idOf(c.side!)), keepSide(c.id))}>
                           {t("Keep", "留下")}
                         </button>
                         <button onClick={() => (act('discard', c.side!.synth ? 'conclusion' : idOf(c.side!)), remove(c.id), setSel(null))}>{t("Discard", "丟棄")}</button>
@@ -1794,10 +1893,11 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
                       <button
                         className="tm3-challenge"
                         disabled={picking || !!chal}
-                        title={t("Drag a line to an empty spot to write your own view, or to another voice’s card to let the two talk it over", "拉一條線到空白處寫下你自己的看法，或拉到另一位角色的卡上，讓兩位討論")}
+                        title={t("Draw a line to an empty spot to talk with this voice, or to another comment on the same card to let the two debate", "拉一條線到空白處，跟這位角色聊；或拉到同一張卡上的另一張留言，讓兩位辯論")}
                         onClick={(e) => {
                           e.stopPropagation()
                           setSel(null)
+                          closeTalk()
                           setChal({ from: c.id, ...center(c) })
                         }}
                       >
@@ -1844,6 +1944,20 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
                 </svg>
               </button>
             )}
+            {isVoice(c) && !ro && talkOn !== c.id && inProgress(c.side!.talk) && (
+              // a conversation that is not summed up yet: the way back to it, the same size however far the map is zoomed out (Nicole 2026-12-14)
+              <button
+                className="tm3-talkdot"
+                style={{ '--z': Math.min(1, view.z) } as React.CSSProperties}
+                aria-label={t(`Your talk with ${voiceName(c.side!)} isn’t summed up yet`, `你和${voiceName(c.side!)}的對話還沒整理`)}
+                title={t(`Your talk with ${voiceName(c.side!)} isn’t summed up yet`, `你和${voiceName(c.side!)}的對話還沒整理`)}
+                onClick={() => (setChal(null), closeTalk(), openTalk(c.id))}
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                  <path d="M5 4h14a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 4v-4H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" />
+                </svg>
+              </button>
+            )}
             {c.stack.length > 0 && (
               <button className="tm-badge" onClick={() => setOpenStack(openStack === c.id ? null : c.id)}>
                 ×{c.stack.length + 1}
@@ -1883,7 +1997,7 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
             <div
               key={t.id}
               data-copy={o.id}
-              className={`tm-card tm3-card is-${o.kind ?? 'none'} is-copy${twinLit === o.id ? ' is-twin' : ''}${sel === o.id ? ' sel' : ''}`}
+              className={`tm-card tm3-card is-${o.kind ?? 'none'} is-copy${twinLit === o.id ? ' is-twin' : ''}${sel === o.id ? ' sel' : ''}${chal ? ' is-unpickable' : ''}`}
               style={{ left: t.x, top: t.y, width: wOf(o) }}
               onPointerEnter={() => setTwinLit(o.id)}
               onPointerLeave={() => setTwinLit((x) => (x === o.id ? null : x))}
@@ -1910,6 +2024,35 @@ function MapCanvas({ s, set, risky, onOpen, onPick, onBlank, plan, onFinish, fit
         {guide && find(guide.id) && !ro && <Guide at={guide} add={(a, b) => addDE(find(guide.id)!, a, b)} cancel={() => setGuide(null)} />}
       </div>
 
+      {chal && narrow && <span className="tm3-chalhint is-phone">{chalHint}</span>}
+      {talkCard?.side &&
+        (() => {
+          const b = board.current
+          const id = talkCard.id
+          const k = talkCard.side.talk ?? { turns: [] }
+          const c = boxOf(talkCard)
+          const scr = (p: { x: number; y: number }) => ({ x: p.x * view.z + view.x, y: p.y * view.z + view.y })
+          return (
+            <VoiceChat
+              key={id}
+              name={voiceName(talkCard.side)}
+              comment={talkCard.text}
+              talk={k}
+              hint={s.demo && !unanswered(k) ? (DEMO_TALK[mineOf(k).length]?.you ?? '') : ''}
+              at={scr(k.at ?? { x: c.x + c.w + 24, y: c.y })}
+              card={{ ...scr(c), w: c.w * view.z, h: c.h * view.z }}
+              board={{ w: b?.clientWidth ?? 1200, h: b?.clientHeight ?? 700 }}
+              busy={talkBusy[id] ?? null}
+              sumFailed={sumFailed === id}
+              send={(x) => sendTalk(id, x)}
+              retry={() => void askVoice(id, k.turns)}
+              sum={() => void sumTalk(id)}
+              close={closeTalk}
+              keep={(d) => !isCrisis(d) && (talkCard.side?.talk?.draft ?? '') !== d && setTalk(id, (x) => ({ ...x, draft: d || undefined }))}
+              placed={setWinBox}
+            />
+          )
+        })()}
       {open && (
         <div className="tm-pop">
           <p>{t("This kind of circle is very common. Which of these links do you have the most power to cut? Tap that line.", "這種循環很常見。這幾條線裡，哪一條你最有辦法剪斷？點那條線。")}</p>
@@ -1972,7 +2115,7 @@ const lastVoice = (): Custom | null => {
 
 // zoomed out: a conclusion with points reads "Adler · Seneca" (or "Adler · you"); once one point is kept, the gist of that point
 const pointsShort = (m: SideMeta) => {
-  const ps = keptPoints(m)
+  const ps = keptPoints(m).filter((_, i) => !isSaid(m, i))
   if (ps.length === 1) return shortOf(ps[0].text, 'DE')
   return `${personaName(m.persona, m.custom)} · ${m.synth!.with === 'you' ? t('you', '你') : personaName(m.synth!.with as Persona, m.synth!.withCustom)}`
 }
@@ -1988,7 +2131,7 @@ function Points({ m, picked, onPick, all }: { m: SideMeta; picked?: number[]; on
   return (
     <span className={`tm-text tm3-split${picked?.length ? ' is-choosing' : ''}`}>
       {ps.map((p, i) =>
-        picked ? (
+        picked && !isSaid(m, i) ? (
           <button
             key={i}
             className={`tm3-pos${i === 0 && ps.length > 1 ? ' tm3-common' : ''}${picked.includes(i) ? ' is-chosen' : ''}`}
@@ -2021,10 +2164,10 @@ function Exchange({ card, close }: { card: Card; close: () => void }) {
             <b>{t("The point", "討論的重點")}</b> {m.synth!.point}
           </p>
         )}
-        {m.synth!.turns.map((t, i) => (
-          <p key={i} className={`tm-msg ${t.who === 'you' ? 'you' : 'ai'}`}>
-            <b className="tm3-who">{t.who === 'you' ? 'You' : t.who}</b>
-            {t.text}
+        {m.synth!.turns.map((x, i) => (
+          <p key={i} className={`tm-msg ${x.who === 'you' ? 'you' : 'ai'}`}>
+            <b className="tm3-who">{x.who === 'you' ? t('You', '你') : x.who}</b>
+            {x.text}
           </p>
         ))}
         <p className="tm-msg ai tm3-conclusion">
@@ -2631,7 +2774,16 @@ function Summary({ s, close }: { s: State; close: () => void }) {
             {side.length > 0 && (
               <section className="tm-sgroup k-side">
                 <span className="tm-kind">{t("Side comments", "大家的看法")}</span>
-                {side.map((c) => (
+                {side.map((c) => c.side!.synth?.said ? (
+                  // a talk with a voice: the person's own words are named as theirs, not under the voice's name
+                  <div key={c.id} className="tm3-sumtalk">
+                    {keptPoints(c.side!).map((p, i) => (
+                      <p key={i}>
+                        <b>{t(`${p.who}:`, `${p.who}：`)}</b> {p.text}
+                      </p>
+                    ))}
+                  </div>
+                ) : (
                   <p key={c.id}>
                     <b>{personaName(c.side!.persona, c.side!.custom)}:</b> {c.text}
                   </p>

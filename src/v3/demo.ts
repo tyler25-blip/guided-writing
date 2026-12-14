@@ -4,13 +4,14 @@
 import type { Msg, Notes, State } from './MapApp.tsx'
 import { arrange, lay, makeCards } from './build.ts'
 import type { Kind } from './place.ts'
-import { draftCard, keepCard, type ChallengeReply, type Comment, type Custom, type DebateReply, type Persona } from './side.ts'
+import { draftCard, keepCard, type Comment, type Custom, type DebateReply, type Persona } from './side.ts'
 import { cardSize, sizeOf } from './size.ts'
 import { grid, nextTo, ringRoom } from './grid.ts'
 import { LOOK } from './look.ts'
 import { walkPlan, type Why } from './walk.ts'
 import { t, ZH } from './lang.ts'
-import { CARDS_ZH, CHALLENGE_ZH, DEBATE_ZH, DEMO_COMMENTS_ZH, DEMO_CUSTOM_ZH, DID_ZH, MORE_ZH, NEW_ZH, NEXT_ZH, OUTCOME_ZH, SCRIPT_ZH, SIDE_ZH } from './demo.zh.ts'
+import { quoteOf, type SumUp } from './talk.ts'
+import { CARDS_ZH, CHAT_ZH, DEBATE_ZH, DEMO_COMMENTS_ZH, DEMO_CUSTOM_ZH, MORE_ZH, NEW_ZH, NEXT_ZH, OUTCOME_ZH, SCRIPT_ZH, SIDE_ZH, SUM_ZH, TALK_ON_ZH } from './demo.zh.ts'
 
 // think: the AI's private notes for the AI report (/v3/report): why it asks what it asks, its guess at the core, how they're stuck, what would help; afterThink: the same for the reply after naming
 type Think = { asked: string; core: string; stuck: string; help: string }
@@ -173,14 +174,18 @@ const DEMO_COMMENTS_EN: Record<Persona, Comment> = {
 export const DEMO_COMMENTS: Record<Persona, Comment> = ZH ? DEMO_COMMENTS_ZH : DEMO_COMMENTS_EN
 export const DEMO_CUSTOM: Custom = ZH ? DEMO_CUSTOM_ZH : { name: 'My grandma', about: 'Raised five kids, has seen worse, says it straight but kindly' }
 export const demoComment = (p: Persona) => DEMO_COMMENTS[p]
-// challenge (demo; every voice answers alike): the voice answers the person's own view (agrees when it names something they did, pushes back gently otherwise), then one conclusion
-export function demoChallenge(you: string): ChallengeReply {
-  if (ZH) return DID_ZH.test(you) ? CHALLENGE_ZH.agree : CHALLENGE_ZH.push
-  const agree = /\b(i|i've|i have|i did|i stayed|i took|i asked|i can|i could|i will)\b/i.test(you)
-  return agree
-    ? { verdict: 'agree', reply: 'Yes. What you wrote is something only you could know, and it is about what you did, not what he might say. That part holds.', kind: 'NEXT', agree: 'What you did since Anna left is real, whatever he says tomorrow.', differ: '' }
-    : { verdict: 'push', reply: 'I hear you. But that is still his part of tomorrow, and you cannot know it tonight. What is the part that is yours?', kind: 'DE', agree: 'Tomorrow’s talk matters to you, and that care is worth taking seriously.', differ: 'What he will say is still his part; what you bring and how you answer is yours.' }
-}
+// talking with a voice (demo; every voice answers alike): two scripted exchanges, the person's lines filled in (they can be changed),
+// then one line that keeps it open; summing up quotes the person's first line
+const CHAT_EN = [
+  { you: 'But whether I keep my job is his decision', ai: 'That decision really is in his hands. And all evening you have been replaying how he said it. Does the replaying change what he decides?' },
+  { you: 'No, but I can’t stop', ai: 'It keeps coming back because this work matters to you. That care can stay. Besides the replaying, what is within your reach tonight?' },
+]
+export const DEMO_TALK = ZH ? CHAT_ZH : CHAT_EN
+export const demoTalk = (n: number): string => DEMO_TALK[n]?.ai ?? (ZH ? TALK_ON_ZH : 'I will stay with that for a moment. Tell me a little more about it.')
+export const demoSumUp = (mine: string[]): SumUp => ({
+  said: quoteOf(mine.slice(0, 1)),
+  ...(ZH ? SUM_ZH : { agree: 'That decision is in his hands, and nobody can know it tonight.', differ: 'How this evening goes is still yours; replaying it does not change what he decides.', kind: 'DE' as const }),
+})
 // two voices argue it out (demo): a fixed exchange that fits the story, then the three points: what both accept and each one's case
 export function demoDebate(): DebateReply {
   if (ZH) return DEBATE_ZH

@@ -48,17 +48,17 @@ export function tourSteps(id: TourId, name: string, ids: { voice?: string; voice
       { at: q('[data-tour="invite"]'), text: t('Want another view? Invite a thinker to leave a comment beside one of your cards.', '想聽聽不同的看法時，按這裡，請一位思想家在你的一張卡片旁留言。') },
       // the side comments, on the sample map's three comment cards (a real map has none yet when the tour runs)
       { at: cardEl(ids.voice), text: t('A comment arrives as a draft. Keep it if it helps, discard it if not.', '留言會先以草稿出現。有幫助就按「留下」，不需要就「丟棄」。') },
-      { at: cardEl(ids.voice), text: t('To talk back, click “Challenge”, then an empty spot, and write what you think: the voice replies with one point it agrees with and one it sees differently.', '想回應他，按「辯論」再點空白處，寫下你的想法，他會回你一點同意、一點不同。') },
-      { at: () => [...cardEl(ids.voices?.[0])(), ...cardEl(ids.voices?.[1])()], text: t('Or click “Challenge” on one comment, then on another comment on the same thought: the two voices talk it over and leave a conclusion. Click the points you want to keep, then “Keep”.', '也可以按一張留言的「辯論」，再點同一個念頭上的另一張留言，兩位會討論一次並留下結論。點選想留下的論點，再按「留下」。') },
+      { at: cardEl(ids.voice), text: t('To talk back, click “Challenge”, then an empty spot. Talk as long as you like, then sum it up.', '想回應他，按「辯論」再點空白處，就能跟他聊。聊夠了再整理成結論。') },
+      { at: () => [...cardEl(ids.voices?.[0])(), ...cardEl(ids.voices?.[1])()], text: t('When two voices commented on the same card, click “Challenge” on one, then the other: the two debate.', '同一張卡上有兩位角色留言時，按一張的「辯論」，再點另一張，兩位就會辯論。') },
       { at: q('[data-tour="enough"]'), text: t("When it feels like enough, click here to see tonight's summary.", '覺得夠了就按這裡，會看到今晚的總結。') },
       // after the session ended there is no "enough" button, only Summary: one of the two is on the screen
       { at: q('[data-tour="summary"]'), text: t("Tonight's summary is here whenever you want to see it again. You can keep working on the map.", '想再看今晚的總結，隨時按這裡。地圖還可以繼續整理。') },
     ]
   if (id === 'C1')
-    return [{ at: cardEl(ids.voice), text: t('Keep it if it helps, discard it if not. To talk back, click “Challenge”, then an empty spot, and write what you think: the voice replies with one point it agrees with and one it sees differently.', '喜歡就按「留下」，不需要就「丟棄」。想和他對話，按「辯論」再點空白處，寫下你的想法，他會回你一點同意、一點不同。') }]
+    return [{ at: cardEl(ids.voice), text: t('Keep it if it helps, discard it if not. To talk back, click “Challenge”, then an empty spot. Talk as long as you like, then sum it up.', '喜歡就按「留下」，不需要就「丟棄」。想回應他，按「辯論」再點空白處，就能跟他聊。聊夠了再整理成結論。') }]
   if (id === 'C2') {
     const [a, b] = ids.voices ?? []
-    return [{ at: () => [...cardEl(a)(), ...cardEl(b)()], text: t('Click “Challenge” on one voice’s card, then click the other: the two talk it over about your thought. Or click an empty spot instead, and write back to that voice yourself.', '按一張留言卡的「辯論」，再點另一張留言卡，兩位角色會針對你的念頭討論一次。也可以改點空白處，寫下你的想法，直接和那位角色對話。') }]
+    return [{ at: () => [...cardEl(a)(), ...cardEl(b)()], text: t('When two voices commented on the same card, click “Challenge” on one, then the other: the two debate.', '同一張卡上有兩位角色留言時，按一張的「辯論」，再點另一張，兩位就會辯論。') }]
   }
   return [{ at: cardEl(ids.conclusion), text: t('Click the points you want to keep, then “Keep”. If you pick none, all of them stay.', '點選你想留下的那幾點，再按「留下」。沒選的話，全部留下。') }]
 }
