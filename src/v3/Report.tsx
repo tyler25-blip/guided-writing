@@ -277,7 +277,7 @@ const ACT: Record<string, string> = {
   tour: 'tour', 'pick-voice': 'picked a voice', comment: 'side comment shown', 'comment-failed': 'side comment failed', keep: 'kept', discard: 'discarded',
   challenge: 'answered a voice', 'my-view': 'wrote their own view', debate: 'two voices talked it over', kind: 'changed a card’s kind to', link: 'drew a line',
   move: 'moved a card', edit: 'edited a card', 'new-card': 'added a card', arrange: 'Arrange for me', 'undo-arrange': 'undid Arrange', enough: 'pressed enough',
-  summary: 'opened the summary', 'new-map': 'started a new map', lang: 'switched language to',
+  summary: 'opened the summary', 'new-map': 'started a new map', lang: 'switched language to', progress: 'progress ring',
 }
 function Acts({ acts }: { acts: Act[] }) {
   const t0 = acts[0].at
