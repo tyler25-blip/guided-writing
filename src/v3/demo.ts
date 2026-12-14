@@ -85,6 +85,7 @@ export const afterNaming = (lastAi: string, names: string[]) => {
 // the scripted AI's private notes after step i's reply (names: the reply after they put a word to the feeling).
 // heard = the cards the script cuts from that line; have = everything cut so far; deAsked counts the invitations to see it another way
 const DE_ASKED = [0, 0, 0, 0, 1, 2, 2, 2]
+const ASKS = ['B', 'C', 'word', 'A', 'evidence', 'DE', 'NEXT', 'none'] // what each reply asks for; after the word it asks what else happened
 export function demoNotes(i: number, names?: string[]): Notes {
   const st = SCRIPT[i]
   const t = (names && st.afterThink) || st.think
@@ -100,6 +101,7 @@ export function demoNotes(i: number, names?: string[]): Notes {
     ready: !!st.propose,
     heard: names ? [{ kind: 'C', text: names.join(', ') }] : CARDS.filter((c) => c.step === i).map((c) => ({ kind: c.kind, text: c.text })),
     asked_because: t.asked,
+    asks: names ? 'A' : (ASKS[i] ?? 'none'),
   }
 }
 

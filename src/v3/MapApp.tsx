@@ -28,6 +28,8 @@ import { ai, getKey, hasServer, NEED_KEY, setDemo, setKey } from './link.ts'
 import { describe, feels, fitView, freeSpot, freeSpotLinked, guessKind, LABEL, optionsFor, segments, summaryOf, tidyPiles, zoomAt, layered, type Kind, type Piles, type View } from './place.ts'
 import { getConsent, newSid, saveConsent, upload, type Consent } from './cloud.ts'
 import { act, onAct, type Act } from './acts.ts'
+import { ChatProgress } from './Progress.tsx'
+import { progressOf } from './progress.ts'
 import { Tour } from './Tour.tsx'
 import { seenTours, tourSteps, type TourId } from './tour.ts'
 import { file as fileMap, open as openOld, readHistory, writeHistory } from './history.ts'
@@ -40,7 +42,7 @@ type Step = { when: string; will: string } // a Next step card: "When {when}, I 
 export type Card = { id: string; text: string; src: Src; x: number; y: number; stack: string[]; kind?: Kind; names?: string[]; from?: number; at?: number; step?: Step; t?: number; pile?: Kind; beside?: string; side?: SideMeta; check?: Check; ring?: { x: number; y: number } } // ring = look=v3: where its copy sits on the loop's circle (onefact.ts), set by the layout; check = a next step's three-day check-in (Part 3); side = a side comment from an AI persona (draft until kept); pile = the pile it still lies in; from = index into msgs of the message it came from; at = story-time rank of a fact (1 = earliest, from the AI or the script); t = last edited; beside = the walk's card it was added beside (on a level with it)
 export type Edge = { id: string; from: string; to: string; label?: string; by?: 'ai'; t?: number; cut?: boolean; loop?: boolean } // cut: the line the person chose to break the circle at; loop: on the circle when the map was laid out; by: drawn by "Lay it out for me" until the person keeps it; label: older maps only
 // notes: the AI's private understanding after this reply (what material is there, the core, how they're stuck). Never shown in the chat.
-export type Notes = { have: Record<string, boolean>; events?: number; named?: boolean; deAsked?: number; core: string; stuck: string; help: string; ready: boolean; heard?: { kind: string; text: string }[]; asked_because?: string } // heard / asked_because: for the AI report (/v3/report); older saves lack them
+export type Notes = { have: Record<string, boolean>; events?: number; named?: boolean; deAsked?: number; core: string; stuck: string; help: string; ready: boolean; heard?: { kind: string; text: string }[]; asked_because?: string; asks?: string } // heard / asked_because: for the AI report (/v3/report); asks: what the reply asks for (the line next to the progress ring); older saves lack them
 export type Msg = { role: 'you' | 'ai'; text: string; propose?: boolean; declined?: boolean; notes?: Notes; options?: string[]; naming?: boolean; why?: Why } // why: the demo presenter's popup for this reply; propose: the AI offers a map; options: two words offered for the feeling; naming: the person's chosen words
 type Phase = 'chat' | 'layout' | 'map'
 // inviting a side comment: choose a persona (or describe one: step 'custom'), then pick one card on the map (on): a thought, a feeling or
@@ -755,6 +757,8 @@ function Chat({ s, set, risky, onRisk, say, ro, focus, notice }: { s: State; set
                   <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
                 </svg>
               </button>
+              {/* no progress to show while someone may be in danger */}
+              {!s.risk && <ChatProgress msgs={s.msgs} />}
               <button className="tm-send solid" aria-label={t("Send", "送出")} onClick={send} disabled={!draft.trim()}>
                 {draft.trim() ? (
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -768,7 +772,7 @@ function Chat({ s, set, risky, onRisk, say, ro, focus, notice }: { s: State; set
               </button>
             </div>
           </div>
-          {!s.risk && s.msgs.some((m) => m.role === 'you' && !m.naming) && !propose && (
+          {!s.risk && progressOf(s.msgs).late && !propose && (
             <button className="tm-early" onClick={go}>
               {t("Spread it out now", "現在攤開")}
             </button>

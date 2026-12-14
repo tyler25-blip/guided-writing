@@ -47,6 +47,8 @@
 .tm-hint { color: var(--mid); font-size: 13px; margin: 0; }
 .tm-toast { position: fixed; left: 50%; top: 64px; z-index: 1000; transform: translateX(-50%); /* top: the docked question box covers the bottom (Tyler 2026-12-10) */ background: var(--ink); color: #FFFFFF; padding: 8px 14px; border-radius: 999px; font-size: 13px; box-shadow: var(--sh-md); }
 .tm .tm-early { margin-top: 8px; font-size: 12px; }
+/* its row is kept free while it is not there: the box does not jump when it comes, and on a phone the ? button does not cover send */
+.tm-chat:has(> .tm-input):not(:has(> .tm-early)) { padding-bottom: 56px; }
 
 /* ---- layout: chat phase = one full-width chat on the sky; map phase = glass conversation pane left + the sky canvas right ---- */
 .tm-left { flex: 1; min-width: 0; min-height: 0; display: flex; background: transparent; }
@@ -89,12 +91,23 @@
 .tm-ownrow { display: flex; gap: 6px; }
 .tm-ownrow input { flex: 1; font: inherit; font-size: 14px; border: 1px dashed var(--ctl); border-radius: 999px; padding: 4px 12px; outline: none; }
 /* composer: a white glass pill, white round mic, blue round send */
-.tm-input { width: min(720px, 100%); box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--glass-border); border-radius: 16px; padding: 12px 12px 8px 16px; box-shadow: var(--sh-md); }
+.tm-input { position: relative; width: min(720px, 100%); box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--glass-border); border-radius: 16px; padding: 12px 12px 8px 16px; box-shadow: var(--sh-md); }
 .tm-input:hover, .tm-input:focus-within { box-shadow: 0 0 0 1px var(--ctl), var(--sh-md); }
 .tm .tm-input textarea { border: 0; resize: none; font: inherit; background: transparent; outline: none; }
 .tm .tm-input textarea:focus-visible { outline: none; }
-.tm-inrow { display: flex; justify-content: space-between; align-items: center; }
-.tm .tm-mic, .tm .tm-send { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 999px; }
+.tm-inrow { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+/* progress, at the bottom right next to send; its list opens above the box, so what they are writing stays in view */
+.tm-prog { margin-left: auto; min-width: 0; }
+.tm .tm-prog-line { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px; background: transparent; box-shadow: none; color: var(--mid); font-weight: 400; line-height: 18px; text-align: right; }
+.tm .tm-prog-line:hover { background: var(--fill); box-shadow: none; }
+.tm-prog-line > span { display: flex; }
+.tm-prog-ring { flex: none; }
+.tm-prog-track { stroke: var(--line); }
+.tm-prog-arc { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray 0.6s ease; }
+.tm-prog-tick { stroke: var(--accent); }
+.tm-prog-more { list-style: none; position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 6; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--solid); box-shadow: var(--sh-lg), var(--sh-sm); font-size: 13px; line-height: 18px; }
+.tm-prog-more li { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.tm .tm-mic, .tm .tm-send { flex: none; width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 999px; }
 .tm .tm-mic { background: var(--solid); color: var(--accent); }
 .tm .tm-send { background: var(--accent); color: #FFFFFF; box-shadow: none; }
 .tm .tm-send:disabled { background: var(--fill); color: var(--soft); }
