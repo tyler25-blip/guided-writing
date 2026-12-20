@@ -6,5 +6,5 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   base: process.env.PAGES ? '/guided-writing/' : '/',
   plugins: [react()],
-  server: { proxy: { '/api': 'http://localhost:8787' } },
+  server: { proxy: { '/api/v4': 'http://localhost:8790', '/api': 'http://localhost:8787' } },
 })

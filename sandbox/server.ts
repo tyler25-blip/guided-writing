@@ -7,6 +7,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { isCrisis } from '../src/triggers.ts'
 import { MODES, OPEN, SCHEMA, type Mode } from './prompt.ts'
+import { systemFor, TURN_SCHEMA, type Card } from './brain-v4.ts'
 
 const PORT = Number(process.env.SANDBOX_PORT ?? 8790)
 const HOST = process.env.SANDBOX_HOST ?? '127.0.0.1'
@@ -94,6 +95,34 @@ async function chat(r: Req) {
   }
 }
 
+// /v4/ai: one turn of the main AI on the new interface (cards, map, characters). Returns JSON for the page.
+type V4Req = { model?: string; effort?: 'low' | 'medium' | 'high'; messages: Turn[]; cards: Card[]; friends: string[]; crisis: boolean }
+async function v4turn(r: V4Req) {
+  const model = r.model && PRICE[r.model] ? r.model : 'claude-opus-5-5'
+  const effort = r.effort ?? 'medium'
+  const t0 = Date.now()
+  const res: any = await client!.messages.create({
+    model,
+    max_tokens: 8000,
+    system: systemFor(r.cards, r.friends, r.crisis),
+    thinking: { type: 'adaptive', display: 'summarized' },
+    output_config: { effort, format: { type: 'json_schema', schema: TURN_SCHEMA } },
+    messages: r.messages.length ? r.messages : [{ role: 'user', content: OPEN }],
+  } as any)
+  const blocks: any[] = res.content ?? []
+  const text = blocks.filter((b) => b.type === 'text').map((b) => b.text).join('')
+  const thinking = blocks.filter((b) => b.type === 'thinking').map((b) => b.thinking).join('\n\n')
+  const [pi, po] = PRICE[model]
+  const cost = ((res.usage?.input_tokens ?? 0) * pi + (res.usage?.output_tokens ?? 0) * po) / 1e6
+  const base = { ms: Date.now() - t0, model, effort, stop_reason: res.stop_reason, thinking, cost }
+  if (res.stop_reason === 'refusal') return { ...base, refusal: { category: res.stop_details?.category ?? null, explanation: res.stop_details?.explanation ?? null } }
+  try {
+    return { ...base, out: JSON.parse(text) }
+  } catch {
+    return { ...base, out: { reply: text, propose_card: false, recommend: '', crisis: false }, parseError: true }
+  }
+}
+
 function log(entry: unknown) {
   mkdirSync('logs', { recursive: true })
   appendFileSync(`logs/sandbox-${new Date().toISOString().slice(0, 10)}.jsonl`, JSON.stringify(entry) + '\n')
@@ -104,6 +133,24 @@ createServer(async (req, res) => {
   if (req.method === 'GET' && (req.url === '/' || req.url === '/index.html'))
     return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(readFileSync(PAGE))
   if (req.url === '/api/health') return json(200, { key: hasKey })
+  if (req.url === '/api/v4/health') return json(200, { key: hasKey })
+  if (req.url === '/api/v4/turn' && req.method === 'POST') {
+    if (!client) return json(503, { error: '.env 裡沒有 ANTHROPIC_API_KEY。' })
+    let raw = ''
+    for await (const chunk of req) raw += chunk
+    if (raw.length > 1_000_000) return json(413, { error: '對話太長' })
+    const r = JSON.parse(raw) as V4Req
+    try {
+      const out = await v4turn(r)
+      log({ at: new Date().toISOString(), page: 'v4/ai', last_user: r.messages.at(-1)?.content, cards: r.cards.length, ...out })
+      console.log(`[v4/ai] ${out.model} ${out.stop_reason}${'refusal' in out ? ` (${out.refusal?.category})` : ''} ${out.ms}ms $${out.cost.toFixed(4)}`)
+      return json(200, out)
+    } catch (e: any) {
+      const msg = e instanceof Anthropic.APIError ? `API ${e.status}: ${e.message}` : String(e?.message ?? e)
+      console.error('[v4/ai]', msg)
+      return json(502, { error: msg })
+    }
+  }
   if (req.url === '/api/chat' && req.method === 'POST') {
     if (!client) return json(503, { error: '.env 裡沒有 ANTHROPIC_API_KEY。放好金鑰後重新啟動沙盒（npm run sandbox）。' })
     let raw = ''

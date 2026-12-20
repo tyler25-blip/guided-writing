@@ -1,0 +1,32 @@
+/* /v4/ai sandbox additions on top of src/v4/app.css: cards on the map, the proposed card in the chat, the debug drawer. */
+.v4 {
+  --k-event: #fffaf0;
+  --k-thought: #f6ffd1;
+  --k-feeling: #e8f4fe;
+  --k-other: #eef3ff;
+  --k-next: #fff1e3;
+}
+.ai-lines { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.ai-lines path { fill: none; stroke: #8a94a3; stroke-width: 1.6; }
+.ai-lines text { font-size: 12px; fill: var(--ink-2); }
+
+.ai-card { position: absolute; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--k-event); box-shadow: 0 2px 10px rgb(15 23 38 / 0.06); }
+.ai-card small, .ai-proposal small { color: var(--ink-2); font-weight: 700; letter-spacing: 0.3px; }
+.ai-card p { font-size: 15px; line-height: 1.45; }
+.ai-card.is-thought, .ai-proposal.is-thought { background: var(--k-thought); }
+.ai-card.is-feeling, .ai-proposal.is-feeling { background: var(--k-feeling); }
+.ai-card.is-other_view, .ai-proposal.is-other_view { background: var(--k-other); }
+.ai-card.is-next_step, .ai-proposal.is-next_step { background: var(--k-next); }
+.ai-card.is-focus { border: 2px solid var(--brand); box-shadow: 0 4px 18px rgb(3 86 222 / 0.18); }
+.ai-focus { align-self: flex-start; padding: 2px 8px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 11px; font-weight: 700; }
+
+.ai-proposal { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 12px 16px; border: 1px dashed #b9c2cf; border-radius: 12px; background: var(--k-event); }
+.ai-proposal b { font-size: 15px; line-height: 1.45; font-weight: 400; }
+.ai-proposal .v4-acts { margin-top: 4px; }
+.ai-proposal.is-done { opacity: 0.7; border-style: solid; }
+.ai-state { font-weight: 400 !important; }
+
+.ai-dbg { width: 100%; font-size: 12px; color: var(--ink-2); }
+.ai-dbg summary { cursor: pointer; }
+.ai-dbg pre { margin: 6px 0 0; padding: 8px 10px; max-height: 240px; overflow: auto; white-space: pre-wrap; font: inherit; background: #f6f7f9; border-radius: 8px; }
+.ai-warn { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: #fdecea; color: #a3352a; font-size: 13px; }
