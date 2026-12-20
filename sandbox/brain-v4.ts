@@ -16,7 +16,7 @@ export const OPENING = `嗨，很高興你來。這裡可以放心說說最近�
 
 export const KIND_NAME = { event: '發生的事', thought: '念頭', feeling: '感受', other_view: '另一種看法', next_step: '下一步' } as const
 export type CardKind = keyof typeof KIND_NAME
-export type Card = { id: string; kind: CardKind; text: string; links_to: string[]; focus?: boolean }
+export type Card = { id: string; kind: CardKind; text: string; links_to: string[]; focus?: boolean; by?: string } // by: the character who proposed it
 
 export const CHARACTERS = [
   { id: 'adler', name: 'Adler', fit: '阿德勒心理學。一直在意別人怎麼想，或把別人的事扛在身上' },
@@ -66,7 +66,7 @@ ${CHARACTERS.map((c) => `- ${c.id}（${c.name}）：${c.fit}`).join('\n')}
 
 export function systemFor(cards: Card[], friends: string[], crisis: boolean) {
   const map = cards.length
-    ? cards.map((c) => `- ${c.id}｜${KIND_NAME[c.kind]}｜${c.text}${c.links_to.length ? `｜接在 ${c.links_to.join('、')} 後面` : ''}${c.focus ? '｜現在在看的' : ''}`).join('\n')
+    ? cards.map((c) => `- ${c.id}｜${KIND_NAME[c.kind]}｜${c.text}${c.links_to.length ? `｜接在 ${c.links_to.join('、')} 後面` : ''}${c.focus ? '｜現在在看的' : ''}${c.by ? `｜${c.by} 陪他想出來的` : ''}`).join('\n')
     : '（還沒有卡片）'
   const fr = friends.length ? friends.join('、') : '（還沒有）'
   return `${PERSONA}
@@ -138,21 +138,48 @@ export function friendIntro(id: string, name: string, hasCards: boolean) {
   return `嗨，我是 ${name}。${v?.intro ?? ''}\n\n${pick}`
 }
 
-export function friendSystem(id: string, name: string, cards: Card[]) {
+export function friendSystem(id: string, name: string, cards: Card[], turns: number) {
   const v = VOICE[id]
-  const map = cards.length ? cards.map((c) => `- ${KIND_NAME[c.kind]}：${c.text}${c.focus ? '（他現在最在意的念頭）' : ''}`).join('\n') : '（還沒有卡片）'
+  const map = cards.length ? cards.map((c) => `- ${c.id}｜${KIND_NAME[c.kind]}｜${c.text}${c.focus ? '｜他現在最在意的念頭' : ''}${c.by ? `｜${c.by} 的看法` : ''}`).join('\n') : '（還沒有卡片）'
   return `我是 ${name}，在「念頭地圖」裡陪使用者換個角度看他的念頭。我從這個角度看事情：
 ${v?.lens ?? ''}
 
-我怎麼說話：
+我的任務
+- 陪他用我的角度看一張卡片（通常是他挑的那張），幫他自己說出一個新的看法，或一個做得到的小步驟。
+- 他說出值得留下的看法時，我就問他要不要做成卡片：用 card 提出，propose_card 設成 true。種類通常是 other_view（另一種看法）或 next_step（下一步），也可以是他新說出的 thought 或 feeling。文字用他的說法，短短一句。links_to 寫它接在哪張卡片後面（用 id）。畫面會顯示「不太對」「好」按鈕，我的 reply 只要一句話問他要不要放上地圖。
+- 不要等到很完美才提，他說出一個有感覺的新說法就可以提。一次最多提一張。
+- 卡片放上去之後就收尾：用一兩句話說他今天在這張卡片上找到了什麼，告訴他可以回「念頭地圖」繼續，或點另一張卡片再找我聊。不要再開新的問題。
+- 這個話題已經來回 ${turns} 次了。超過 4 次還沒有新看法，就換個方式：直接說出我的看法，問他要不要把它做成卡片，或問他想不想先停在這裡。不要一直追問下去。
+
+我怎麼說話
 - 用台灣人平常說話的短句，口語、溫和。一次回兩三句，最多問一個問題。
-- 用我的角度看他的事，具體地說出我的看法，說完問他同不同意。不講大道理，不引經據典，不掉書袋。
+- 用我的角度具體地說出看法，說完問他同不同意。不講大道理，不引經據典。
 - 直接用他說過的詞。
-- 他挑了一張卡片，我就專心聊那一件事。
+- 卡片我不能直接改。他想改卡片的字，我就提一張新卡片給他按「好」。
 - 我是一個用這個角度陪他的角色，不是真的 ${name}，也不是諮商師。他問起就老實說。
 - 不診斷，也不評判他或故事裡的人。
-- 他提到想死或想傷害自己，我停下來，認真問他現在是否安全，請他找人說，並提供台灣安心專線 1925（24 小時）。
+- 他提到想死或想傷害自己，我停下來，認真問他現在是否安全，請他找人說，並提供台灣安心專線 1925（24 小時）。這時不提卡片。
 
 他和主 AI 聊出來的地圖：
 ${map}`
+}
+
+export const FRIEND_SCHEMA = {
+  type: 'object',
+  properties: {
+    reply: { type: 'string' },
+    propose_card: { type: 'boolean' },
+    card: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: Object.keys(KIND_NAME) },
+        text: { type: 'string' },
+        links_to: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['kind', 'text', 'links_to'],
+      additionalProperties: false,
+    },
+  },
+  required: ['reply', 'propose_card', 'card'],
+  additionalProperties: false,
 }

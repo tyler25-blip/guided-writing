@@ -165,32 +165,68 @@ export default function App() {
     ask(next)
   }
 
-  // a character's chat: their own AI (sandbox voices), with the map as context
-  const sayFriend = (p: Person) => async (text: string) => {
-    const put = (m: Omit<Msg, 'id'>) => (c: State): State => ({ ...c, chats: { ...c.chats, [p.id]: [...(c.chats[p.id] ?? []), { id: uid(), ...m }] } })
-    const card = attached[p.id]
-    const about = card ? { kind: card.kind, text: card.text } : undefined
-    setAttached((a) => ({ ...a, [p.id]: undefined }))
-    setS(put({ who: 'you', text, about }))
-    if (isCrisis(text)) return setS(put({ who: 'ai', text: CRISIS_REPLY }))
-    const intro = friendIntro(p.id, p.name, s.cards.length > 0)
-    const past = [...(s.chats[p.id] ?? []).filter((m) => !m.dbg?.error && !m.dbg?.refusal), { id: '', who: 'you' as const, text, about }]
-    const messages = [{ role: 'user', content: '（他打開了和你的聊天）' }, { role: 'assistant', content: intro }, ...past.map((m) => ({ role: m.who === 'you' ? 'user' : 'assistant', content: m.about ? `（關於地圖上這張卡片：${KIND_NAME[m.about.kind]}「${m.about.text}」）\n${m.text}` : m.text }))]
+  // a character's chat: their own AI (sandbox voices), with the map as context. It can propose a card too.
+  const askFriend = async (p: Person, chat: Msg[], cards: Card[]) => {
+    const intro = friendIntro(p.id, p.name, cards.length > 0)
+    const past = chat.filter((m) => !m.dbg?.error && !m.dbg?.refusal)
+    const content = (m: Msg) => {
+      if (m.who === 'ai') return m.card ? `${m.text}\n[我提出的卡片：${KIND_NAME[m.card.kind]}「${m.card.text}」]` : m.text
+      const head = m.about ? `（關於地圖上這張卡片：${KIND_NAME[m.about.kind]}「${m.about.text}」）\n` : ''
+      return head + m.text + (m.note ? `\n${m.note}` : '')
+    }
+    const messages = [{ role: 'user', content: '（他打開了和你的聊天）' }, { role: 'assistant', content: intro }, ...past.map((m) => ({ role: m.who === 'you' ? 'user' : 'assistant', content: content(m) }))]
+    // how long this topic has gone on: user turns since the last card was picked (or since the start)
+    const lastPick = past.map((m) => !!m.about).lastIndexOf(true)
+    const turns = past.slice(Math.max(0, lastPick)).filter((m) => m.who === 'you').length
     setTyping(p.id)
     let msg: Omit<Msg, 'id'>
     let add = 0
     try {
-      const r = await fetch('/api/v4/friend', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: MODEL, effort: EFFORT, id: p.id, name: p.name, messages, cards: s.cards }) })
+      const r = await fetch('/api/v4/friend', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: MODEL, effort: EFFORT, id: p.id, name: p.name, messages, cards, turns }) })
       const res = await r.json()
       if (!r.ok) throw new Error(res.error ?? r.status)
       add = res.cost ?? 0
       const dbg = { model: res.model, ms: res.ms, cost: res.cost, thinking: res.thinking }
-      msg = res.refusal ? { who: 'ai', text: '抱歉，這一句我沒有接好。可以換個說法嗎？', dbg: { ...dbg, refusal: res.refusal.category ?? 'null' } } : { who: 'ai', text: res.text, dbg }
+      if (res.refusal) msg = { who: 'ai', text: '抱歉，這一句我沒有接好。可以換個說法嗎？', dbg: { ...dbg, refusal: res.refusal.category ?? 'null' } }
+      else {
+        const o = res.out
+        const card = o.propose_card && o.card?.text ? { kind: o.card.kind, text: o.card.text, links_to: (o.card.links_to ?? []).filter((id: string) => cards.some((c) => c.id === id)), focus: false, state: 'open' as const } : undefined
+        msg = { who: 'ai', text: o.reply, card, dbg }
+      }
     } catch (e) {
       msg = { who: 'ai', text: '連不上 AI。', dbg: { error: String((e as Error).message ?? e) } }
     }
     setTyping(null)
-    setS((c) => ({ ...put(msg)(c), cost: c.cost + add }))
+    setS((c) => ({ ...c, cost: c.cost + add, chats: { ...c.chats, [p.id]: [...(c.chats[p.id] ?? []), { id: uid(), ...msg }] } }))
+  }
+
+  const sayFriend = (p: Person) => (text: string) => {
+    const card = attached[p.id]
+    const about = card ? { kind: card.kind, text: card.text } : undefined
+    setAttached((a) => ({ ...a, [p.id]: undefined }))
+    const chat = [...settle(s.chats[p.id] ?? []), { id: uid(), who: 'you' as const, text, about }]
+    if (isCrisis(text)) return setS({ ...s, crisis: true, chats: { ...s.chats, [p.id]: [...chat, { id: uid(), who: 'ai', text: CRISIS_REPLY }] } })
+    setS({ ...s, chats: { ...s.chats, [p.id]: chat } })
+    askFriend(p, chat, s.cards)
+  }
+
+  // 好 / 不太對 on a card a character proposed: it goes on the shared map, marked with who helped
+  const pickFriend = (p: Person) => (msgId: string, yes: boolean) => {
+    const old = s.chats[p.id] ?? []
+    const m = old.find((x) => x.id === msgId)
+    if (!m?.card) return
+    let cards = s.cards
+    let placed: string | undefined
+    if (yes) {
+      placed = `c${s.cards.length + 1}`
+      cards = [...s.cards, { id: placed, kind: m.card.kind, text: m.card.text, links_to: m.card.links_to, by: p.name }]
+    }
+    const chat = [
+      ...old.map((x) => (x.id === msgId ? { ...x, card: { ...m.card!, state: yes ? ('yes' as const) : ('no' as const), placed } } : x)),
+      { id: uid(), who: 'you' as const, text: yes ? '好' : '不太對', note: yes ? `（我按了「好」，卡片 ${placed} 已放上地圖）` : '（我按了「不太對」，卡片沒有放上地圖）' },
+    ]
+    setS({ ...s, cards, chats: { ...s.chats, [p.id]: chat } })
+    askFriend(p, chat, cards)
   }
   const talkAbout = (p: Person) => (card: Card) => {
     setAttached((a) => ({ ...a, [p.id]: card }))
@@ -244,8 +280,7 @@ export default function App() {
               typing={typing === shown.id}
               busy={!!typing}
               label={`${label} · 角色是沙盒暫代的說話方式`}
-              cards={s.cards}
-              onCard={talkAbout(shown)}
+              onPick={pickFriend(shown)}
               about={attached[shown.id]}
               onUnpick={() => setAttached((a) => ({ ...a, [shown.id]: undefined }))}
               {...draft(shown.id)}
@@ -306,7 +341,7 @@ function Nav({ label, line, on, off, onClick, children }: { label: string; line?
 
 type Draft = { text: string; onText: (text: string) => void }
 
-function Chat({ title, msgs, typing, busy, label, warn, cards, onCard, about, onUnpick, text, onText, onSay, onPick, onMeet }: { title: string; msgs: Msg[]; typing: boolean; busy: boolean; label: string; warn?: string; cards?: Card[]; onCard?: (c: Card) => void; about?: Card; onUnpick?: () => void; onSay: (text: string) => void; onPick?: (id: string, yes: boolean) => void; onMeet?: (id: string) => void } & Draft) {
+function Chat({ title, msgs, typing, busy, label, warn, about, onUnpick, text, onText, onSay, onPick, onMeet }: { title: string; msgs: Msg[]; typing: boolean; busy: boolean; label: string; warn?: string; about?: Card; onUnpick?: () => void; onSay: (text: string) => void; onPick?: (id: string, yes: boolean) => void; onMeet?: (id: string) => void } & Draft) {
   const end = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const box = end.current
@@ -354,18 +389,6 @@ function Chat({ title, msgs, typing, busy, label, warn, cards, onCard, about, on
           </div>
         )}
       </div>
-      {onCard && !!cards?.length && (
-        <div className="ai-picks" aria-label="挑一張卡片來聊">
-          <small>挑一張卡片，再寫你想問的</small>
-          <div>
-            {[...cards].sort((a, b) => Number(!!b.focus) - Number(!!a.focus)).map((c) => (
-              <button key={c.id} className={`ai-pick is-${c.kind}${about?.id === c.id ? ' is-on' : ''}`} disabled={busy} onClick={() => onCard(c)} title={`${KIND_NAME[c.kind]}：${c.text}`}>
-                {c.text}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       <Composer busy={busy} label={label} about={about} onUnpick={onUnpick} text={text} onText={onText} onSay={onSay} />
     </>
   )

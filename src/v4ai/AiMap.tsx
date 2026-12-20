@@ -6,9 +6,17 @@ import { boxes, layout, RANK, W, type Placed } from './layout.ts'
 
 
 // a line from one card to the next: up or down inside a column, sideways between columns
-function line(a: Placed, b: Placed) {
+function line(a: Placed, b: Placed, all: Placed[]) {
   if (a.x === b.x) {
     const down = b.y > a.y
+    const [lo, hi] = down ? [a.y + a.h, b.y] : [b.y + b.h, a.y]
+    // another card sits between them in the column: go round it on the right instead of through it
+    if (all.some((c) => c !== a && c !== b && c.x === a.x && c.y < hi && c.y + c.h > lo)) {
+      const x1 = a.x + W
+      const x2 = x1 + 36
+      const [y1, y2] = [a.y + a.h / 2, b.y + b.h / 2]
+      return { d: `M${x1},${y1} L${x2 - 12},${y1} Q${x2},${y1} ${x2},${y1 + (y2 > y1 ? 12 : -12)} L${x2},${y2 + (y2 > y1 ? -12 : 12)} Q${x2},${y2} ${x2 - 12},${y2} L${x1},${y2}`, mx: x2, my: (y1 + y2) / 2 }
+    }
     const x = a.x + W / 2
     return { d: down ? `M${x},${a.y + a.h} L${x},${b.y}` : `M${x},${a.y} L${x},${b.y + b.h}`, mx: x, my: down ? (a.y + a.h + b.y) / 2 : (a.y + b.y + b.h) / 2 }
   }
@@ -70,7 +78,7 @@ export function AiMap({ view, setView, cards, onPick, left, right }: { view: Vie
             </marker>
           </defs>
           {links.map(({ a, b }) => {
-            const l = line(a, b)
+            const l = line(a, b, placed)
             const so = a.kind === 'event' && b.kind === 'thought'
             return (
               <g key={a.id + b.id}>
@@ -88,7 +96,7 @@ export function AiMap({ view, setView, cards, onPick, left, right }: { view: Vie
           const body = (
             <>
               {c.focus && <span className="ai-focus">現在在看的</span>}
-              <small>{KIND_NAME[c.kind]}</small>
+              <small>{c.by ? `${KIND_NAME[c.kind]} · ${c.by} 陪你想的` : KIND_NAME[c.kind]}</small>
               <p>{c.text}</p>
             </>
           )

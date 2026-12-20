@@ -7,7 +7,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { isCrisis } from '../src/triggers.ts'
 import { MODES, OPEN, SCHEMA, type Mode } from './prompt.ts'
-import { friendSystem, systemFor, TURN_SCHEMA, type Card } from './brain-v4.ts'
+import { FRIEND_SCHEMA, friendSystem, systemFor, TURN_SCHEMA, type Card } from './brain-v4.ts'
 
 const PORT = Number(process.env.SANDBOX_PORT ?? 8790)
 const HOST = process.env.SANDBOX_HOST ?? '127.0.0.1'
@@ -124,16 +124,16 @@ async function v4turn(r: V4Req) {
 }
 
 // /v4/ai: one turn of a character's chat (plain text)
-type FriendReq = { model?: string; effort?: 'low' | 'medium' | 'high'; id: string; name: string; messages: Turn[]; cards: Card[] }
+type FriendReq = { model?: string; effort?: 'low' | 'medium' | 'high'; id: string; name: string; messages: Turn[]; cards: Card[]; turns?: number }
 async function friendTurn(r: FriendReq) {
   const model = r.model && PRICE[r.model] ? r.model : 'claude-opus-5-5'
   const t0 = Date.now()
   const res: any = await client!.messages.create({
     model,
     max_tokens: 4000,
-    system: friendSystem(r.id, r.name, r.cards),
+    system: friendSystem(r.id, r.name, r.cards, r.turns ?? 0),
     thinking: { type: 'adaptive', display: 'summarized' },
-    output_config: { effort: r.effort ?? 'medium' },
+    output_config: { effort: r.effort ?? 'medium', format: { type: 'json_schema', schema: FRIEND_SCHEMA } },
     messages: r.messages,
   } as any)
   const blocks: any[] = res.content ?? []
@@ -143,7 +143,14 @@ async function friendTurn(r: FriendReq) {
     model,
     stop_reason: res.stop_reason,
     refusal: res.stop_reason === 'refusal' ? { category: res.stop_details?.category ?? null } : null,
-    text: blocks.filter((b) => b.type === 'text').map((b) => b.text).join('').trim(),
+    out: (() => {
+      const text = blocks.filter((b) => b.type === 'text').map((b) => b.text).join('').trim()
+      try {
+        return JSON.parse(text)
+      } catch {
+        return { reply: text, propose_card: false }
+      }
+    })(),
     thinking: blocks.filter((b) => b.type === 'thinking').map((b) => b.thinking).join('\n\n'),
     cost: ((res.usage?.input_tokens ?? 0) * pi + (res.usage?.output_tokens ?? 0) * po) / 1e6,
   }
