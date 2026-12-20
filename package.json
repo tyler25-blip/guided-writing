@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "server": "node --env-file-if-exists=.env server/index.ts"
+    "server": "node --env-file-if-exists=.env server/index.ts",
+    "sandbox": "node --env-file-if-exists=.env sandbox/server.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.135.0",
