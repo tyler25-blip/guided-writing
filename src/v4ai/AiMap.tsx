@@ -19,7 +19,7 @@ function line(a: Placed, b: Placed) {
   return { d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`, mx, my: (y1 + y2) / 2 }
 }
 
-export function AiMap({ view, setView, cards, left, right }: { view: View; setView: Dispatch<SetStateAction<View>>; cards: Card[]; left: ReactNode; right: ReactNode }) {
+export function AiMap({ view, setView, cards, onPick, left, right }: { view: View; setView: Dispatch<SetStateAction<View>>; cards: Card[]; onPick?: (c: Card) => void; left: ReactNode; right: ReactNode }) {
   const board = useRef<HTMLElement>(null)
   useEffect(() => {
     const el = board.current!
@@ -84,13 +84,27 @@ export function AiMap({ view, setView, cards, left, right }: { view: View; setVi
             )
           })}
         </svg>
-        {placed.map((c) => (
-          <article key={c.id} className={`ai-card is-${c.kind}${c.focus ? ' is-focus' : ''}`} style={{ left: c.x, top: c.y, width: W, minHeight: c.h - 8 }}>
-            {c.focus && <span className="ai-focus">現在在看的</span>}
-            <small>{KIND_NAME[c.kind]}</small>
-            <p>{c.text}</p>
-          </article>
-        ))}
+        {placed.map((c) => {
+          const body = (
+            <>
+              {c.focus && <span className="ai-focus">現在在看的</span>}
+              <small>{KIND_NAME[c.kind]}</small>
+              <p>{c.text}</p>
+            </>
+          )
+          const cls = `ai-card is-${c.kind}${c.focus ? ' is-focus' : ''}`
+          const style = { left: c.x, top: c.y, width: W, minHeight: c.h - 8 }
+          // in a character's chat, a card is a button: click it to talk about it
+          return onPick ? (
+            <button key={c.id} className={`${cls} is-pickable`} style={style} onClick={() => onPick(c)} title="點一下，跟角色聊這張卡片">
+              {body}
+            </button>
+          ) : (
+            <article key={c.id} className={cls} style={style}>
+              {body}
+            </article>
+          )
+        })}
       </div>
       {!cards.length && (
         <div className="v4-empty">

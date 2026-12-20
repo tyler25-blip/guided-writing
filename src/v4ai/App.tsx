@@ -11,8 +11,8 @@ import { add, isFull, swap } from '../v4/friends.ts'
 import { Invite } from '../v4/Invite.tsx'
 import { Face, Icon, Name } from '../v4/parts.tsx'
 import { person, V4, type Person } from '../v4/people.ts'
-import { CRISIS_REPLY, friendHello, friendReply } from '../v4/script.ts'
-import { KIND_NAME, OPENING, type Card, type CardKind } from '../../sandbox/brain-v4.ts'
+import { CRISIS_REPLY } from '../v4/script.ts'
+import { friendIntro, KIND_NAME, OPENING, type Card, type CardKind } from '../../sandbox/brain-v4.ts'
 import { AiMap } from './AiMap.tsx'
 import { boxes } from './layout.ts'
 import '../v4/app.css'
@@ -162,11 +162,31 @@ export default function App() {
     ask(next)
   }
 
-  const sayFriend = (p: Person) => (text: string) => {
+  // a character's chat: their own AI (sandbox voices), with the map as context
+  const sayFriend = (p: Person) => async (text: string) => {
     const put = (m: Omit<Msg, 'id'>) => (c: State): State => ({ ...c, chats: { ...c.chats, [p.id]: [...(c.chats[p.id] ?? []), { id: uid(), ...m }] } })
     setS(put({ who: 'you', text }))
-    setS(put({ who: 'ai', text: isCrisis(text) ? CRISIS_REPLY : friendReply(p.name) }))
+    if (isCrisis(text)) return setS(put({ who: 'ai', text: CRISIS_REPLY }))
+    const intro = friendIntro(p.id, p.name, s.cards.length > 0)
+    const past = [...(s.chats[p.id] ?? []).filter((m) => !m.dbg?.error && !m.dbg?.refusal), { id: '', who: 'you' as const, text }]
+    const messages = [{ role: 'user', content: '（他打開了和你的聊天）' }, { role: 'assistant', content: intro }, ...past.map((m) => ({ role: m.who === 'you' ? 'user' : 'assistant', content: m.text }))]
+    setTyping(p.id)
+    let msg: Omit<Msg, 'id'>
+    let add = 0
+    try {
+      const r = await fetch('/api/v4/friend', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: MODEL, effort: EFFORT, id: p.id, name: p.name, messages, cards: s.cards }) })
+      const res = await r.json()
+      if (!r.ok) throw new Error(res.error ?? r.status)
+      add = res.cost ?? 0
+      const dbg = { model: res.model, ms: res.ms, cost: res.cost, thinking: res.thinking }
+      msg = res.refusal ? { who: 'ai', text: '抱歉，這一句我沒有接好。可以換個說法嗎？', dbg: { ...dbg, refusal: res.refusal.category ?? 'null' } } : { who: 'ai', text: res.text, dbg }
+    } catch (e) {
+      msg = { who: 'ai', text: '連不上 AI。', dbg: { error: String((e as Error).message ?? e) } }
+    }
+    setTyping(null)
+    setS((c) => ({ ...put(msg)(c), cost: c.cost + add }))
   }
+  const talkAbout = (p: Person) => (card: Card) => sayFriend(p)(`我想聊這張卡片：${KIND_NAME[card.kind]}「${card.text}」`)
 
   const newMap = () => {
     if (!confirm('清掉這段對話和地圖，從頭開始？')) return
@@ -208,7 +228,18 @@ export default function App() {
             <Chat key="main" title="念頭地圖" msgs={s.main} typing={typing === 'main'} busy={!!typing} label={label} warn={keyOk === false ? '連不到沙盒伺服器，或 .env 沒有金鑰。請用 npm run dev:v4ai 啟動。' : ''} {...draft('main')} onSay={sayMain} onPick={pick} onMeet={(id) => go({ at: 'person', id })} />
           )}
           {view.at === 'friend' && shown && (
-            <Chat key={shown.id} title={shown.name} msgs={[{ id: 'hello', who: 'ai', text: friendHello(shown.name) }, ...(s.chats[shown.id] ?? [])]} typing={false} busy={false} label="角色還沒有 AI" {...draft(shown.id)} onSay={sayFriend(shown)} />
+            <Chat
+              key={shown.id}
+              title={shown.name}
+              msgs={[{ id: 'hello', who: 'ai', text: friendIntro(shown.id, shown.name, s.cards.length > 0) }, ...(s.chats[shown.id] ?? [])]}
+              typing={typing === shown.id}
+              busy={!!typing}
+              label={`${label} · 角色是沙盒暫代的說話方式`}
+              cards={s.cards}
+              onCard={talkAbout(shown)}
+              {...draft(shown.id)}
+              onSay={sayFriend(shown)}
+            />
           )}
           {view.at === 'invite' && <Invite friends={s.friends} onFriends={(f) => setS((c) => ({ ...c, friends: f }))} onOpen={(id) => go({ at: 'person', id })} />}
           {view.at === 'person' && shown && (
@@ -229,6 +260,7 @@ export default function App() {
         view={map}
         setView={setMap}
         cards={s.cards}
+        onPick={view.at === 'friend' && shown && !typing ? talkAbout(shown) : undefined}
         left={
           <>
             <button className="v4-collapse" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="v4-panel" aria-label={open ? '收起左邊' : '打開左邊'}>
@@ -263,7 +295,7 @@ function Nav({ label, line, on, off, onClick, children }: { label: string; line?
 
 type Draft = { text: string; onText: (text: string) => void }
 
-function Chat({ title, msgs, typing, busy, label, warn, text, onText, onSay, onPick, onMeet }: { title: string; msgs: Msg[]; typing: boolean; busy: boolean; label: string; warn?: string; onSay: (text: string) => void; onPick?: (id: string, yes: boolean) => void; onMeet?: (id: string) => void } & Draft) {
+function Chat({ title, msgs, typing, busy, label, warn, cards, onCard, text, onText, onSay, onPick, onMeet }: { title: string; msgs: Msg[]; typing: boolean; busy: boolean; label: string; warn?: string; cards?: Card[]; onCard?: (c: Card) => void; onSay: (text: string) => void; onPick?: (id: string, yes: boolean) => void; onMeet?: (id: string) => void } & Draft) {
   const end = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const box = end.current
@@ -310,6 +342,18 @@ function Chat({ title, msgs, typing, busy, label, warn, text, onText, onSay, onP
           </div>
         )}
       </div>
+      {onCard && !!cards?.length && (
+        <div className="ai-picks" aria-label="挑一張卡片來聊">
+          <small>挑一張卡片來聊</small>
+          <div>
+            {[...cards].sort((a, b) => Number(!!b.focus) - Number(!!a.focus)).map((c) => (
+              <button key={c.id} className={`ai-pick is-${c.kind}`} disabled={busy} onClick={() => onCard(c)} title={`${KIND_NAME[c.kind]}：${c.text}`}>
+                {c.text}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <Composer busy={busy} label={label} text={text} onText={onText} onSay={onSay} />
     </>
   )

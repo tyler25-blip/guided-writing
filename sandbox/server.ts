@@ -7,7 +7,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { isCrisis } from '../src/triggers.ts'
 import { MODES, OPEN, SCHEMA, type Mode } from './prompt.ts'
-import { systemFor, TURN_SCHEMA, type Card } from './brain-v4.ts'
+import { friendSystem, systemFor, TURN_SCHEMA, type Card } from './brain-v4.ts'
 
 const PORT = Number(process.env.SANDBOX_PORT ?? 8790)
 const HOST = process.env.SANDBOX_HOST ?? '127.0.0.1'
@@ -123,6 +123,32 @@ async function v4turn(r: V4Req) {
   }
 }
 
+// /v4/ai: one turn of a character's chat (plain text)
+type FriendReq = { model?: string; effort?: 'low' | 'medium' | 'high'; id: string; name: string; messages: Turn[]; cards: Card[] }
+async function friendTurn(r: FriendReq) {
+  const model = r.model && PRICE[r.model] ? r.model : 'claude-opus-5-5'
+  const t0 = Date.now()
+  const res: any = await client!.messages.create({
+    model,
+    max_tokens: 4000,
+    system: friendSystem(r.id, r.name, r.cards),
+    thinking: { type: 'adaptive', display: 'summarized' },
+    output_config: { effort: r.effort ?? 'medium' },
+    messages: r.messages,
+  } as any)
+  const blocks: any[] = res.content ?? []
+  const [pi, po] = PRICE[model]
+  return {
+    ms: Date.now() - t0,
+    model,
+    stop_reason: res.stop_reason,
+    refusal: res.stop_reason === 'refusal' ? { category: res.stop_details?.category ?? null } : null,
+    text: blocks.filter((b) => b.type === 'text').map((b) => b.text).join('').trim(),
+    thinking: blocks.filter((b) => b.type === 'thinking').map((b) => b.thinking).join('\n\n'),
+    cost: ((res.usage?.input_tokens ?? 0) * pi + (res.usage?.output_tokens ?? 0) * po) / 1e6,
+  }
+}
+
 function log(entry: unknown) {
   mkdirSync('logs', { recursive: true })
   appendFileSync(`logs/sandbox-${new Date().toISOString().slice(0, 10)}.jsonl`, JSON.stringify(entry) + '\n')
@@ -148,6 +174,23 @@ createServer(async (req, res) => {
     } catch (e: any) {
       const msg = e instanceof Anthropic.APIError ? `API ${e.status}: ${e.message}` : String(e?.message ?? e)
       console.error('[v4/ai]', msg)
+      return json(502, { error: msg })
+    }
+  }
+  if (req.url === '/api/v4/friend' && req.method === 'POST') {
+    if (!client) return json(503, { error: '.env 裡沒有 ANTHROPIC_API_KEY。' })
+    let raw = ''
+    for await (const chunk of req) raw += chunk
+    if (raw.length > 1_000_000) return json(413, { error: '對話太長' })
+    const r = JSON.parse(raw) as FriendReq
+    try {
+      const out = await friendTurn(r)
+      log({ at: new Date().toISOString(), page: 'v4/ai friend', friend: r.id, last_user: r.messages.at(-1)?.content, ...out })
+      console.log(`[v4/ai ${r.id}] ${out.model} ${out.stop_reason} ${out.ms}ms $${out.cost.toFixed(4)}`)
+      return json(200, out)
+    } catch (e: any) {
+      const msg = e instanceof Anthropic.APIError ? `API ${e.status}: ${e.message}` : String(e?.message ?? e)
+      console.error('[v4/ai friend]', msg)
       return json(502, { error: msg })
     }
   }

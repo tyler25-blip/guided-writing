@@ -10,7 +10,7 @@
 .ai-lines path { fill: none; stroke: #8a94a3; stroke-width: 1.6; }
 .ai-lines text { font-size: 12px; fill: var(--ink-2); }
 
-.ai-card { position: absolute; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--k-event); box-shadow: 0 2px 10px rgb(15 23 38 / 0.06); }
+.v4 .ai-card { position: absolute; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--k-event); box-shadow: 0 2px 10px rgb(15 23 38 / 0.06); }
 .ai-card small, .ai-proposal small { color: var(--ink-2); font-weight: 700; letter-spacing: 0.3px; }
 .ai-card p { font-size: 15px; line-height: 1.45; }
 .ai-card.is-thought, .ai-proposal.is-thought { background: var(--k-thought); }
@@ -30,3 +30,15 @@
 .ai-dbg summary { cursor: pointer; }
 .ai-dbg pre { margin: 6px 0 0; padding: 8px 10px; max-height: 240px; overflow: auto; white-space: pre-wrap; font: inherit; background: #f6f7f9; border-radius: 8px; }
 .ai-warn { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: #fdecea; color: #a3352a; font-size: 13px; }
+
+.v4 .ai-card.is-pickable { cursor: pointer; text-align: left; transition: transform 0.12s, box-shadow 0.12s; }
+.v4 .ai-card.is-pickable:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgb(3 86 222 / 0.2); outline: 2px solid var(--brand); }
+.ai-picks { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.ai-picks small { color: var(--ink-2); font-weight: 700; }
+.ai-picks > div { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.v4 .ai-pick { flex: none; max-width: 220px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--k-event); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v4 .ai-pick:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
+.v4 .ai-pick.is-thought { background: var(--k-thought); }
+.v4 .ai-pick.is-feeling { background: var(--k-feeling); }
+.v4 .ai-pick.is-other_view { background: var(--k-other); }
+.v4 .ai-pick.is-next_step { background: var(--k-next); }
