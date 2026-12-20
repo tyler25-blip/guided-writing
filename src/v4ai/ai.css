@@ -1,0 +1,59 @@
+/* /v4/ai sandbox additions on top of src/v4/app.css: cards on the map, the proposed card in the chat, the debug drawer. */
+.v4 {
+  --k-blue: #1a73e8;
+  --k-glass: rgb(255 255 255 / 0.8);
+  /* two very blurred colour clouds low in the card, partly outside it (v3 look, src/v3/looks.css is-DE / is-NEXT) */
+  --blob-blue: radial-gradient(61% 70% at 24.8% 102.4%, rgb(149 207 255 / 0.75) 0%, rgb(149 207 255 / 0.4) 45%, rgb(149 207 255 / 0) 100%),
+    radial-gradient(70.5% 73% at 74.5% 114%, rgb(120 190 255 / 0.5) 0%, rgb(120 190 255 / 0.27) 45%, rgb(120 190 255 / 0) 100%);
+  --blob-orange: radial-gradient(61% 70% at 24.8% 102.4%, #ffe6bc 0%, rgb(255 230 188 / 0.55) 45%, rgb(255 230 188 / 0) 100%),
+    radial-gradient(70.5% 73% at 74.5% 114%, rgb(255 185 93 / 0.5) 0%, rgb(255 185 93 / 0.27) 45%, rgb(255 185 93 / 0) 100%);
+  --blob-green: radial-gradient(61% 70% at 24.8% 102.4%, #e9f8d1 0%, rgb(233 248 209 / 0.55) 45%, rgb(233 248 209 / 0) 100%),
+    radial-gradient(70.5% 73% at 74.5% 114%, #e0f8af 0%, rgb(224 248 175 / 0.55) 45%, rgb(224 248 175 / 0) 100%);
+}
+.ai-lines { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.ai-lines path { fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ai-lines .is-main { stroke: var(--k-blue); }
+.ai-lines .is-side { stroke: rgb(6 74 122 / 0.55); }
+.ai-lines .is-loop { stroke: var(--k-blue); }
+.ai-lines text { font-size: 12px; font-weight: 500; fill: rgb(6 74 122 / 0.75); }
+.ai-lines text.is-loop { fill: var(--k-blue); }
+
+/* map cards (Figma 712:6134) */
+.v4 .ai-card { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px; border: 1.5px solid #fff; border-radius: 22px;
+  background: var(--blob-blue), var(--k-glass); box-shadow: 0 8px 24px rgb(5 51 102 / 0.1); text-align: left; touch-action: none; cursor: grab; user-select: none; }
+.v4 .ai-card.is-dragging { cursor: grabbing; z-index: 5; box-shadow: 0 14px 32px rgb(5 51 102 / 0.2); }
+.ai-card p { margin: 0; color: #0a0908; font-size: 15px; font-weight: 400; line-height: 21px; }
+.ai-card.is-event { background: var(--k-blue); }
+.ai-card.is-event p { color: #fff; }
+.ai-card.is-other_view { background: var(--blob-orange), var(--k-glass); }
+.ai-card.is-next_step { background: var(--blob-green), var(--k-glass); }
+.v4 .ai-card.is-focus { border: 2.5px solid var(--k-blue); padding: 13px 15px; }
+.ai-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.ai-tag { padding: 3px 10px; border-radius: 999px; background: #e6e7e9; color: #0a0908; font-size: 11px; font-weight: 600; line-height: 14px; white-space: nowrap; }
+.is-other_view > .ai-tags .ai-tag:first-child, .ai-proposal.is-other_view .ai-tag { background: #ffc56b; }
+.is-next_step > .ai-tags .ai-tag:first-child, .ai-proposal.is-next_step .ai-tag { background: #d4f28a; }
+.ai-tag.is-focus { background: var(--k-blue); color: #fff; }
+.is-event .ai-tag.is-focus { background: #fff; color: var(--k-blue); }
+
+.ai-proposal { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; padding: 12px 16px; border: 1px dashed #b9c2cf; border-radius: 16px; background: var(--blob-blue), var(--k-glass); }
+.ai-proposal.is-event { background: rgb(26 115 232 / 0.08); }
+.ai-proposal.is-other_view { background: var(--blob-orange), var(--k-glass); }
+.ai-proposal.is-next_step { background: var(--blob-green), var(--k-glass); }
+.ai-proposal.is-loop { background: #fff; }
+.ai-proposal b { font-size: 15px; line-height: 1.45; font-weight: 400; }
+.ai-proposal .v4-acts { margin-top: 4px; }
+.ai-proposal.is-done { opacity: 0.7; border-style: solid; }
+.ai-state { font-weight: 400 !important; }
+
+.ai-dbg { width: 100%; font-size: 12px; color: var(--ink-2); }
+.ai-dbg summary { cursor: pointer; }
+.ai-dbg pre { margin: 6px 0 0; padding: 8px 10px; max-height: 240px; overflow: auto; white-space: pre-wrap; font: inherit; background: #f6f7f9; border-radius: 8px; }
+.ai-warn { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: #fdecea; color: #a3352a; font-size: 13px; }
+
+.v4 .ai-card.is-pickable { cursor: pointer; text-align: left; transition: transform 0.12s, box-shadow 0.12s; }
+.v4 .ai-card.is-pickable:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgb(3 86 222 / 0.2); outline: 2px solid var(--brand); }
+
+/* the card a question is about: in the input box (removable) and above the sent message */
+.ai-about { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; padding: 4px 10px; border-radius: 8px; background: var(--brand-subtle); color: var(--brand); font-size: 13px; font-weight: 700; }
+.v4-msg.is-you > .ai-about { align-self: flex-end; }
+.v4 .ai-about button { padding: 0 2px; color: var(--brand); font-size: 16px; line-height: 1; }

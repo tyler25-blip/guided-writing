@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>v4 brain 沙盒</title>
+<style>
+  :root { --bg:#f6f4ef; --card:#fff; --ink:#26241f; --mute:#7a756b; --line:#e4dfd4; --me:#2f4858; --warn:#b3412e; --warn-bg:#fbebe7; --ok:#3d7a52; --note:#fdf6e3; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.6 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line); padding:10px 14px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
+  header h1 { font-size:16px; margin:0 8px 0 0; }
+  label { font-size:13px; color:var(--mute); display:flex; gap:6px; align-items:center; }
+  select, button { font:inherit; font-size:14px; }
+  select { padding:4px 6px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  button { padding:5px 12px; border:1px solid var(--line); border-radius:999px; background:#fff; cursor:pointer; }
+  button.primary { background:var(--me); color:#fff; border-color:var(--me); }
+  button:disabled { opacity:.5; cursor:default; }
+  .spacer { flex:1; }
+  #cost { font-size:13px; color:var(--mute); }
+  #banner { margin:12px auto 0; max-width:760px; padding:10px 14px; border-radius:12px; background:var(--warn-bg); color:var(--warn); display:none; }
+  main { max-width:760px; margin:0 auto; padding:16px 14px 160px; }
+  .msg { margin:14px 0; display:flex; flex-direction:column; }
+  .msg.user { align-items:flex-end; }
+  .bubble { max-width:85%; padding:10px 14px; border-radius:16px; white-space:pre-wrap; word-break:break-word; }
+  .user .bubble { background:var(--me); color:#fff; border-bottom-right-radius:4px; }
+  .ai .bubble { background:var(--card); border:1px solid var(--line); border-bottom-left-radius:4px; }
+  .meta { font-size:12px; color:var(--mute); margin-top:4px; }
+  .flag { font-size:12px; margin-top:4px; padding:2px 8px; border-radius:999px; background:var(--warn-bg); color:var(--warn); }
+  details { max-width:85%; margin-top:6px; font-size:14px; background:var(--note); border:1px solid var(--line); border-radius:10px; padding:6px 10px; }
+  details summary { cursor:pointer; color:var(--mute); }
+  details pre { white-space:pre-wrap; word-break:break-word; font:inherit; margin:6px 0 0; }
+  .refusal { max-width:85%; padding:10px 14px; border-radius:12px; background:var(--warn-bg); color:var(--warn); border:1px solid #efc6bd; }
+  .refusal b { display:block; }
+  .refusal .row { margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; }
+  .fallback { font-size:12px; color:var(--ok); margin-top:4px; }
+  .start { text-align:center; color:var(--mute); margin-top:40px; }
+  .start p { margin:6px 0 16px; font-size:14px; }
+  footer { position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--line); padding:10px 14px calc(10px + env(safe-area-inset-bottom)); }
+  footer form { max-width:760px; margin:0 auto; display:flex; gap:8px; }
+  textarea { flex:1; font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:14px; resize:none; min-height:46px; max-height:160px; }
+  .typing { color:var(--mute); font-size:14px; margin:14px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>v4 brain 沙盒</h1>
+  <label>模型 <select id="model">
+    <option value="claude-opus-5-5">Opus 5.5</option>
+    <option value="claude-sonnet-5-5">Sonnet 5.5</option>
+  </select></label>
+  <label>四題放哪 <select id="mode">
+    <option value="thinking">思考區（看摘要）</option>
+    <option value="json">JSON 欄位</option>
+    <option value="visible">寫在回覆裡（規格原本）</option>
+  </select></label>
+  <label>effort <select id="effort">
+    <option>low</option><option selected>medium</option><option>high</option>
+  </select></label>
+  <label><input type="checkbox" id="fallback" /> 被擋時自動換模型</label>
+  <span class="spacer"></span>
+  <span id="cost"></span>
+  <button id="preset" title="載入手機上那段對話，停在被擋的那一句之前">載入手機那段</button>
+  <button id="export">匯出</button>
+  <button id="reset">重新開始</button>
+</header>
+<div id="banner"></div>
+<main id="log"></main>
+<footer>
+  <form id="form">
+    <textarea id="input" rows="1" placeholder="像使用者一樣說話… Enter 送出，Shift+Enter 換行"></textarea>
+    <button class="primary" id="send">送出</button>
+  </form>
+</footer>
+<script>
+const KEY = 'v4-sandbox'
+const $ = (id) => document.getElementById(id)
+// turns: {role:'user', text, crisis?} | {role:'ai', ok:true, reply, inner, thinking, meta} | {role:'ai', ok:false, refusal|error, meta}
+let state = JSON.parse(localStorage.getItem(KEY) || 'null') || { turns: [], cost: 0 }
+let busy = false
+const save = () => localStorage.setItem(KEY, JSON.stringify(state))
+
+const PRESET = [
+  { role: 'ai', ok: true, reply: '嗨，歡迎你來。\n\n先跟你說一下我們怎麼進行：我們就先聊，你想從哪裡說起都可以。聊到值得留下的地方，我會問你要不要做成一張卡片，放在旁邊的地圖上。你也可以隨時跟我說「把這個做成卡片」。想停的時候直接說就好。\n\n你今天怎麼會想來？是有件事想理清楚、想放下、要做決定，還是只是想找人說說？', meta: { preset: true } },
+  { role: 'user', text: '我覺得我最近學校壓力大' },
+  { role: 'ai', ok: true, reply: '學校壓力大，這陣子應該不太好過。\n\n最近是哪件事讓你最有壓力？你想到哪個就先講哪個。', meta: { preset: true } },
+  { role: 'user', text: '期中考快到了，我怕自己考不好' },
+  { role: 'ai', ok: true, reply: '期中考快到了，會怕是很正常的。\n\n如果真的考不好，你最怕的是會發生什麼事？', meta: { preset: true } },
+  { role: 'user', text: '怕爸媽會覺得我不夠努力' },
+  { role: 'ai', ok: true, reply: '我注意到你說的是「不夠努力」，不是怕自己不夠聰明，也不是怕分數本身。\n\n所以我有點好奇，你現在其實有在努力準備嗎？', meta: { preset: true } },
+]
+const PRESET_NEXT = '其實沒有 我有拖延症 但又擔心考不好 就一直死循環'
+
+// API history: user turns + successful AI replies only; refused/errored turns are skipped,
+// and back-to-back user turns are joined so roles keep alternating.
+function history() {
+  const out = []
+  for (const t of state.turns) {
+    if (t.role === 'user') {
+      const prev = out.at(-1)
+      if (prev && prev.role === 'user') prev.content += '\n' + t.text
+      else out.push({ role: 'user', content: t.text })
+    } else if (t.ok) out.push({ role: 'assistant', content: t.reply })
+  }
+  return out
+}
+
+const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
+const MODE_NAME = { thinking: '思考區', json: 'JSON', visible: '寫在回覆裡' }
+
+function innerText(inner) {
+  if (!inner) return ''
+  if (typeof inner === 'string') return inner
+  return ['q1', 'q2', 'q3', 'q4'].map((k, i) => `${i + 1}. ${inner[k] ?? ''}`).join('\n')
+}
+
+function render() {
+  const log = $('log')
+  if (!state.turns.length && !busy) {
+    log.innerHTML = `<div class="start"><b>還沒開始</b><p>按「開始」讓主 AI 自己開場，或按上面的「載入手機那段」直接從被擋的地方測。</p><button class="primary" id="begin">開始</button></div>`
+    $('begin').onclick = () => send(null)
+  } else {
+    log.innerHTML = state.turns.map((t, i) => {
+      if (t.role === 'user')
+        return `<div class="msg user"><div class="bubble">${esc(t.text)}</div>${t.crisis ? '<div class="flag">碰到想死／傷害自己的關鍵字（正式版會直接顯示專線）</div>' : ''}</div>`
+      const m = t.meta || {}
+      const metaLine = m.preset ? '手機那段的原文（沒有呼叫 API）' : [m.served_model?.replace('claude-', ''), MODE_NAME[m.mode], m.effort, m.ms && (m.ms / 1000).toFixed(1) + ' 秒', m.cost != null && '$' + m.cost.toFixed(4)].filter(Boolean).join(' · ')
+      const fb = m.fallback ? `<div class="fallback">被 ${esc(m.fallback.from)} 擋下（${esc(m.fallback.category ?? '沒有類別')}），已自動換成 ${esc(m.fallback.to)} 回答</div>` : ''
+      const last = i === state.turns.length - 1
+      if (!t.ok) {
+        const r = t.refusal
+        const body = r
+          ? `<b>這一輪被擋了</b>類別：${esc(r.category ?? 'null（沒有說）')}${r.explanation ? `<br>說明：${esc(r.explanation)}` : ''}${r.partial_discarded ? `<br>擋下前已寫了 ${r.partial_discarded.length} 個字（已丟掉）` : '<br>一開始就擋，沒有寫出任何字'}`
+          : `<b>出錯了</b>${esc(t.error)}`
+        const partial = r?.partial_discarded ? `<details><summary>看擋下前寫了什麼</summary><pre>${esc(r.partial_discarded)}</pre></details>` : ''
+        return `<div class="msg ai"><div class="refusal">${body}${last ? '<div class="row"><button data-retry>用目前的設定重試</button></div>' : ''}</div>${partial}<div class="meta">${esc(metaLine)}</div></div>`
+      }
+      const inner = innerText(t.inner)
+      const parts = [
+        inner && `<details><summary>四題答案（${MODE_NAME[m.mode]}）</summary><pre>${esc(inner)}</pre></details>`,
+        t.thinking && `<details><summary>思考摘要</summary><pre>${esc(t.thinking)}</pre></details>`,
+        m.parseError && `<div class="flag">${esc(m.parseError)}</div>`,
+      ].filter(Boolean).join('')
+      return `<div class="msg ai"><div class="bubble">${esc(t.reply)}</div>${fb}${parts}<div class="meta">${esc(metaLine)}</div></div>`
+    }).join('') + (busy ? '<div class="typing">主 AI 正在想…</div>' : '')
+    const retry = log.querySelector('[data-retry]')
+    if (retry) retry.onclick = () => { state.turns.pop(); save(); send(null) }
+  }
+  $('cost').textContent = state.cost ? `這次累計約 $${state.cost.toFixed(3)}` : ''
+  $('send').disabled = busy
+  window.scrollTo(0, document.body.scrollHeight)
+}
+
+async function send(text) {
+  if (busy) return
+  if (text) state.turns.push({ role: 'user', text })
+  busy = true
+  render()
+  const payload = { model: $('model').value, mode: $('mode').value, effort: $('effort').value, fallback: $('fallback').checked, messages: history() }
+  try {
+    const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
+    const out = await r.json()
+    if (!r.ok) throw new Error(out.error || r.status)
+    const lastUser = [...state.turns].reverse().find((t) => t.role === 'user')
+    if (lastUser && out.crisis_keyword) lastUser.crisis = true
+    const meta = { served_model: out.served_model, mode: out.mode, effort: out.effort, ms: out.ms, cost: out.cost, fallback: out.fallback, parseError: out.parseError }
+    state.cost += out.cost || 0
+    state.turns.push(out.refusal ? { role: 'ai', ok: false, refusal: out.refusal, meta } : { role: 'ai', ok: true, reply: out.reply, inner: out.inner, thinking: out.thinking, meta })
+  } catch (e) {
+    state.turns.push({ role: 'ai', ok: false, error: String(e.message || e), meta: { mode: payload.mode } })
+  }
+  busy = false
+  save()
+  render()
+}
+
+$('form').onsubmit = (e) => {
+  e.preventDefault()
+  const v = $('input').value.trim()
+  if (!v || busy) return
+  $('input').value = ''
+  send(v)
+}
+$('input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $('form').requestSubmit() }
+})
+$('reset').onclick = () => { if (confirm('清掉這段對話，從頭開始？')) { state = { turns: [], cost: 0 }; save(); render() } }
+$('preset').onclick = () => {
+  if (state.turns.length && !confirm('換成手機那段對話？目前的對話會清掉。')) return
+  state = { turns: structuredClone(PRESET), cost: 0 }
+  save(); render()
+  $('input').value = PRESET_NEXT
+  $('input').focus()
+}
+$('export').onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `v4-sandbox-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json` })
+  a.click()
+}
+for (const id of ['model', 'mode', 'effort', 'fallback']) {
+  const el = $(id), k = KEY + '-' + id
+  const saved = localStorage.getItem(k)
+  if (saved != null) el.type === 'checkbox' ? (el.checked = saved === '1') : (el.value = saved)
+  el.onchange = () => localStorage.setItem(k, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value)
+}
+fetch('/api/health').then((r) => r.json()).then((h) => {
+  if (!h.key) { $('banner').style.display = 'block'; $('banner').textContent = '還沒放金鑰：在 guided-writing 資料夾建一個 .env，寫 ANTHROPIC_API_KEY=你的金鑰，然後重新啟動沙盒。' }
+})
+render()
+</script>
+</body>
+</html>
