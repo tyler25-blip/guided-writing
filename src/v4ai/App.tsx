@@ -26,6 +26,7 @@ type Msg = {
   card?: Proposal & { state: 'open' | 'yes' | 'no'; placed?: string } // a card the AI proposed, and what the user did with it
   suggest?: string
   note?: string // for the API only: what the user's button did
+  about?: { kind: CardKind; text: string } // the card a message to a character is about
   dbg?: { model?: string; ms?: number; cost?: number; thinking?: string; refusal?: string | null; error?: string }
 }
 type View = { at: 'main' } | { at: 'friend'; id: string } | { at: 'invite' } | { at: 'person'; id: string }
@@ -100,6 +101,8 @@ export default function App() {
   }, [s.cards, open])
 
   const [typing, setTyping] = useState<string | null>(null)
+  // the card picked in a character's chat: it waits in the input box until the user writes their question
+  const [attached, setAttached] = useState<Record<string, Card | undefined>>({})
   const settle = (main: Msg[]) => main.map((m) => (m.card?.state === 'open' ? { ...m, card: { ...m.card, state: 'no' as const } } : m))
 
   // one turn of the main AI, on the state after the user's message
@@ -165,11 +168,14 @@ export default function App() {
   // a character's chat: their own AI (sandbox voices), with the map as context
   const sayFriend = (p: Person) => async (text: string) => {
     const put = (m: Omit<Msg, 'id'>) => (c: State): State => ({ ...c, chats: { ...c.chats, [p.id]: [...(c.chats[p.id] ?? []), { id: uid(), ...m }] } })
-    setS(put({ who: 'you', text }))
+    const card = attached[p.id]
+    const about = card ? { kind: card.kind, text: card.text } : undefined
+    setAttached((a) => ({ ...a, [p.id]: undefined }))
+    setS(put({ who: 'you', text, about }))
     if (isCrisis(text)) return setS(put({ who: 'ai', text: CRISIS_REPLY }))
     const intro = friendIntro(p.id, p.name, s.cards.length > 0)
-    const past = [...(s.chats[p.id] ?? []).filter((m) => !m.dbg?.error && !m.dbg?.refusal), { id: '', who: 'you' as const, text }]
-    const messages = [{ role: 'user', content: '（他打開了和你的聊天）' }, { role: 'assistant', content: intro }, ...past.map((m) => ({ role: m.who === 'you' ? 'user' : 'assistant', content: m.text }))]
+    const past = [...(s.chats[p.id] ?? []).filter((m) => !m.dbg?.error && !m.dbg?.refusal), { id: '', who: 'you' as const, text, about }]
+    const messages = [{ role: 'user', content: '（他打開了和你的聊天）' }, { role: 'assistant', content: intro }, ...past.map((m) => ({ role: m.who === 'you' ? 'user' : 'assistant', content: m.about ? `（關於地圖上這張卡片：${KIND_NAME[m.about.kind]}「${m.about.text}」）\n${m.text}` : m.text }))]
     setTyping(p.id)
     let msg: Omit<Msg, 'id'>
     let add = 0
@@ -186,7 +192,10 @@ export default function App() {
     setTyping(null)
     setS((c) => ({ ...put(msg)(c), cost: c.cost + add }))
   }
-  const talkAbout = (p: Person) => (card: Card) => sayFriend(p)(`我想聊這張卡片：${KIND_NAME[card.kind]}「${card.text}」`)
+  const talkAbout = (p: Person) => (card: Card) => {
+    setAttached((a) => ({ ...a, [p.id]: card }))
+    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('.v4-composer textarea')?.focus())
+  }
 
   const newMap = () => {
     if (!confirm('清掉這段對話和地圖，從頭開始？')) return
@@ -237,6 +246,8 @@ export default function App() {
               label={`${label} · 角色是沙盒暫代的說話方式`}
               cards={s.cards}
               onCard={talkAbout(shown)}
+              about={attached[shown.id]}
+              onUnpick={() => setAttached((a) => ({ ...a, [shown.id]: undefined }))}
               {...draft(shown.id)}
               onSay={sayFriend(shown)}
             />
@@ -295,7 +306,7 @@ function Nav({ label, line, on, off, onClick, children }: { label: string; line?
 
 type Draft = { text: string; onText: (text: string) => void }
 
-function Chat({ title, msgs, typing, busy, label, warn, cards, onCard, text, onText, onSay, onPick, onMeet }: { title: string; msgs: Msg[]; typing: boolean; busy: boolean; label: string; warn?: string; cards?: Card[]; onCard?: (c: Card) => void; onSay: (text: string) => void; onPick?: (id: string, yes: boolean) => void; onMeet?: (id: string) => void } & Draft) {
+function Chat({ title, msgs, typing, busy, label, warn, cards, onCard, about, onUnpick, text, onText, onSay, onPick, onMeet }: { title: string; msgs: Msg[]; typing: boolean; busy: boolean; label: string; warn?: string; cards?: Card[]; onCard?: (c: Card) => void; about?: Card; onUnpick?: () => void; onSay: (text: string) => void; onPick?: (id: string, yes: boolean) => void; onMeet?: (id: string) => void } & Draft) {
   const end = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const box = end.current
@@ -308,6 +319,7 @@ function Chat({ title, msgs, typing, busy, label, warn, cards, onCard, text, onT
       <div className="v4-msgs" ref={end} role="log" aria-label={title}>
         {msgs.map((m) => (
           <div key={m.id} className={`v4-msg is-${m.who}`}>
+            {m.about && <span className={`ai-about is-${m.about.kind}`}>關於這張卡片：「{m.about.text}」</span>}
             <p>{m.text}</p>
             {m.card && (
               <div className={`ai-proposal is-${m.card.kind}${m.card.state !== 'open' ? ' is-done' : ''}`}>
@@ -344,17 +356,17 @@ function Chat({ title, msgs, typing, busy, label, warn, cards, onCard, text, onT
       </div>
       {onCard && !!cards?.length && (
         <div className="ai-picks" aria-label="挑一張卡片來聊">
-          <small>挑一張卡片來聊</small>
+          <small>挑一張卡片，再寫你想問的</small>
           <div>
             {[...cards].sort((a, b) => Number(!!b.focus) - Number(!!a.focus)).map((c) => (
-              <button key={c.id} className={`ai-pick is-${c.kind}`} disabled={busy} onClick={() => onCard(c)} title={`${KIND_NAME[c.kind]}：${c.text}`}>
+              <button key={c.id} className={`ai-pick is-${c.kind}${about?.id === c.id ? ' is-on' : ''}`} disabled={busy} onClick={() => onCard(c)} title={`${KIND_NAME[c.kind]}：${c.text}`}>
                 {c.text}
               </button>
             ))}
           </div>
         </div>
       )}
-      <Composer busy={busy} label={label} text={text} onText={onText} onSay={onSay} />
+      <Composer busy={busy} label={label} about={about} onUnpick={onUnpick} text={text} onText={onText} onSay={onSay} />
     </>
   )
 }
@@ -373,7 +385,7 @@ function Meet({ id, onMeet }: { id: string; onMeet?: (id: string) => void }) {
   )
 }
 
-function Composer({ busy, label, text, onText, onSay }: { busy: boolean; label: string; onSay: (text: string) => void } & Draft) {
+function Composer({ busy, label, about, onUnpick, text, onText, onSay }: { busy: boolean; label: string; about?: Card; onUnpick?: () => void; onSay: (text: string) => void } & Draft) {
   const box = useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(() => {
     const el = box.current
@@ -394,7 +406,13 @@ function Composer({ busy, label, text, onText, onSay }: { busy: boolean; label: 
   }
   return (
     <div className="v4-composer" onClick={() => box.current?.focus()}>
-      <textarea ref={box} rows={2} value={text} onChange={(e) => onText(e.target.value)} onKeyDown={key} placeholder="寫在這裡…" aria-label="你想說的話" />
+      {about && (
+        <span className={`ai-about is-${about.kind}`}>
+          關於這張卡片：「{about.text}」
+          <button onClick={(e) => (e.stopPropagation(), onUnpick?.())} aria-label="取消這張卡片">×</button>
+        </span>
+      )}
+      <textarea ref={box} rows={2} value={text} onChange={(e) => onText(e.target.value)} onKeyDown={key} placeholder={about ? '針對這張卡片，你想問什麼？' : '寫在這裡…'} aria-label="你想說的話" />
       <div>
         <small>{label}</small>
         <button className="v4-send" onClick={send} disabled={!ready} aria-label="送出">
