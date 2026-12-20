@@ -1,5 +1,5 @@
 // The small pieces: icons from the design system, a person's face, a name that always fits its card.
-import { V4, type Person } from './people.ts'
+import { PEOPLE, V4, type Person } from './people.ts'
 
 // each drawing sits centred in a 32 px box in Figma; w and h are the drawing's own size inside that box
 const ICONS = {
@@ -30,7 +30,8 @@ export function Face({ p, size }: { p: Person; size: number }) {
   )
 }
 
-// 56 px as in the design; a longer name gets smaller until it fits on one line
+// 56 px as in the design at most; every name gets the size that makes the longest one fit on one line,
+// so all names look the same size (a short name is not blown up to fill the width)
 let pen: CanvasRenderingContext2D | null = null
 function fit(text: string, max: number): number {
   pen ??= document.createElement('canvas').getContext('2d')
@@ -38,4 +39,4 @@ function fit(text: string, max: number): number {
   pen.font = "700 56px Arial, Arimo, 'PingFang TC', sans-serif"
   return Math.min(56, Math.floor((56 * max) / (pen.measureText(text).width - text.length)))
 }
-export const Name = ({ text, max }: { text: string; max: number }) => <h2 className="v4-name" style={{ fontSize: fit(text, max) }}>{text}</h2>
+export const Name = ({ text, max }: { text: string; max: number }) => <h2 className="v4-name" style={{ fontSize: Math.min(...PEOPLE.map((p) => fit(p.name, max))) }}>{text}</h2>

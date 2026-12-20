@@ -1,26 +1,45 @@
 /* /v4/ai sandbox additions on top of src/v4/app.css: cards on the map, the proposed card in the chat, the debug drawer. */
 .v4 {
-  --k-event: #fffaf0;
-  --k-thought: #f6ffd1;
-  --k-feeling: #e8f4fe;
-  --k-other: #eef3ff;
-  --k-next: #fff1e3;
+  --k-blue: #1a73e8;
+  --k-glass: rgb(255 255 255 / 0.8);
+  /* two very blurred colour clouds low in the card, partly outside it (v3 look, src/v3/looks.css is-DE / is-NEXT) */
+  --blob-blue: radial-gradient(61% 70% at 24.8% 102.4%, rgb(149 207 255 / 0.75) 0%, rgb(149 207 255 / 0.4) 45%, rgb(149 207 255 / 0) 100%),
+    radial-gradient(70.5% 73% at 74.5% 114%, rgb(120 190 255 / 0.5) 0%, rgb(120 190 255 / 0.27) 45%, rgb(120 190 255 / 0) 100%);
+  --blob-orange: radial-gradient(61% 70% at 24.8% 102.4%, #ffe6bc 0%, rgb(255 230 188 / 0.55) 45%, rgb(255 230 188 / 0) 100%),
+    radial-gradient(70.5% 73% at 74.5% 114%, rgb(255 185 93 / 0.5) 0%, rgb(255 185 93 / 0.27) 45%, rgb(255 185 93 / 0) 100%);
+  --blob-green: radial-gradient(61% 70% at 24.8% 102.4%, #e9f8d1 0%, rgb(233 248 209 / 0.55) 45%, rgb(233 248 209 / 0) 100%),
+    radial-gradient(70.5% 73% at 74.5% 114%, #e0f8af 0%, rgb(224 248 175 / 0.55) 45%, rgb(224 248 175 / 0) 100%);
 }
 .ai-lines { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
-.ai-lines path { fill: none; stroke: #8a94a3; stroke-width: 1.6; }
-.ai-lines text { font-size: 12px; fill: var(--ink-2); }
+.ai-lines path { fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ai-lines .is-main { stroke: var(--k-blue); }
+.ai-lines .is-side { stroke: rgb(6 74 122 / 0.55); }
+.ai-lines .is-loop { stroke: var(--k-blue); }
+.ai-lines text { font-size: 12px; font-weight: 500; fill: rgb(6 74 122 / 0.75); }
+.ai-lines text.is-loop { fill: var(--k-blue); }
 
-.v4 .ai-card { position: absolute; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--k-event); box-shadow: 0 2px 10px rgb(15 23 38 / 0.06); }
-.ai-card small, .ai-proposal small { color: var(--ink-2); font-weight: 700; letter-spacing: 0.3px; }
-.ai-card p { font-size: 15px; line-height: 1.45; }
-.ai-card.is-thought, .ai-proposal.is-thought { background: var(--k-thought); }
-.ai-card.is-feeling, .ai-proposal.is-feeling { background: var(--k-feeling); }
-.ai-card.is-other_view, .ai-proposal.is-other_view { background: var(--k-other); }
-.ai-card.is-next_step, .ai-proposal.is-next_step { background: var(--k-next); }
-.ai-card.is-focus { border: 2px solid var(--brand); box-shadow: 0 4px 18px rgb(3 86 222 / 0.18); }
-.ai-focus { align-self: flex-start; padding: 2px 8px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 11px; font-weight: 700; }
+/* map cards (Figma 712:6134) */
+.v4 .ai-card { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px; border: 1.5px solid #fff; border-radius: 22px;
+  background: var(--blob-blue), var(--k-glass); box-shadow: 0 8px 24px rgb(5 51 102 / 0.1); text-align: left; touch-action: none; cursor: grab; user-select: none; }
+.v4 .ai-card.is-dragging { cursor: grabbing; z-index: 5; box-shadow: 0 14px 32px rgb(5 51 102 / 0.2); }
+.ai-card p { margin: 0; color: #0a0908; font-size: 15px; font-weight: 400; line-height: 21px; }
+.ai-card.is-event { background: var(--k-blue); }
+.ai-card.is-event p { color: #fff; }
+.ai-card.is-other_view { background: var(--blob-orange), var(--k-glass); }
+.ai-card.is-next_step { background: var(--blob-green), var(--k-glass); }
+.v4 .ai-card.is-focus { border: 2.5px solid var(--k-blue); padding: 13px 15px; }
+.ai-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.ai-tag { padding: 3px 10px; border-radius: 999px; background: #e6e7e9; color: #0a0908; font-size: 11px; font-weight: 600; line-height: 14px; white-space: nowrap; }
+.is-other_view > .ai-tags .ai-tag:first-child, .ai-proposal.is-other_view .ai-tag { background: #ffc56b; }
+.is-next_step > .ai-tags .ai-tag:first-child, .ai-proposal.is-next_step .ai-tag { background: #d4f28a; }
+.ai-tag.is-focus { background: var(--k-blue); color: #fff; }
+.is-event .ai-tag.is-focus { background: #fff; color: var(--k-blue); }
 
-.ai-proposal { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 12px 16px; border: 1px dashed #b9c2cf; border-radius: 12px; background: var(--k-event); }
+.ai-proposal { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; padding: 12px 16px; border: 1px dashed #b9c2cf; border-radius: 16px; background: var(--blob-blue), var(--k-glass); }
+.ai-proposal.is-event { background: rgb(26 115 232 / 0.08); }
+.ai-proposal.is-other_view { background: var(--blob-orange), var(--k-glass); }
+.ai-proposal.is-next_step { background: var(--blob-green), var(--k-glass); }
+.ai-proposal.is-loop { background: #fff; }
 .ai-proposal b { font-size: 15px; line-height: 1.45; font-weight: 400; }
 .ai-proposal .v4-acts { margin-top: 4px; }
 .ai-proposal.is-done { opacity: 0.7; border-style: solid; }
@@ -33,18 +52,8 @@
 
 .v4 .ai-card.is-pickable { cursor: pointer; text-align: left; transition: transform 0.12s, box-shadow 0.12s; }
 .v4 .ai-card.is-pickable:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgb(3 86 222 / 0.2); outline: 2px solid var(--brand); }
-.ai-picks { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
-.ai-picks small { color: var(--ink-2); font-weight: 700; }
-.ai-picks > div { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
-.v4 .ai-pick { flex: none; max-width: 220px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--k-event); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.v4 .ai-pick:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
-.v4 .ai-pick.is-thought { background: var(--k-thought); }
-.v4 .ai-pick.is-feeling { background: var(--k-feeling); }
-.v4 .ai-pick.is-other_view { background: var(--k-other); }
-.v4 .ai-pick.is-next_step { background: var(--k-next); }
 
 /* the card a question is about: in the input box (removable) and above the sent message */
 .ai-about { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; padding: 4px 10px; border-radius: 8px; background: var(--brand-subtle); color: var(--brand); font-size: 13px; font-weight: 700; }
 .v4-msg.is-you > .ai-about { align-self: flex-end; }
 .v4 .ai-about button { padding: 0 2px; color: var(--brand); font-size: 16px; line-height: 1; }
-.v4 .ai-pick.is-on { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); color: var(--brand); }

@@ -7,7 +7,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { isCrisis } from '../src/triggers.ts'
 import { MODES, OPEN, SCHEMA, type Mode } from './prompt.ts'
-import { FRIEND_SCHEMA, friendSystem, systemFor, TURN_SCHEMA, type Card } from './brain-v4.ts'
+import { FRIEND_SCHEMA, friendSystem, systemFor, TURN_SCHEMA, type Card, type Loop } from './brain-v4.ts'
 
 const PORT = Number(process.env.SANDBOX_PORT ?? 8790)
 const HOST = process.env.SANDBOX_HOST ?? '127.0.0.1'
@@ -96,7 +96,7 @@ async function chat(r: Req) {
 }
 
 // /v4/ai: one turn of the main AI on the new interface (cards, map, characters). Returns JSON for the page.
-type V4Req = { model?: string; effort?: 'low' | 'medium' | 'high'; messages: Turn[]; cards: Card[]; friends: string[]; crisis: boolean }
+type V4Req = { model?: string; effort?: 'low' | 'medium' | 'high'; messages: Turn[]; cards: Card[]; friends: string[]; crisis: boolean; loops?: Loop[] }
 async function v4turn(r: V4Req) {
   const model = r.model && PRICE[r.model] ? r.model : 'claude-opus-5-5'
   const effort = r.effort ?? 'medium'
@@ -104,7 +104,7 @@ async function v4turn(r: V4Req) {
   const res: any = await client!.messages.create({
     model,
     max_tokens: 8000,
-    system: systemFor(r.cards, r.friends, r.crisis),
+    system: systemFor(r.cards, r.friends, r.crisis, r.loops ?? []),
     thinking: { type: 'adaptive', display: 'summarized' },
     output_config: { effort, format: { type: 'json_schema', schema: TURN_SCHEMA } },
     messages: r.messages.length ? r.messages : [{ role: 'user', content: OPEN }],
@@ -119,7 +119,7 @@ async function v4turn(r: V4Req) {
   try {
     return { ...base, out: JSON.parse(text) }
   } catch {
-    return { ...base, out: { reply: text, propose_card: false, recommend: '', crisis: false }, parseError: true }
+    return { ...base, out: { reply: text, propose_card: false, propose_loop: false, recommend: '', crisis: false }, parseError: true }
   }
 }
 

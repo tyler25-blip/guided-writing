@@ -16,7 +16,11 @@ export const OPENING = `嗨，很高興你來。這裡可以放心說說最近�
 
 export const KIND_NAME = { event: '發生的事', thought: '念頭', feeling: '感受', other_view: '另一種看法', next_step: '下一步' } as const
 export type CardKind = keyof typeof KIND_NAME
-export type Card = { id: string; kind: CardKind; text: string; links_to: string[]; focus?: boolean; by?: string } // by: the character who proposed it
+// by: the character who proposed it · after: for an event, the event it happened after ('start' = first, '' = not sure)
+// pos: where the user dragged it on the map
+export type Card = { id: string; kind: CardKind; text: string; links_to: string[]; focus?: boolean; by?: string; after?: string; pos?: { x: number; y: number } }
+// a loop the user agreed to: from one card back to another, with one line saying what goes round
+export type Loop = { id: string; from: string; to: string; text: string }
 
 export const CHARACTERS = [
   { id: 'adler', name: 'Adler', fit: '阿德勒心理學。一直在意別人怎麼想，或把別人的事扛在身上' },
@@ -46,10 +50,18 @@ ${OPENING}
 - 一次最多提一張。不要每句都提。
 - 卡片種類：event（發生的事）、thought（念頭）、feeling（感受）、other_view（另一種看法）、next_step（下一步）。
 - 卡片文字可以濃縮，但用他的說法，有重量的詞保留原樣。一張卡片只放一件事、一個念頭或一個感受。
-- links_to 寫這張卡片和地圖上哪幾張相連（用卡片 id）。線的方向畫面會照種類決定：發生的事 → 念頭 → 感受，念頭也可以接到更深的念頭。事件接到念頭，意思是「所以我覺得」。他說過的話要能支持這條線；看不出關係就先不接。
+- links_to 寫這張卡片和地圖上哪幾張相連（用卡片 id）。線的方向畫面會照種類決定：發生的事 → 念頭 → 感受，發生的事 → 另一種看法 → 下一步；念頭也可以接到更深的念頭。他說過的話要能支持這條線；看不出關係就先不接。
 - 先有念頭、後來才聊到它從哪件事來，也可以：提事件卡片，links_to 寫那張念頭的 id。
-- 請他確認最困擾他的念頭，就是提出一張 thought 卡片，並把 focus 設成 true。他按「好」，這張就成為「現在在看的」，不用再問第二次。
+- 發生的事在地圖上照「發生的時間」排，不是照聊到的順序。提事件卡片時，after 寫它發生在哪張事件卡片之後（用 id）；比地圖上所有事件都早，寫 start；看不出先後，寫空字串。其他種類的卡片 after 寫空字串。
+- 分岔：同一件事帶出兩個不同的念頭，就讓兩張念頭都接到那件事；一個念頭分出兩個更深的念頭，就讓兩張都接到那個念頭。不要把它們串成一條。只有後一個念頭真的是從前一個長出來的，才接在前一個後面。
+- 不重複：提卡片前先看現在的地圖。同樣的事、念頭或感受已經在地圖上，就不要再提一張。想把它接到新的卡片，就在新卡片的 links_to 寫它的 id。
+- 請他確認最困擾他的念頭，就是提出一張 thought 卡片，並把 focus 設成 true；如果這個念頭已經在地圖上，就用一模一樣的文字提出，畫面會把那張設成「現在在看的」，不會多一張。他按「好」，這張就成為「現在在看的」，不用再問第二次。
 - 他按「好」，卡片就放上去了；按「不太對」，就沒放，我問他哪裡不對。他也可以直接說要改哪裡。
+
+循環
+- 看出地圖上兩張卡片會互相加重、繞成一圈時（例如越愧疚越不敢回，越不敢回越愧疚），可以用 loop 提出：from 是推動的那張、to 是被加重的那張（用 id，兩張都要已經在地圖上），text 用一句他聽得懂的話說這個循環。同時把 propose_loop 設成 true。
+- 畫面會顯示「不太對」「好」，他按「好」才畫上地圖。reply 用一句話說你看到的循環，問他是不是這樣。
+- 一次只提一個，不和卡片同時提。已經畫上的循環不再提。不提時 propose_loop 是 false，loop 的欄位都是空字串。
 
 角色
 - 除了我，地圖還有六位角色。他已經確認了念頭、開始檢查它、想換個角度時，我可以推薦一位最適合這個念頭的，把 recommend 設成那位的 id，並在 reply 裡說為什麼想到他。畫面會顯示「認識」按鈕。
@@ -64,9 +76,11 @@ ${CHARACTERS.map((c) => `- ${c.id}（${c.name}）：${c.fit}`).join('\n')}
 想死或傷害自己
 - 如果他提到，我把 crisis 設成 true，照上面說的回應。之後不提卡片、不推薦角色。`
 
-export function systemFor(cards: Card[], friends: string[], crisis: boolean) {
+const when = (c: Card) => (c.kind !== 'event' ? '' : c.after === 'start' ? '｜最早發生' : c.after ? `｜發生在 ${c.after} 之後` : '')
+export function systemFor(cards: Card[], friends: string[], crisis: boolean, loops: Loop[] = []) {
   const map = cards.length
-    ? cards.map((c) => `- ${c.id}｜${KIND_NAME[c.kind]}｜${c.text}${c.links_to.length ? `｜接在 ${c.links_to.join('、')} 後面` : ''}${c.focus ? '｜現在在看的' : ''}${c.by ? `｜${c.by} 陪他想出來的` : ''}`).join('\n')
+    ? cards.map((c) => `- ${c.id}｜${KIND_NAME[c.kind]}｜${c.text}${when(c)}${c.links_to.length ? `｜接在 ${c.links_to.join('、')} 後面` : ''}${c.focus ? '｜現在在看的' : ''}${c.by ? `｜${c.by} 陪他想出來的` : ''}`).join('\n') +
+      (loops.length ? '\n循環：\n' + loops.map((l) => `- ${l.from} → ${l.to}：${l.text}`).join('\n') : '')
     : '（還沒有卡片）'
   const fr = friends.length ? friends.join('、') : '（還沒有）'
   return `${PERSONA}
@@ -93,14 +107,22 @@ export const TURN_SCHEMA = {
         text: { type: 'string' },
         links_to: { type: 'array', items: { type: 'string' } },
         focus: { type: 'boolean' },
+        after: { type: 'string' },
       },
-      required: ['kind', 'text', 'links_to', 'focus'],
+      required: ['kind', 'text', 'links_to', 'focus', 'after'],
+      additionalProperties: false,
+    },
+    propose_loop: { type: 'boolean' },
+    loop: {
+      type: 'object',
+      properties: { from: { type: 'string' }, to: { type: 'string' }, text: { type: 'string' } },
+      required: ['from', 'to', 'text'],
       additionalProperties: false,
     },
     recommend: { type: 'string', enum: ['', ...CHARACTERS.map((c) => c.id)] },
     crisis: { type: 'boolean' },
   },
-  required: ['reply', 'propose_card', 'card', 'recommend', 'crisis'],
+  required: ['reply', 'propose_card', 'card', 'propose_loop', 'loop', 'recommend', 'crisis'],
   additionalProperties: false,
 }
 
