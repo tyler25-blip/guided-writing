@@ -9,7 +9,7 @@ const clear = (ps: Placed[]) => {
 }
 const at = (ps: Placed[], id: string) => ps.find((p) => p.id === id)!
 
-// Tyler's map from 2026-12-20: two events, a thought that forks into two deeper ones, a feeling, a next step
+// two events, a thought that forks into two deeper ones, a feeling, a next step
 const tyler = [
   card('c1', 'event'),
   card('c2', 'thought', ['c1']),
@@ -47,9 +47,9 @@ assert.deepEqual(
 assert.deepEqual(edges([card('a', 'thought'), card('b', 'event', ['a'])]), [{ from: 'b', to: 'a' }])
 
 // the same card twice is caught (punctuation and spaces don't count)
-const dupes = [{ ...card('c1', 'thought'), text: '如果一直這樣，就是在犧牲我自己' }]
-assert.equal(same(dupes, 'thought', '如果一直這樣 就是在犧牲我自己。')?.id, 'c1')
-assert.equal(same(dupes, 'feeling', '如果一直這樣，就是在犧牲我自己'), undefined)
+const dupes = [{ ...card('c1', 'thought'), text: '不回訊息，我就是個不可靠的人' }]
+assert.equal(same(dupes, 'thought', '不回訊息 我就是個不可靠的人。')?.id, 'c1')
+assert.equal(same(dupes, 'feeling', '不回訊息，我就是個不可靠的人'), undefined)
 
 // a dragged card stays put, and a card that would land on it steps away
 const dragged = tyler.map((c) => (c.id === 'c8' ? { ...c, pos: { x: at(p, 'c2').x, y: at(p, 'c3').y } } : c))
