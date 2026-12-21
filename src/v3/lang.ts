@@ -10,6 +10,7 @@ export function langFrom(stored: string | null, browser: string): Lang {
 }
 
 const read = (): Lang => {
+  if (/\/v4\/demo\/?$/.test(location.pathname)) return 'en' // the v4 demo page plays the English run, whatever was chosen elsewhere
   try {
     return langFrom(localStorage.getItem(LANG_KEY), navigator.language ?? '')
   } catch {

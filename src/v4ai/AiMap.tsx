@@ -1,7 +1,9 @@
 // The /v4/ai map: src/v4/Map.tsx (same board, scroll, pinch and zoom buttons) with the cards and their lines inside.
 import { useEffect, useRef, useState, type Dispatch, type PointerEvent, type ReactNode, type SetStateAction } from 'react'
 import { fitView, zoomAt, type View } from '../v3/place.ts'
-import { KIND_NAME, type Card, type Loop } from '../../sandbox/brain-v4.ts'
+import { t } from '../v3/lang.ts'
+import { type Card, type Loop } from '../../sandbox/brain-v4.ts'
+import { KIND } from './kinds.ts'
 import { boxes, edges, layout, timeline, W, type Placed } from './layout.ts'
 
 type Box = { x: number; y: number; h: number }
@@ -143,7 +145,7 @@ export function AiMap({ view, setView, cards, loops, onMove, onPick, left, right
                 <path className={main ? 'is-main' : 'is-side'} d={l.d} markerEnd={`url(#ai-arrow-${main ? 'main' : 'side'})`} />
                 {a.kind === 'event' && b.kind === 'thought' && (
                   <text x={l.lx + 8} y={l.ly + 4}>
-                    所以我覺得
+                    {t('so I think', '所以我覺得')}
                   </text>
                 )}
               </g>
@@ -155,22 +157,23 @@ export function AiMap({ view, setView, cards, loops, onMove, onPick, left, right
               <g key={l.id}>
                 <path className="is-loop" d={r.d} markerEnd="url(#ai-arrow-main)" />
                 <text className="is-loop" x={r.lx} y={r.ly} textAnchor={r.anchor}>
-                  循環：{l.text}
+                  {t('Loop: ', '循環：')}
+                  {l.text}
                 </text>
               </g>
             )
           })}
         </svg>
         {placed.map((c) => {
-          const tag = c.by ? `${KIND_NAME[c.kind]} · ${c.by} 陪你想的` : KIND_NAME[c.kind]
+          const tag = c.by ? t(`${KIND[c.kind]} · with ${c.by}`, `${KIND[c.kind]} · ${c.by} 陪你想的`) : KIND[c.kind]
           const cls = `ai-card is-${c.kind}${c.focus ? ' is-focus' : ''}${drag?.id === c.id ? ' is-dragging' : ''}${onPick ? ' is-pickable' : ''}`
-          const handlers = { onPointerDown: press(c), onPointerMove: pull, onPointerUp: drop(c), onPointerCancel: drop(c) }
+          const handlers = { 'data-card': c.id, onPointerDown: press(c), onPointerMove: pull, onPointerUp: drop(c), onPointerCancel: drop(c) }
           const style = { left: c.x, top: c.y, width: W, minHeight: c.h }
           const body = (
             <>
               <span className="ai-tags">
                 <span className="ai-tag">{tag}</span>
-                {c.focus && <span className="ai-tag is-focus">現在在看的</span>}
+                {c.focus && <span className="ai-tag is-focus">{t('Looking at now', '現在在看的')}</span>}
               </span>
               <p>{c.text}</p>
             </>
@@ -186,7 +189,7 @@ export function AiMap({ view, setView, cards, loops, onMove, onPick, left, right
                 if (clicked.current) onPick(c)
                 clicked.current = false
               }}
-              title="點一下，跟角色聊這張卡片；按住可以拖"
+              title={t('Click to talk about this card; hold to drag', '點一下，跟角色聊這張卡片；按住可以拖')}
             >
               {body}
             </button>
@@ -199,21 +202,21 @@ export function AiMap({ view, setView, cards, loops, onMove, onPick, left, right
       </div>
       {!cards.length && (
         <div className="v4-empty">
-          <h2>你說的話，會在這裡慢慢長成一張地圖</h2>
+          <h2>{t('What you share will grow into a map here', '你說的話，會在這裡慢慢長成一張地圖')}</h2>
           <p>
-            你說好，才會放上卡片。
+            {t('A card only goes up when you say yes.', '你說好，才會放上卡片。')}
             <br />
-            哪裡不對，直接在左邊說。
+            {t('If something is off, just say so on the left.', '哪裡不對，直接在左邊說。')}
           </p>
         </div>
       )}
       <div className="v4-maptop">{left}</div>
       <div className="v4-maptop is-right">{right}</div>
-      <div className="v4-zoom" role="group" aria-label="縮放">
-        <button onClick={() => zoomTo((z) => z / 1.25)} aria-label="縮小">−</button>
+      <div className="v4-zoom" role="group" aria-label={t('Zoom', '縮放')}>
+        <button onClick={() => zoomTo((z) => z / 1.25)} aria-label={t('Zoom out', '縮小')}>−</button>
         <button className="v4-pct" onClick={() => zoomTo(() => 1)}>{Math.round(view.z * 100)}%</button>
-        <button onClick={() => zoomTo((z) => z * 1.25)} aria-label="放大">+</button>
-        <button onClick={fit}>全覽</button>
+        <button onClick={() => zoomTo((z) => z * 1.25)} aria-label={t('Zoom in', '放大')}>+</button>
+        <button onClick={fit}>{t('Fit', '全覽')}</button>
       </div>
     </main>
   )

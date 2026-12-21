@@ -3,11 +3,13 @@
 // Run: npm run sandbox   (reads ANTHROPIC_API_KEY from .env) → http://localhost:8790
 // Every turn is appended to logs/sandbox-YYYY-MM-DD.jsonl (logs/ is not committed).
 import Anthropic from '@anthropic-ai/sdk'
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { isCrisis } from '../src/triggers.ts'
 import { MODES, OPEN, SCHEMA, type Mode } from './prompt.ts'
-import { FRIEND_SCHEMA, friendSystem, systemFor, TURN_SCHEMA, type Card, type Loop } from './brain-v4.ts'
+import { DEMO_MODEL, DEMO_SCHEMA, demoInput, demoSystem, demoSystemEn } from './demo.ts'
+import { FRIEND_SCHEMA, friendSystem, IN_ENGLISH, systemFor, TURN_SCHEMA, type Aside, type Card, type Loop, type Turn } from './brain-v4.ts'
+import { ORGANIZER_MODEL, ORGANIZER_SCHEMA, organizerInput, organizerSystem, type OrganizeReq } from './organizer.ts'
 
 const PORT = Number(process.env.SANDBOX_PORT ?? 8790)
 const HOST = process.env.SANDBOX_HOST ?? '127.0.0.1'
@@ -19,7 +21,6 @@ const PAGE = new URL('./index.html', import.meta.url)
 const PRICE: Record<string, [number, number]> = { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10] }
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 
-type Turn = { role: 'user' | 'assistant'; content: string }
 type Req = { model: string; mode: Mode; effort: 'low' | 'medium' | 'high'; fallback: boolean; messages: Turn[] }
 
 function splitVisible(text: string) {
@@ -96,7 +97,7 @@ async function chat(r: Req) {
 }
 
 // /v4/ai: one turn of the main AI on the new interface (cards, map, characters). Returns JSON for the page.
-type V4Req = { model?: string; effort?: 'low' | 'medium' | 'high'; messages: Turn[]; cards: Card[]; friends: string[]; crisis: boolean; loops?: Loop[] }
+type V4Req = { model?: string; effort?: 'low' | 'medium' | 'high'; lang?: string; messages: Turn[]; cards: Card[]; friends: string[]; crisis: boolean; loops?: Loop[]; aside?: Aside }
 async function v4turn(r: V4Req) {
   const model = r.model && PRICE[r.model] ? r.model : 'claude-opus-5-5'
   const effort = r.effort ?? 'medium'
@@ -104,7 +105,7 @@ async function v4turn(r: V4Req) {
   const res: any = await client!.messages.create({
     model,
     max_tokens: 8000,
-    system: systemFor(r.cards, r.friends, r.crisis, r.loops ?? []),
+    system: systemFor(r.cards, r.friends, r.crisis, r.loops ?? [], r.aside) + (r.lang === 'en' ? IN_ENGLISH : ''),
     thinking: { type: 'adaptive', display: 'summarized' },
     output_config: { effort, format: { type: 'json_schema', schema: TURN_SCHEMA } },
     messages: r.messages.length ? r.messages : [{ role: 'user', content: OPEN }],
@@ -119,19 +120,51 @@ async function v4turn(r: V4Req) {
   try {
     return { ...base, out: JSON.parse(text) }
   } catch {
-    return { ...base, out: { reply: text, propose_card: false, propose_loop: false, recommend: '', crisis: false }, parseError: true }
+    return { ...base, out: { reply: text, propose_card: false, card: { use: '', focus: false }, propose_loop: false, recommend: '', crisis: false }, parseError: true }
   }
 }
 
+// /v4/ai?demo: one line of the person in the demo, played by a small model
+type DemoReq = { talk: { who: 'ai' | 'you'; text: string }[]; goal: string; with: string; lang?: string }
+async function demoLine(r: DemoReq) {
+  const t0 = Date.now()
+  const res: any = await client!.messages.create({
+    model: DEMO_MODEL,
+    max_tokens: 2000,
+    system: r.lang === 'en' ? demoSystemEn : demoSystem,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: DEMO_SCHEMA } },
+    messages: [{ role: 'user', content: demoInput(r.talk, r.goal, r.with, r.lang) }],
+  } as any)
+  const text = (res.content ?? []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')
+  const cost = ((res.usage?.input_tokens ?? 0) * 0.1 + (res.usage?.output_tokens ?? 0) * 0.5) / 1e6
+  return { ms: Date.now() - t0, cost, text: res.stop_reason === 'end_turn' ? (JSON.parse(text).text as string) : '' }
+}
+
+// /v4/ai: the 整理 AI, after each reply of the main AI
+async function organize(r: OrganizeReq & { lang?: string }) {
+  const t0 = Date.now()
+  const res: any = await client!.messages.create({
+    model: ORGANIZER_MODEL,
+    max_tokens: 8000,
+    system: organizerSystem + (r.lang === 'en' ? IN_ENGLISH : ''),
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: ORGANIZER_SCHEMA } },
+    messages: [{ role: 'user', content: organizerInput(r) }],
+  } as any)
+  const text = (res.content ?? []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')
+  const [pi, po] = (res.usage?.input_tokens ?? 0) > 100_000 ? [0.5, 2.5] : [0.1, 0.5]
+  const cost = ((res.usage?.input_tokens ?? 0) * pi + (res.usage?.output_tokens ?? 0) * po) / 1e6
+  return { ms: Date.now() - t0, model: ORGANIZER_MODEL, stop_reason: res.stop_reason, cost, out: res.stop_reason === 'end_turn' ? JSON.parse(text) : null }
+}
+
 // /v4/ai: one turn of a character's chat (plain text)
-type FriendReq = { model?: string; effort?: 'low' | 'medium' | 'high'; id: string; name: string; messages: Turn[]; cards: Card[]; turns?: number }
+type FriendReq = { model?: string; effort?: 'low' | 'medium' | 'high'; lang?: string; id: string; name: string; messages: Turn[]; cards: Card[]; turns?: number }
 async function friendTurn(r: FriendReq) {
   const model = r.model && PRICE[r.model] ? r.model : 'claude-opus-5-5'
   const t0 = Date.now()
   const res: any = await client!.messages.create({
     model,
     max_tokens: 4000,
-    system: friendSystem(r.id, r.name, r.cards, r.turns ?? 0),
+    system: friendSystem(r.id, r.name, r.cards, r.turns ?? 0) + (r.lang === 'en' ? IN_ENGLISH : ''),
     thinking: { type: 'adaptive', display: 'summarized' },
     output_config: { effort: r.effort ?? 'medium', format: { type: 'json_schema', schema: FRIEND_SCHEMA } },
     messages: r.messages,
@@ -181,6 +214,50 @@ createServer(async (req, res) => {
     } catch (e: any) {
       const msg = e instanceof Anthropic.APIError ? `API ${e.status}: ${e.message}` : String(e?.message ?? e)
       console.error('[v4/ai]', msg)
+      return json(502, { error: msg })
+    }
+  }
+  if (req.url === '/api/v4/organize' && req.method === 'POST') {
+    if (!client) return json(503, { error: '.env 裡沒有 ANTHROPIC_API_KEY。' })
+    let raw = ''
+    for await (const chunk of req) raw += chunk
+    if (raw.length > 1_000_000) return json(413, { error: '對話太長' })
+    try {
+      const out = await organize(JSON.parse(raw) as OrganizeReq)
+      // what it wrote about the user stays out of the log: the record lives in the user's browser only
+      log({ at: new Date().toISOString(), page: 'v4/ai organize', model: out.model, stop_reason: out.stop_reason, ms: out.ms, cost: out.cost, notes: out.out?.notes.length, drafts: out.out?.drafts.length })
+      console.log(`[v4/ai 整理] ${out.model} ${out.stop_reason} ${out.ms}ms $${out.cost.toFixed(4)}`)
+      return json(200, out)
+    } catch (e: any) {
+      const msg = e instanceof Anthropic.APIError ? `API ${e.status}: ${e.message}` : String(e?.message ?? e)
+      console.error('[v4/ai 整理]', msg)
+      return json(502, { error: msg })
+    }
+  }
+  // ?demo=record: the finished run, played back by ?demo
+  if (req.url === '/api/v4/demo-save' && req.method === 'POST') {
+    let raw = ''
+    for await (const chunk of req) raw += chunk
+    if (raw.length > 10_000_000) return json(413, { error: '太大' })
+    const run = JSON.parse(raw)
+    if (!Array.isArray(run.calls)) return json(400, { error: '格式不對' })
+    writeFileSync(`public/v4/demo-run${run.lang === 'en' ? '-en' : ''}.json`, JSON.stringify(run, null, 1) + '\n')
+    console.log(`[v4/ai demo] saved ${run.calls.length} answers`)
+    return json(200, { ok: true })
+  }
+  if (req.url === '/api/v4/demo-user' && req.method === 'POST') {
+    if (!client) return json(503, { error: '.env 裡沒有 ANTHROPIC_API_KEY。' })
+    let raw = ''
+    for await (const chunk of req) raw += chunk
+    if (raw.length > 1_000_000) return json(413, { error: '對話太長' })
+    try {
+      const out = await demoLine(JSON.parse(raw) as DemoReq)
+      log({ at: new Date().toISOString(), page: 'v4/ai demo user', ms: out.ms, cost: out.cost })
+      console.log(`[v4/ai demo] ${DEMO_MODEL} ${out.ms}ms $${out.cost.toFixed(4)}`)
+      return json(200, out)
+    } catch (e: any) {
+      const msg = e instanceof Anthropic.APIError ? `API ${e.status}: ${e.message}` : String(e?.message ?? e)
+      console.error('[v4/ai demo]', msg)
       return json(502, { error: msg })
     }
   }

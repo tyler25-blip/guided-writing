@@ -1,0 +1,1427 @@
+{
+ "recorded": "2026-12-21T17:11:42.071Z",
+ "lang": "en",
+ "calls": [
+  {
+   "url": "/api/v4/demo-user",
+   "status": 200,
+   "ms": 1050,
+   "body": {
+    "ms": 1040,
+    "cost": 0.00013330000000000001,
+    "text": "Um, yeah. My boss messaged me this afternoon. He just said \"can you come talk tomorrow at 10.\" That's it, no details."
+   }
+  },
+  {
+   "url": "/api/v4/turn",
+   "status": 200,
+   "ms": 2610,
+   "body": {
+    "ms": 2600,
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "stop_reason": "end_turn",
+    "thinking": "I'm going to keep this first reply short and curious, without drafting any cards yet. I'll ask what has happened since we last spoke, what has been on his mind, and why he came in today, and keep the tone gentle.\n\n",
+    "cost": 0.017688,
+    "out": {
+     "reply": "Just \"can you come talk tomorrow at 10,\" no details. That's a lot of blank space to sit with overnight.\n\nWhen you read that message this afternoon, what was the first thing that went through your mind?",
+     "propose_card": false,
+     "card": {
+      "use": "",
+      "focus": false
+     },
+     "propose_loop": false,
+     "loop": {
+      "from": "",
+      "to": "",
+      "text": ""
+     },
+     "recommend": "",
+     "crisis": false
+    }
+   }
+  },
+  {
+   "url": "/api/v4/organize",
+   "status": 200,
+   "ms": 1648,
+   "body": {
+    "ms": 1640,
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "cost": 0.00044420000000000006,
+    "out": {
+     "timeline": [
+      {
+       "what": "Today (afternoon): boss messaged \"can you come talk tomorrow at 10\" with no details",
+       "card": "",
+       "note": ""
+      }
+     ],
+     "notes": [
+      {
+       "op": "add",
+       "id": "",
+       "kind": "event",
+       "said": "My boss messaged me this afternoon. He just said \"can you come talk tomorrow at 10.\" That's it, no details.",
+       "text": "Boss messaged this afternoon asking to talk tomorrow at 10, no details",
+       "from": [],
+       "when": 1
+      }
+     ],
+     "drafts": [
+      {
+       "id": "d1",
+       "kind": "event",
+       "text": "Boss messaged: \"can you come talk tomorrow at 10.\" No details.",
+       "links_to": [],
+       "when": 1
+      }
+     ],
+     "hint": "He's sitting with the blank space of the message overnight. Ask what his first thought was when he read it; don't assume what it means."
+    }
+   }
+  },
+  {
+   "url": "/api/v4/demo-user",
+   "status": 200,
+   "ms": 1679,
+   "body": {
+    "ms": 1668,
+    "cost": 0.00013810000000000002,
+    "text": "Um, the first thing was \"next one is me.\" I couldn't stop thinking it all afternoon."
+   }
+  },
+  {
+   "url": "/api/v4/turn",
+   "status": 200,
+   "ms": 4621,
+   "body": {
+    "ms": 4613,
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "stop_reason": "end_turn",
+    "thinking": "I'm wondering why he said \"next one is me,\" since that suggests others were already dropped. I could suggest card d1 now, since it's about the event, but his \"next one\" remark has no draft yet. I might just ask him one short question about it.\n\nI'll respond to the \"next one is me\" line with curiosity and suggest card d1, keeping it short. Then I'm thinking about asking whether \"next one\" means someone else already went, and whether he'd like the message itself put on the map as where this started.\n\n",
+    "cost": 0.0225,
+    "out": {
+     "reply": "\"Next one is me.\" And that thought stuck with you all afternoon. That's a long time to carry it.\n\nWhen you say \"next one,\" it sounds like something already happened to someone else. What happened?\n\nAlso, want to put your boss's message on the map as where this started?",
+     "propose_card": true,
+     "card": {
+      "use": "d1",
+      "focus": false
+     },
+     "propose_loop": false,
+     "loop": {
+      "from": "",
+      "to": "",
+      "text": ""
+     },
+     "recommend": "",
+     "crisis": false
+    }
+   }
+  },
+  {
+   "url": "/api/v4/organize",
+   "status": 200,
+   "ms": 5796,
+   "body": {
+    "ms": 5789,
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "cost": 0.0008787,
+    "out": {
+     "timeline": [
+      {
+       "what": "This afternoon: boss messaged \"can you come talk tomorrow at 10,\" no details",
+       "card": "",
+       "note": "n1"
+      }
+     ],
+     "notes": [
+      {
+       "op": "add",
+       "id": "n2",
+       "kind": "thought",
+       "said": "next one is me",
+       "text": "Next one is me.",
+       "from": [
+        "n1"
+       ],
+       "when": 0
+      },
+      {
+       "op": "add",
+       "id": "n3",
+       "kind": "unclear",
+       "said": "",
+       "text": "What happened to the person before him (\"next one\")",
+       "from": [],
+       "when": 0
+      }
+     ],
+     "drafts": [
+      {
+       "id": "d1",
+       "kind": "event",
+       "text": "Boss messaged: \"can you come talk tomorrow at 10.\" No details.",
+       "links_to": [
+        "d2"
+       ],
+       "when": 1
+      },
+      {
+       "id": "d2",
+       "kind": "thought",
+       "text": "Next one is me.",
+       "links_to": [
+        "d1"
+       ],
+       "when": 0
+      }
+     ],
+     "hint": "He said \"next one\" as if someone else already got hit. Ask what happened to that person before going further. He has not answered whether to put the boss message on the map yet."
+    }
+   }
+  },
+  {
+   "url": "/api/v4/turn",
+   "status": 200,
+   "ms": 3196,
+   "body": {
+    "ms": 3190,
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "stop_reason": "end_turn",
+    "thinking": "He pressed yes on c1, but he still hasn't answered the question about \"next one.\" I'm leaning toward holding off on proposing d2 and asking about that first, keeping the reply short.\n\n",
+    "cost": 0.020248,
+    "out": {
+     "reply": "Okay, your boss's message is on the map now. That's where this started.\n\nI'm still curious about \"next one.\" Did something happen to someone else at work recently?",
+     "propose_card": false,
+     "card": {
+      "use": "",
+      "focus": false
+     },
+     "propose_loop": false,
+     "loop": {
+      "from": "",
+      "to": "",
+      "text": ""
+     },
+     "recommend": "",
+     "crisis": false
+    }
+   }
+  },
+  {
+   "url": "/api/v4/organize",
+   "status": 200,
+   "ms": 4088,
+   "body": {
+    "ms": 4079,
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "cost": 0.0006675,
+    "out": {
+     "timeline": [
+      {
+       "what": "Today (afternoon): boss messaged asking him to come talk tomorrow at 10, no details",
+       "card": "c1",
+       "note": "n1"
+      }
+     ],
+     "notes": [],
+     "drafts": [
+      {
+       "id": "d2",
+       "kind": "thought",
+       "text": "Next one is me.",
+       "links_to": [
+        "c1"
+       ],
+       "when": 0
+      }
+     ],
+     "hint": "He hasn't said what happened to the person before him (\"next one\") yet, and he's been stuck on this thought all afternoon. Ask about that gently, without pushing."
+    }
+   }
+  },
+  {
+   "url": "/api/v4/demo-user",
+   "status": 200,
+   "ms": 1193,
+   "body": {
+    "ms": 1181,
+    "cost": 0.0001734,
+    "text": "Um, yeah. My teammate got laid off in March. Then I started thinking maybe I'm just not good enough, you know? Like, that campaign last month didn't do well."
+   }
+  },
+  {
+   "url": "/api/v4/turn",
+   "status": 200,
+   "ms": 4627,
+   "body": {
+    "ms": 4618,
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "stop_reason": "end_turn",
+    "thinking": "I'm noting that a teammate was laid off in March and that he wondered if he just isn't good enough, plus last month's campaign underperformed. Draft d2, \"Next one is me,\" is ready, so I'm considering proposing it as a card without focusing on it yet, since there may be more than one key thought. I'll reflect his words specifically and keep it short, acknowledging the layoff and the campaign.\n\nI'm weighing two threads now: the \"Next one is me\" idea and his worry that he isn't good enough. I'll ask whether to add \"Next one is me\" to the map, keeping it to one question and gently linking the two.\n\n",
+    "cost": 0.024588,
+    "out": {
+     "reply": "So your teammate got laid off in March, and then last month's campaign didn't do well. When your boss's message came in, those two things kind of snapped together into \"next one is me.\"\n\nAnd underneath it there's another one: \"maybe I'm just not good enough.\" We can come back to that one.\n\nFirst, want to put \"next one is me\" on the map, connected to your boss's message?",
+     "propose_card": true,
+     "card": {
+      "use": "d2",
+      "focus": false
+     },
+     "propose_loop": false,
+     "loop": {
+      "from": "",
+      "to": "",
+      "text": ""
+     },
+     "recommend": "",
+     "crisis": false
+    }
+   }
+  },
+  {
+   "url": "/api/v4/organize",
+   "status": 200,
+   "ms": 12313,
+   "body": {
+    "ms": 12305,
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "cost": 0.0016892,
+    "out": {
+     "timeline": [
+      {
+       "what": "March: teammate got laid off",
+       "card": "",
+       "note": "new1"
+      },
+      {
+       "what": "Last month: that campaign didn't do well",
+       "card": "",
+       "note": "new2"
+      },
+      {
+       "what": "Today (afternoon): boss messaged, asking to talk tomorrow at 10, no details",
+       "card": "c1",
+       "note": "n1"
+      }
+     ],
+     "notes": [
+      {
+       "op": "change",
+       "id": "n1",
+       "kind": "event",
+       "said": "He just said \"can you come talk tomorrow at 10.\"",
+       "text": "Boss messaged asking to talk tomorrow at 10, no details",
+       "from": [],
+       "when": 3
+      },
+      {
+       "op": "remove",
+       "id": "n3",
+       "kind": "unclear",
+       "said": "My teammate got laid off in March.",
+       "text": "What happened to the person before him",
+       "from": [],
+       "when": 0
+      },
+      {
+       "op": "add",
+       "id": "new1",
+       "kind": "event",
+       "said": "My teammate got laid off in March.",
+       "text": "Teammate got laid off in March",
+       "from": [],
+       "when": 1
+      },
+      {
+       "op": "add",
+       "id": "new2",
+       "kind": "event",
+       "said": "that campaign last month didn't do well",
+       "text": "Campaign last month didn't do well",
+       "from": [],
+       "when": 2
+      },
+      {
+       "op": "add",
+       "id": "new3",
+       "kind": "thought",
+       "said": "maybe I'm just not good enough",
+       "text": "Maybe I'm just not good enough",
+       "from": [
+        "new1",
+        "new2"
+       ],
+       "when": 0
+      }
+     ],
+     "drafts": [
+      {
+       "id": "d2",
+       "kind": "thought",
+       "text": "Next one is me.",
+       "links_to": [
+        "c1"
+       ],
+       "when": 0
+      },
+      {
+       "id": "d1",
+       "kind": "event",
+       "text": "Teammate got laid off in March",
+       "links_to": [
+        "d2",
+        "d3"
+       ],
+       "when": 1
+      },
+      {
+       "id": "d4",
+       "kind": "event",
+       "text": "That campaign last month didn't do well",
+       "links_to": [
+        "d3"
+       ],
+       "when": 2
+      },
+      {
+       "id": "d3",
+       "kind": "thought",
+       "text": "Maybe I'm just not good enough",
+       "links_to": [],
+       "when": 0
+      }
+     ],
+     "hint": "He has now answered the 'next one' question: his teammate was laid off in March. He linked that and the campaign to 'maybe I'm just not good enough,' but hasn't confirmed the 'next one is me' card yet. Check that link with him before going deeper."
+    }
+   }
+  },
+  {
+   "url": "/api/v4/turn",
+   "status": 200,
+   "ms": 3559,
+   "body": {
+    "ms": 3550,
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "stop_reason": "end_turn",
+    "thinking": "The user has confirmed c2 is on the map, so the next step is adding the teammate layoff as d3, linked to c2. I'll put forward d3 as one card at a time, with d4 and d5 to follow, and then ask which thought bothers them most. I'll acknowledge that they named the thought clearly, and keep the reply short.\n\n",
+    "cost": 0.023348,
+    "out": {
+     "reply": "Okay, \"next one is me\" is on the map now, right under your boss's message. You named that thought really clearly, even though it's been weighing on you all afternoon.\n\nYour teammate getting laid off in March seems to be what gave \"next one\" its meaning. Want to put that on the map too?",
+     "propose_card": true,
+     "card": {
+      "use": "d3",
+      "focus": false
+     },
+     "propose_loop": false,
+     "loop": {
+      "from": "",
+      "to": "",
+      "text": ""
+     },
+     "recommend": "",
+     "crisis": false
+    }
+   }
+  },
+  {
+   "url": "/api/v4/organize",
+   "status": 200,
+   "ms": 8050,
+   "body": {
+    "ms": 8046,
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "cost": 0.0011809000000000001,
+    "out": {
+     "timeline": [
+      {
+       "what": "March: teammate got laid off",
+       "card": "",
+       "note": "n4"
+      },
+      {
+       "what": "Last month: the campaign didn't do well",
+       "card": "",
+       "note": "n5"
+      },
+      {
+       "what": "Today: boss messaged, \"can you come talk tomorrow at 10.\" No details.",
+       "card": "c1",
+       "note": "n1"
+      }
+     ],
+     "notes": [],
+     "drafts": [
+      {
+       "id": "d3",
+       "kind": "event",
+       "text": "Teammate got laid off in March",
+       "links_to": [
+        "c2"
+       ],
+       "when": 1
+      },
+      {
+       "id": "d4",
+       "kind": "event",
+       "text": "That campaign last month didn't do well",
+       "links_to": [
+        "d5"
+       ],
+       "when": 2
+      },
+      {
+       "id": "d5",
+       "kind": "thought",
+       "text": "Maybe I'm just not good enough",
+       "links_to": [],
+       "when": 0
+      }
+     ],
+     "hint": "He has named \"next one is me\" clearly and it's been on his mind all afternoon. The teammate layoff card is still not confirmed, and \"maybe I'm just not good enough\" has not been checked yet."
+    }
+   }
+  },
+  {
+   "url": "/api/v4/turn",
+   "status": 200,
+   "ms": 2983,
+   "body": {
+    "ms": 2973,
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "stop_reason": "end_turn",
+    "thinking": "The map now has three cards, so the next step is to propose the campaign card, d4, since it isn't on the map yet. I could also ask which of the two thoughts, \"the next one is me\" or \"maybe I'm just not good enough,\" they want to look at first, but I'll propose the card now, keep it short, and ask about focus later.\n\n",
+    "cost": 0.023556,
+    "out": {
+     "reply": "Okay, your teammate's layoff is on the map now too. That's where \"next one\" got its weight.\n\nYou also mentioned last month's campaign didn't do well. Want to put that on the map?",
+     "propose_card": true,
+     "card": {
+      "use": "d4",
+      "focus": false
+     },
+     "propose_loop": false,
+     "loop": {
+      "from": "",
+      "to": "",
+      "text": ""
+     },
+     "recommend": "",
+     "crisis": false
+    }
+   }
+  },
+  {
+   "url": "/api/v4/organize",
+   "status": 200,
+   "ms": 7609,
+   "body": {
+    "ms": 7603,
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "cost": 0.0011791,
+    "out": {
+     "timeline": [
+      {
+       "what": "March: Teammate got laid off",
+       "card": "c3",
+       "note": "n4"
+      },
+      {
+       "what": "Last month: That campaign didn't do well",
+       "card": "",
+       "note": "n5"
+      },
+      {
+       "what": "This afternoon: Boss messaged asking to talk tomorrow at 10, no details",
+       "card": "c1",
+       "note": "n1"
+      }
+     ],
+     "notes": [],
+     "drafts": [
+      {
+       "id": "d4",
+       "kind": "event",
+       "text": "That campaign last month didn't do well",
+       "links_to": [
+        "d5"
+       ],
+       "when": 2
+      },
+      {
+       "id": "d5",
+       "kind": "thought",
+       "text": "Maybe I'm just not good enough",
+       "links_to": [],
+       "when": 0
+      }
+     ],
+     "hint": "He said yes to the boss message, the 'next one is me' thought, and the layoff, so he's engaging well. The campaign card is still waiting on his answer, and he hasn't said yet whether the 'not good enough' thought came from the campaign or the layoff."
+    }
+   }
+  },
+  {
+   "url": "/api/v4/turn",
+   "status": 200,
+   "ms": 4890,
+   "body": {
+    "ms": 4883,
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "stop_reason": "end_turn",
+    "thinking": "Now I'm weighing which of the two troubling thoughts, the \"not good enough\" one and another, to bring up first. I'm leaning toward asking him to confirm which ones matter most, and maybe proposing the d5 card with focus set to true. I'll check whether he wants to look at the heaviest one first.\n\nI'm weighing whether the \"not good enough\" thought belongs on the map, since he hasn't yet said which of the two troubling thoughts matters most. I'll propose d5 as a card with focus off for now and ask him to confirm it belongs, then ask which one he wants to look at first.\n\n",
+    "cost": 0.027228,
+    "out": {
+     "reply": "Okay, the campaign is on the map now. So there's your teammate's layoff in March, the campaign last month, and then your boss's message today.\n\nYou also said \"maybe I'm just not good enough.\" Want to put that thought on the map too?",
+     "propose_card": true,
+     "card": {
+      "use": "d5",
+      "focus": false
+     },
+     "propose_loop": false,
+     "loop": {
+      "from": "",
+      "to": "",
+      "text": ""
+     },
+     "recommend": "",
+     "crisis": false
+    }
+   }
+  },
+  {
+   "url": "/api/v4/organize",
+   "status": 200,
+   "ms": 6601,
+   "body": {
+    "ms": 6597,
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "cost": 0.0010001,
+    "out": {
+     "timeline": [
+      {
+       "what": "March: Teammate got laid off",
+       "card": "c3",
+       "note": "n4"
+      },
+      {
+       "what": "Last month: Campaign didn't do well",
+       "card": "c4",
+       "note": "n5"
+      },
+      {
+       "what": "Today (afternoon): Boss messaged, \"can you come talk tomorrow at 10.\" No details.",
+       "card": "c1",
+       "note": "n1"
+      },
+      {
+       "what": "Today (afternoon): \"Next one is me.\" came up and stayed all afternoon",
+       "card": "c2",
+       "note": "n2"
+      }
+     ],
+     "notes": [],
+     "drafts": [
+      {
+       "id": "d5",
+       "kind": "thought",
+       "text": "Maybe I'm just not good enough",
+       "links_to": [
+        "c3",
+        "c4"
+       ],
+       "when": 0
+      }
+     ],
+     "hint": "He has now named three things: the layoff, the campaign, and the boss's message. He hasn't answered yet on the \"not good enough\" card, so ask him directly whether it fits. He hasn't said how any of this feels yet, so ask about the feeling once the thought cards are settled."
+    }
+   }
+  },
+  {
+   "url": "/api/v4/turn",
+   "status": 200,
+   "ms": 6604,
+   "body": {
+    "ms": 6597,
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "stop_reason": "end_turn",
+    "thinking": "All five cards are now on the map. Next I'll ask how the user feels and confirm which thought troubles them most. There are no drafts, so I won't propose a card yet. The note's question about whether \"not good enough\" fits is already settled, since he pressed Yes.\n\nI'm going to ask how he's feeling, since his feelings aren't named yet. I also want to say back that he laid out the whole chain clearly, and then ask how \"next one is me\" felt when it was looping all afternoon, in his body or his mood.\n\n",
+    "cost": 0.030288,
+    "out": {
+     "reply": "Okay, \"maybe I'm just not good enough\" is on the map now too. You've laid out the whole chain: the layoff in March, the campaign last month, your boss's message today, and the two thoughts they led to.\n\nBefore we look closer at those thoughts, I'm curious about something. This afternoon, with \"next one is me\" going around in your head, how did you feel?",
+     "propose_card": false,
+     "card": {
+      "use": "",
+      "focus": false
+     },
+     "propose_loop": false,
+     "loop": {
+      "from": "",
+      "to": "",
+      "text": ""
+     },
+     "recommend": "",
+     "crisis": false
+    }
+   }
+  },
+  {
+   "url": "/api/v4/organize",
+   "status": 200,
+   "ms": 4176,
+   "body": {
+    "ms": 4170,
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "cost": 0.0007892999999999999,
+    "out": {
+     "timeline": [
+      {
+       "what": "March: teammate got laid off",
+       "card": "c3",
+       "note": "n4"
+      },
+      {
+       "what": "Last month: that campaign didn't do well",
+       "card": "c4",
+       "note": "n5"
+      },
+      {
+       "what": "Today (afternoon): boss messaged, \"can you come talk tomorrow at 10,\" no details",
+       "card": "c1",
+       "note": "n1"
+      }
+     ],
+     "notes": [],
+     "drafts": [],
+     "hint": "He hasn't said how he felt yet, so the feeling question you just asked is still open. Let him answer it at his own pace."
+    }
+   }
+  },
+  {
+   "url": "/api/v4/demo-user",
+   "status": 200,
+   "ms": 1281,
+   "body": {
+    "ms": 1272,
+    "cost": 0.0002395,
+    "text": "Um, I guess I felt really tight in my chest. I couldn't eat dinner. And, like, if I really got laid off, at my age I'd never find another job."
+   }
+  },
+  {
+   "url": "/api/v4/turn",
+   "status": 200,
+   "ms": 5592,
+   "body": {
+    "ms": 5581,
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "stop_reason": "end_turn",
+    "thinking": "I'm noting that he described a tight chest and losing his appetite, and that he now has a new worry about being too old to find another job. Since there's no plan or crisis here, I want to reflect the feeling back, name that worry in his own words, and ask gently what \"at my age\" means to him.\n\nI'm settling on a gentle question that asks what he finds scariest about the \"at my age\" thought, and I'm keeping the reply short.\n\n",
+    "cost": 0.029688,
+    "out": {
+     "reply": "A tight chest, and you couldn't eat dinner. Your body's been carrying this all afternoon too.\n\nAnd now there's another thought: \"at my age I'd never find another job.\" That one goes way past tomorrow's 10 o'clock meeting. It jumps all the way to after.\n\nWhen that thought shows up, what feels scariest about it?",
+     "propose_card": false,
+     "card": {
+      "use": "",
+      "focus": false
+     },
+     "propose_loop": false,
+     "loop": {
+      "from": "",
+      "to": "",
+      "text": ""
+     },
+     "recommend": "",
+     "crisis": false
+    }
+   }
+  },
+  {
+   "url": "/api/v4/organize",
+   "status": 200,
+   "ms": 7573,
+   "body": {
+    "ms": 7567,
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "cost": 0.0012285999999999998,
+    "out": {
+     "timeline": [
+      {
+       "what": "March: teammate got laid off",
+       "card": "c3",
+       "note": "n4"
+      },
+      {
+       "what": "Last month: the campaign didn't do well",
+       "card": "c4",
+       "note": "n5"
+      },
+      {
+       "what": "Today afternoon: boss messaged asking to talk tomorrow at 10, no details",
+       "card": "c1",
+       "note": "n1"
+      }
+     ],
+     "notes": [
+      {
+       "op": "add",
+       "id": "new1",
+       "kind": "feeling",
+       "said": "I felt really tight in my chest",
+       "text": "Tight chest all afternoon; couldn't eat dinner",
+       "from": [
+        "n2"
+       ],
+       "when": 0
+      },
+      {
+       "op": "add",
+       "id": "new2",
+       "kind": "thought",
+       "said": "at my age I'd never find another job",
+       "text": "If I get laid off at my age, I'd never find another job",
+       "from": [
+        "n2"
+       ],
+       "when": 0
+      }
+     ],
+     "drafts": [
+      {
+       "id": "d1",
+       "kind": "feeling",
+       "text": "Tight chest all afternoon; couldn't eat dinner",
+       "links_to": [
+        "c2"
+       ],
+       "when": 0
+      },
+      {
+       "id": "d2",
+       "kind": "thought",
+       "text": "If I get laid off at my age, I'd never find another job",
+       "links_to": [
+        "c2"
+       ],
+       "when": 0
+      }
+     ],
+     "hint": "He's been carrying this since the afternoon, and it's already in his body (tight chest, no dinner). His worry about after the meeting goes well past tomorrow's 10 o'clock. Ask what's scariest about the job thought, and don't push him to decide anything about the meeting yet."
+    }
+   }
+  },
+  {
+   "url": "/api/v4/demo-user",
+   "status": 200,
+   "ms": 1067,
+   "body": {
+    "ms": 1058,
+    "cost": 0.00024320000000000003,
+    "text": "Um, I guess the scariest part is... I might not find anything. Like, I'd just be stuck."
+   }
+  },
+  {
+   "url": "/api/v4/turn",
+   "status": 200,
+   "ms": 5097,
+   "body": {
+    "ms": 5086,
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "stop_reason": "end_turn",
+    "thinking": "He says the scariest part is feeling stuck and not finding anything, so I'll pick up his word \"stuck\" in my reply. I could offer the card about thinking he'd never find another job at his age, or the feeling card, but we haven't placed the feeling yet. Since he just elaborated on the job thought, that one fits best to propose next, with the feeling to come after.\n\nI'm settling on the reply: I'll quote his word \"stuck\" and offer the \"next one is me\" thought as the card to place, though I'm still weighing whether to confirm which thought bothers him most first. I'll keep it short and leave out any recommendation.\n\n",
+    "cost": 0.030636,
+    "out": {
+     "reply": "\"Stuck.\" So it's not only losing this job. It's picturing yourself after, with nothing, and no way out. That's a lot to carry on top of a tight chest and no dinner.\n\nWant to put \"if I get laid off at my age, I'd never find another job\" on the map, coming out of \"next one is me\"?",
+     "propose_card": true,
+     "card": {
+      "use": "d7",
+      "focus": false
+     },
+     "propose_loop": false,
+     "loop": {
+      "from": "",
+      "to": "",
+      "text": ""
+     },
+     "recommend": "",
+     "crisis": false
+    }
+   }
+  },
+  {
+   "url": "/api/v4/organize",
+   "status": 200,
+   "ms": 8160,
+   "body": {
+    "ms": 8154,
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "cost": 0.0012743,
+    "out": {
+     "timeline": [
+      {
+       "what": "March: teammate got laid off",
+       "card": "c3",
+       "note": "n4"
+      },
+      {
+       "what": "Last month: that campaign didn't do well",
+       "card": "c4",
+       "note": "n5"
+      },
+      {
+       "what": "This afternoon: boss messaged, \"can you come talk tomorrow at 10.\" No details.",
+       "card": "c1",
+       "note": "n1"
+      }
+     ],
+     "notes": [],
+     "drafts": [
+      {
+       "id": "d6",
+       "kind": "feeling",
+       "text": "Tight chest all afternoon; couldn't eat dinner",
+       "links_to": [
+        "c2"
+       ],
+       "when": 0
+      },
+      {
+       "id": "d7",
+       "kind": "thought",
+       "text": "If I get laid off at my age, I'd never find another job",
+       "links_to": [
+        "c2"
+       ],
+       "when": 0
+      }
+     ],
+     "hint": "He's linked the March layoff and last month's campaign to the boss's message, and he's named the tight chest. The 'stuck, no way out' fear is new and he hasn't said yes to putting it on the map yet, so ask before adding it. He's also said 'maybe I'm just not good enough' is related but hasn't looked at it yet."
+    }
+   }
+  },
+  {
+   "url": "/api/v4/turn",
+   "status": 200,
+   "ms": 3073,
+   "body": {
+    "ms": 3061,
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "stop_reason": "end_turn",
+    "thinking": "I'm putting c6 on the map now, and the next card to propose is d6, the feeling card about the tight chest. I'll offer it with a brief acknowledgment and ask a single question, keeping the \"stuck\" fear out since it isn't a draft.\n\n",
+    "cost": 0.027324,
+    "out": {
+     "reply": "Okay, \"I'd never find another job\" is on the map now, coming out of \"next one is me.\"\n\nThe tight chest and not being able to eat dinner seem worth keeping too. Want to put that on the map, connected to \"next one is me\"?",
+     "propose_card": true,
+     "card": {
+      "use": "d6",
+      "focus": false
+     },
+     "propose_loop": false,
+     "loop": {
+      "from": "",
+      "to": "",
+      "text": ""
+     },
+     "recommend": "",
+     "crisis": false
+    }
+   }
+  },
+  {
+   "url": "/api/v4/organize",
+   "status": 200,
+   "ms": 6146,
+   "body": {
+    "ms": 6140,
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "cost": 0.0010438,
+    "out": {
+     "timeline": [
+      {
+       "what": "March: teammate got laid off",
+       "card": "c3",
+       "note": "n4"
+      },
+      {
+       "what": "Last month: the campaign didn't do well",
+       "card": "c4",
+       "note": "n5"
+      },
+      {
+       "what": "Today, afternoon: boss messaged asking to talk tomorrow at 10, no details",
+       "card": "c1",
+       "note": "n1"
+      }
+     ],
+     "notes": [],
+     "drafts": [
+      {
+       "id": "d6",
+       "kind": "feeling",
+       "text": "Tight chest all afternoon; couldn't eat dinner",
+       "links_to": [
+        "c2"
+       ],
+       "when": 0
+      }
+     ],
+     "hint": "He hasn't answered yet whether the tight-chest feeling card should go on the map. 'Maybe I'm just not good enough' (c5) is still unexplored, and he moved past it quickly. Ask what he thinks the 10 o'clock talk might be about, but gently, since he's already scared."
+    }
+   }
+  },
+  {
+   "url": "/api/v4/turn",
+   "status": 200,
+   "ms": 4763,
+   "body": {
+    "ms": 4755,
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "stop_reason": "end_turn",
+    "thinking": "I've got the full map now, with three concerns to check: c2, c5, and c6. I'll ask him to confirm those are the right ones and which he wants to look at first, holding off on proposing a focus card until he answers.\n\nI'm leaning toward a simpler move: listing the three thoughts, asking which ones are weighing on him most and which he'd like to look at first. I'll also mention c5, since it passed by quickly.\n\n",
+    "cost": 0.03154,
+    "out": {
+     "reply": "Okay, the tight chest and skipping dinner are on the map now too. You've put a lot down today, and it's all connected.\n\nLooking at it, there are three thoughts:\n・\"Next one is me.\"\n・\"Maybe I'm just not good enough.\"\n・\"If I get laid off at my age, I'd never find another job.\"\n\nAre these the ones weighing on you most? If so, which one do you want to look at first? We can also just pause here for a bit.",
+     "propose_card": false,
+     "card": {
+      "use": "",
+      "focus": false
+     },
+     "propose_loop": false,
+     "loop": {
+      "from": "",
+      "to": "",
+      "text": ""
+     },
+     "recommend": "",
+     "crisis": false
+    }
+   }
+  },
+  {
+   "url": "/api/v4/organize",
+   "status": 200,
+   "ms": 4703,
+   "body": {
+    "ms": 4696,
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "cost": 0.0009205,
+    "out": {
+     "timeline": [
+      {
+       "what": "Earlier: teammate got laid off in March",
+       "card": "c3",
+       "note": "n4"
+      },
+      {
+       "what": "Last month: that campaign didn't do well",
+       "card": "c4",
+       "note": "n5"
+      },
+      {
+       "what": "Today: boss messaged asking to talk tomorrow at 10, no details",
+       "card": "c1",
+       "note": "n1"
+      }
+     ],
+     "notes": [],
+     "drafts": [
+      {
+       "id": "d1",
+       "kind": "thought",
+       "text": "I'd just be stuck, with no way out",
+       "links_to": [
+        "c6"
+       ],
+       "when": 0
+      }
+     ],
+     "hint": "He has agreed to each card quickly and hasn't yet said which thought weighs most. Ask gently which one he wants to look at first, and let him pause if he needs to."
+    }
+   }
+  },
+  {
+   "url": "/api/v4/demo-user",
+   "status": 200,
+   "ms": 904,
+   "body": {
+    "ms": 894,
+    "cost": 0.00029240000000000006,
+    "text": "Um, yeah. I guess the one that bothers me most is \"next one is me.\" Like, that's the one I can't shake."
+   }
+  },
+  {
+   "url": "/api/v4/turn",
+   "status": 200,
+   "ms": 3094,
+   "body": {
+    "ms": 3084,
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "stop_reason": "end_turn",
+    "thinking": "The user picked c2, so I'll propose setting that card as the focus and ask them to confirm it's the one we're looking at. I might add a brief reflection first, but I'll keep it short and hold off on recommending anything until it's confirmed.\n\n",
+    "cost": 0.02736,
+    "out": {
+     "reply": "\"Next one is me.\" That's the one you couldn't shake all afternoon, and you picked it pretty clearly just now.\n\nWant to make it the one we're looking at right now?",
+     "propose_card": true,
+     "card": {
+      "use": "c2",
+      "focus": true
+     },
+     "propose_loop": false,
+     "loop": {
+      "from": "",
+      "to": "",
+      "text": ""
+     },
+     "recommend": "",
+     "crisis": false
+    }
+   }
+  },
+  {
+   "url": "/api/v4/organize",
+   "status": 200,
+   "ms": 5930,
+   "body": {
+    "ms": 5923,
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "cost": 0.001111,
+    "out": {
+     "timeline": [
+      {
+       "what": "March: teammate got laid off",
+       "card": "c3",
+       "note": "n4"
+      },
+      {
+       "what": "Last month: the campaign didn't do well",
+       "card": "c4",
+       "note": "n5"
+      },
+      {
+       "what": "This afternoon: boss messaged, \"can you come talk tomorrow at 10\"",
+       "card": "c1",
+       "note": "n1"
+      }
+     ],
+     "notes": [
+      {
+       "op": "add",
+       "id": "p1",
+       "kind": "purpose",
+       "said": "the one that bothers me most is \"next one is me.\"",
+       "text": "Look at \"next one is me\" first",
+       "from": [],
+       "when": 0
+      }
+     ],
+     "drafts": [
+      {
+       "id": "d8",
+       "kind": "thought",
+       "text": "I'd just be stuck, with no way out",
+       "links_to": [
+        "c6"
+       ],
+       "when": 0
+      }
+     ],
+     "hint": "He picked \"next one is me\" as the thought he can't shake. Ask what it means to him, not whether it's realistic. Keep the pace slow, since he has been describing a tight chest and skipped dinner."
+    }
+   }
+  },
+  {
+   "url": "/api/v4/turn",
+   "status": 200,
+   "ms": 4884,
+   "body": {
+    "ms": 4872,
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "stop_reason": "end_turn",
+    "thinking": "I've got c2 confirmed as the focus, so I'll get curious about why that event carries this particular thought for him, what it means to him rather than whether it's realistic. I'll keep the pace slow, hold off on any card suggestion or recommendation since he hasn't started checking yet, and keep the reply short.\n\nI'm settling on how to word the check-in and the one question, keeping it gentle and naming that he came up with \"next one is me\" himself.\n\n",
+    "cost": 0.03254,
+    "out": {
+     "reply": "Okay, \"next one is me\" is the one we're looking at now.\n\nYou've been carrying this since this afternoon, with a tight chest and no dinner, so we can go slow. If you want to keep going, I'm curious: your boss's message just said \"can you come talk tomorrow at 10.\" What makes that mean \"next one is me\" to you?",
+     "propose_card": false,
+     "card": {
+      "use": "",
+      "focus": false
+     },
+     "propose_loop": false,
+     "loop": {
+      "from": "",
+      "to": "",
+      "text": ""
+     },
+     "recommend": "",
+     "crisis": false
+    }
+   }
+  },
+  {
+   "url": "/api/v4/organize",
+   "status": 200,
+   "ms": 5663,
+   "body": {
+    "ms": 5655,
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "cost": 0.0010933000000000002,
+    "out": {
+     "timeline": [
+      {
+       "what": "March: teammate got laid off",
+       "card": "c3",
+       "note": "n4"
+      },
+      {
+       "what": "Last month: that campaign didn't do well",
+       "card": "c4",
+       "note": "n5"
+      },
+      {
+       "what": "Today: boss messaged, \"can you come talk tomorrow at 10,\" no details",
+       "card": "c1",
+       "note": "n1"
+      }
+     ],
+     "notes": [],
+     "drafts": [
+      {
+       "id": "d8",
+       "kind": "thought",
+       "text": "I'd just be stuck, with no way out",
+       "links_to": [
+        "c6"
+       ],
+       "when": 0
+      }
+     ],
+     "hint": "He has said \"next one is me\" is the thought he can't shake, and he's already linked it to the boss's message. He hasn't yet said what the message itself means to him, so ask that next. Go slowly; he's had a tight chest and skipped dinner since this afternoon."
+    }
+   }
+  },
+  {
+   "url": "/api/v4/demo-user",
+   "status": 200,
+   "ms": 1149,
+   "body": {
+    "ms": 1136,
+    "cost": 0.0003285,
+    "text": "Um, I guess... because that's what happened to my teammate. Then the campaign. Like, I'm next. Hey, is there anyone who could help me look at this from a different angle?"
+   }
+  },
+  {
+   "url": "/api/v4/turn",
+   "status": 200,
+   "ms": 8792,
+   "body": {
+    "ms": 8781,
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "stop_reason": "end_turn",
+    "thinking": "The user wants a different angle, so I'm weighing which philosopher fits the \"next one is me\" worry: it's a fixation on the worst outcome tomorrow and trying to control what can't be controlled, which points to Seneca over Winnicott's \"good enough\" idea. I'll also mention the 邀請 button on the left to see all six, and suggest picking a card to chat with after a friend. Maybe I should reflect back specifically what he did.\n\nI'm settling on which character to recommend, and I'm weighing whether to mention a person from his story, but he asked for help with the characters, so I'll keep it short and use bullets.\n\n",
+    "cost": 0.036556,
+    "out": {
+     "reply": "Yes. And you just made the link really clear: what happened to your teammate, then the campaign, and so the message reads as \"I'm next.\"\n\nBesides me, there are six characters who can help you look at a thought from a different angle.\n・I'd suggest Seneca. \"Next one is me\" jumps ahead to the worst version of tomorrow, before you know what the meeting is about. Seneca is good at separating what you actually know from what you're bracing for.\n・You can also tap \"Invite\" on the left to see all six and pick one yourself.\n・Once you add someone as a friend, you can pick a card from your map and talk it through with them.\n\nTotally up to you. If you'd rather keep going here with me, that works too.",
+     "propose_card": false,
+     "card": {
+      "use": "",
+      "focus": false
+     },
+     "propose_loop": false,
+     "loop": {
+      "from": "",
+      "to": "",
+      "text": ""
+     },
+     "recommend": "seneca",
+     "crisis": false
+    }
+   }
+  },
+  {
+   "url": "/api/v4/organize",
+   "status": 200,
+   "ms": 9514,
+   "body": {
+    "ms": 9509,
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "cost": 0.001498,
+    "out": {
+     "timeline": [
+      {
+       "what": "March: teammate got laid off",
+       "card": "c3",
+       "note": "n4"
+      },
+      {
+       "what": "Last month: the campaign didn't do well",
+       "card": "c4",
+       "note": "n5"
+      },
+      {
+       "what": "Today, afternoon: boss messaged, 'can you come talk tomorrow at 10,' no details",
+       "card": "c1",
+       "note": "n1"
+      }
+     ],
+     "notes": [
+      {
+       "op": "change",
+       "id": "n4",
+       "kind": "event",
+       "said": "My teammate got laid off in March",
+       "text": "Teammate got laid off in March",
+       "from": [],
+       "when": 1
+      },
+      {
+       "op": "change",
+       "id": "n5",
+       "kind": "event",
+       "said": "that campaign last month didn't do well",
+       "text": "Campaign last month didn't do well",
+       "from": [],
+       "when": 2
+      },
+      {
+       "op": "change",
+       "id": "n1",
+       "kind": "event",
+       "said": "can you come talk tomorrow at 10",
+       "text": "Boss messaged: can you come talk tomorrow at 10, no details",
+       "from": [],
+       "when": 3
+      }
+     ],
+     "drafts": [
+      {
+       "id": "d8",
+       "kind": "thought",
+       "text": "I'd just be stuck, with no way out",
+       "links_to": [
+        "c6"
+       ],
+       "when": 0
+      }
+     ],
+     "hint": "He asked for someone to look at this from a different angle and has been taking one card at a time. He has named 'next one is me' clearly but has not yet said what he thinks is actually going to happen tomorrow. Go slowly, since he has been carrying a tight chest since this afternoon."
+    }
+   }
+  },
+  {
+   "url": "/api/v4/demo-user",
+   "status": 200,
+   "ms": 1005,
+   "body": {
+    "ms": 993,
+    "cost": 0.0001205,
+    "text": "Um, so I clicked the card that says \"Next one is me.\" What do you think about that thought?"
+   }
+  },
+  {
+   "url": "/api/v4/friend",
+   "status": 200,
+   "ms": 3855,
+   "body": {
+    "ms": 3843,
+    "model": "claude-opus-5-5",
+    "stop_reason": "end_turn",
+    "refusal": null,
+    "out": {
+     "reply": "That's a heavy thought to carry overnight, especially with your chest tight all afternoon. Here's how I'd look at it: what you actually know is one line, \"can you come talk tomorrow at 10,\" and \"next one is me\" is your mind filling in the rest. What the meeting is about isn't in your hands tonight, but how you walk in at 10 is. If you split it up, what feels like something you actually know, and what's a guess?",
+     "propose_card": false,
+     "card": {
+      "kind": "other_view",
+      "text": "",
+      "links_to": [
+       "c2"
+      ]
+     }
+    },
+    "thinking": "I'm working out how Seneca should answer the c2 click: briefly, in English, with one question. The message only says \"come talk tomorrow at 10,\" so I'm framing it as the part that isn't in his control versus how he chooses to walk in. I'll ask what he actually knows for sure and what is only a guess, holding off on the card for now.\n\n",
+    "cost": 0.012876
+   }
+  },
+  {
+   "url": "/api/v4/demo-user",
+   "status": 200,
+   "ms": 2286,
+   "body": {
+    "ms": 2275,
+    "cost": 0.0002734,
+    "text": "Um, okay, I can try that. I know he wants to talk at 10. The rest is just a guess, I guess. It feels a little less heavy, maybe."
+   }
+  },
+  {
+   "url": "/api/v4/friend",
+   "status": 200,
+   "ms": 2550,
+   "body": {
+    "ms": 2541,
+    "model": "claude-opus-5-5",
+    "stop_reason": "end_turn",
+    "refusal": null,
+    "out": {
+     "reply": "That's a real shift: \"I know he wants to talk at 10. The rest is just a guess.\" Want to put that on your map?",
+     "propose_card": true,
+     "card": {
+      "kind": "other_view",
+      "text": "I know he wants to talk at 10. The rest is just a guess.",
+      "links_to": [
+       "c2"
+      ]
+     }
+    },
+    "thinking": "I'm thinking about how to answer him: he has a different view, the part about 10 is the only firm piece, and the rest is guesswork. I'll propose an other_view card linked to c2, then reply with one short sentence asking whether to put it on the map, perhaps with a brief acknowledgement first.\n\n",
+    "cost": 0.011212
+   }
+  },
+  {
+   "url": "/api/v4/friend",
+   "status": 200,
+   "ms": 2104,
+   "body": {
+    "ms": 2101,
+    "model": "claude-opus-5-5",
+    "stop_reason": "end_turn",
+    "refusal": null,
+    "out": {
+     "reply": "Nice. Tonight on \"Next one is me,\" you split it into what you actually know (he wants to talk at 10) and what's just a guess, and it got a little lighter. You can head back to the map to keep going, or click another card and come find me again.",
+     "propose_card": false,
+     "card": {
+      "kind": "other_view",
+      "text": "",
+      "links_to": []
+     }
+    },
+    "thinking": "",
+    "cost": 0.010476
+   }
+  }
+ ]
+}

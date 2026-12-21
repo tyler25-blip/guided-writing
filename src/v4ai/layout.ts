@@ -21,7 +21,7 @@ export function estH(c: Card) {
 
 export type Placed = Card & { x: number; y: number; h: number; parent?: string }
 
-const norm = (t: string) => t.replace(/[\s，。、！？,.!?「」『』（）()]/g, '')
+export const norm = (t: string) => t.replace(/[\s，。、！？,.!?「」『』（）()]/g, '')
 /** The card already on the map that says the same thing, if any. */
 export const same = (cards: Card[], kind: Card['kind'], text: string) => cards.find((c) => c.kind === kind && norm(c.text) === norm(text))
 
