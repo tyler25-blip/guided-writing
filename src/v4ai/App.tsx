@@ -1,7 +1,12 @@
 // /v4/ai — sandbox: Nicole's v4 interface (src/v4/App.tsx, unchanged) with the real main AI behind it.
 // The AI proposes cards (好 / 不太對), they grow into a cause chain on the map, and it can suggest one of the six characters.
+// Behind it, the 整理 AI drafts those cards and keeps the user's record (memory.ts) after every reply.
 // Needs the sandbox server: `npm run dev:v4ai` (Vite + sandbox/server.ts on :8790, key in .env).
-//   /v4/ai?reset starts over · ?model=sonnet uses Sonnet 5.5 · ?effort=low|medium|high
+//   /v4/ai?demo=record plays a user from the opening to a card made with a character on the real AI, and saves every answer
+//   /v4/ai?demo plays that saved run back, the same every time, with no server or key (its own map and record, started fresh)
+//     it puts each line in the input box, then waits for the user to press 送出 (or 好, 認識…, marked in blue) before going on
+//   /v4/demo is the same playback at its own address, apart from the page people use, always in English (the one to open once it is online)
+//   /v4/ai?reset starts over · ?forget clears what the 整理 AI keeps about the user · ?model=sonnet uses Sonnet 5.5 · ?effort=low|medium|high
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { View as MapView } from '../v3/place.ts'
 import { fitView } from '../v3/place.ts'
@@ -12,34 +17,46 @@ import { Invite } from '../v4/Invite.tsx'
 import { Face, Icon, Name } from '../v4/parts.tsx'
 import { person, V4, type Person } from '../v4/people.ts'
 import { CRISIS_REPLY } from '../v4/script.ts'
-import { friendIntro, KIND_NAME, OPENING, type Card, type CardKind, type Loop } from '../../sandbox/brain-v4.ts'
+import { LANG, setLang, t } from '../v3/lang.ts'
+import { friendIntro, KIND_NAME, OPENING, OPENING_BACK, OPENING_BACK_EN, OPENING_EN, type Card, type CardKind, type Loop } from '../../sandbox/brain-v4.ts'
 import { AiMap } from './AiMap.tsx'
+import { KIND } from './kinds.ts'
+import { DEMO_MODE, DONE, STOPPED, playCalls, recordCalls, runDemo, type Run } from './demo.ts'
 import { boxes, same } from './layout.ts'
+import { anchor, applyNotes, keepDrafts, loadNotes, openDrafts, saveNotes, wantsCard, type Draft as CardDraft, type Note, type Organized, learnLinks } from './memory.ts'
 import '../v4/app.css'
 import './ai.css'
 
-type Proposal = { kind: CardKind; text: string; links_to: string[]; focus: boolean; after?: string }
+// draft: the 整理 AI's draft it came from (links_to and earlier can still name other drafts; anchor() settles that at 好)
+type Proposal = { kind: CardKind; text: string; links_to: string[]; focus: boolean; earlier?: string[]; draft?: string }
 type Msg = {
   id: string
   who: 'ai' | 'you'
   text: string
-  card?: Proposal & { state: 'open' | 'yes' | 'no'; placed?: string } // a card the AI proposed, and what the user did with it
+  card?: Proposal & { state: 'open' | 'yes' | 'no' | 'skip'; placed?: string } // a card the AI proposed, and what the user did with it (skip = wrote on without pressing)
   loop?: Omit<Loop, 'id'> & { state: 'open' | 'yes' | 'no' } // a loop the AI proposed
   suggest?: string
   note?: string // for the API only: what the user's button did
   about?: { kind: CardKind; text: string } // the card a message to a character is about
-  dbg?: { model?: string; ms?: number; cost?: number; thinking?: string; refusal?: string | null; error?: string }
+  dbg?: { model?: string; ms?: number; cost?: number; thinking?: string; aside?: string; refusal?: string | null; error?: string }
 }
 type View = { at: 'main' } | { at: 'friend'; id: string } | { at: 'invite' } | { at: 'person'; id: string }
-type State = { friends: string[]; main: Msg[]; cards: Card[]; loops: Loop[]; crisis: boolean; chats: Record<string, Msg[]>; drafts: Record<string, string>; cost: number }
+type State = { friends: string[]; main: Msg[]; cards: Card[]; loops: Loop[]; crisis: boolean; chats: Record<string, Msg[]>; drafts: Record<string, string>; cost: number; visit: string; back: boolean; tidy: Tidy }
+// what the 整理 AI left for the next turn; upto = the last message it has read
+type Tidy = { cards: CardDraft[]; hint: string; upto: string }
 
-const KEY = 'thought-map-v4-ai'
+const q = new URLSearchParams(location.search)
+// ?lang=en|zh: the screen and all the AIs in that language (stored, so the page reloads once when it changes)
+const WANT = q.get('lang')
+if ((WANT === 'en' || WANT === 'zh') && WANT !== LANG) setLang(WANT)
+const DEMO = !!DEMO_MODE
+const KEY = DEMO ? 'thought-map-v4-ai-demo' : 'thought-map-v4-ai'
 const HOME: MapView = { x: 0, y: 0, z: 1 }
 const uid = () => crypto.randomUUID()
-const q = new URLSearchParams(location.search)
 const MODEL = q.get('model') === 'sonnet' ? 'claude-sonnet-5-5' : 'claude-opus-5-5'
 const EFFORT = (['low', 'medium', 'high'] as const).find((e) => e === q.get('effort')) ?? 'medium'
-const hello = (): Msg => ({ id: 'hello', who: 'ai', text: OPENING })
+const hello = (back: boolean): Msg => ({ id: 'hello', who: 'ai', text: LANG === 'en' ? (back ? OPENING_BACK_EN : OPENING_EN) : back ? OPENING_BACK : OPENING })
+const NO_TIDY: Tidy = { cards: [], hint: '', upto: 'hello' }
 // put a card on the map; if the same card is there already, link that one instead of adding it twice
 function place(cards: Card[], c: Omit<Card, 'id'>) {
   const old = same(cards, c.kind, c.text)
@@ -51,21 +68,29 @@ function place(cards: Card[], c: Omit<Card, 'id'>) {
   const id = `c${Math.max(0, ...cards.map((k) => Number(k.id.slice(1)) || 0)) + 1}`
   return { cards: [...cards.map(unfocus), { ...c, id }], id, dup: false }
 }
+// what the user sees; KIND_NAME stays Chinese for the prompts
+const YES = t('Yes', '好')
+const NOT_REALLY = t('Not really', '不太對')
+const NOT_PLACED = '（我按了「不太對」，卡片沒有放上地圖）'
 const placedNote = (id: string, dup: boolean) => (dup ? `（我按了「好」，這張卡片地圖上已經有了（${id}），沒有重複放，新的線接到 ${id}）` : `（我按了「好」，卡片 ${id} 已放上地圖）`)
-const fresh = (): State => ({ friends: [], main: [hello()], cards: [], loops: [], crisis: false, chats: {}, drafts: {}, cost: 0 })
+// back: the 整理 AI already knows this person from an earlier map, so the opening asks whether to go on from there
+const fresh = (back: boolean): State => ({ friends: [], main: [hello(back)], cards: [], loops: [], crisis: false, chats: {}, drafts: {}, cost: 0, visit: uid(), back, tidy: NO_TIDY })
 
-function load(): State {
+function load(back: boolean): State {
+  if (DEMO) localStorage.removeItem(KEY)
   if (q.has('reset')) {
     localStorage.removeItem(KEY)
-    history.replaceState(null, '', location.pathname + location.search.replace(/[?&]reset/, '').replace(/^&/, '?'))
+    const url = new URL(location.href)
+    url.searchParams.delete('reset')
+    history.replaceState(null, '', url)
   }
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as State | null
-    if (s && Array.isArray(s.main) && Array.isArray(s.cards)) return { ...fresh(), ...s, friends: s.friends.filter((id) => person(id)) }
+    if (s && Array.isArray(s.main) && Array.isArray(s.cards)) return { ...fresh(false), ...s, friends: s.friends.filter((id) => person(id)) }
   } catch {
     /* unreadable: start over */
   }
-  return fresh()
+  return fresh(back)
 }
 
 // what the API sees: the talk without the opening (the system prompt has it), each turn with what happened to its card
@@ -89,7 +114,9 @@ function toApi(main: Msg[]) {
 }
 
 export default function App() {
-  const [s, setS] = useState<State>(load)
+  const [notes, setNotes] = useState<Note[]>(loadNotes)
+  const [s, setS] = useState<State>(() => load(notes.length > 0))
+  useEffect(() => saveNotes(notes), [notes])
   const [view, setView] = useState<View>({ at: 'main' })
   const [open, setOpen] = useState(true)
   const [map, setMap] = useState<MapView>(HOME)
@@ -102,6 +129,7 @@ export default function App() {
     }
   }, [s])
   useEffect(() => {
+    if (DEMO_MODE === 'play') return // the saved run answers instead of the server
     fetch('/api/v4/health').then((r) => r.json()).then((h) => setKeyOk(!!h.key)).catch(() => setKeyOk(false))
   }, [])
   const go = (v: View) => (setView(v), setOpen(true))
@@ -118,28 +146,99 @@ export default function App() {
   const [typing, setTyping] = useState<string | null>(null)
   // the card picked in a character's chat: it waits in the input box until the user writes their question
   const [attached, setAttached] = useState<Record<string, Card | undefined>>({})
-  const settle = (main: Msg[]) => main.map((m) => (m.card?.state === 'open' ? { ...m, card: { ...m.card, state: 'no' as const } } : m))
+  const settle = (main: Msg[]) => main.map((m) => (m.card?.state === 'open' ? { ...m, card: { ...m.card, state: 'skip' as const } } : m))
 
-  // one turn of the main AI, on the state after the user's message
-  const ask = async (next: State) => {
+  // the 整理 AI reads the talk so far and leaves drafts and a hint for the next turn; null = it did not work out, keep what we have
+  const tidying = useRef<AbortController | null>(null)
+  const [tidyBusy, setTidyBusy] = useState(false)
+  const tidyUp = async (from: State): Promise<{ tidy: Tidy; notes: Note[] } | null> => {
+    tidying.current?.abort()
+    const stop = new AbortController()
+    tidying.current = stop
+    setTidyBusy(true)
+    const upto = from.main.at(-1)!.id
+    let got: { tidy: Tidy; notes: Note[] } | null = null
+    let add = 0
+    try {
+      const r = await fetch('/api/v4/organize', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        signal: stop.signal,
+        body: JSON.stringify({ lang: LANG, messages: toApi(from.main), cards: from.cards, loops: from.loops, notes, drafts: openDrafts(from.tidy.cards, from.main, from.cards), visit: from.visit }),
+      })
+      const res = await r.json()
+      if (!r.ok) throw new Error(res.error ?? r.status)
+      add = res.cost ?? 0
+      const o = res.out as Organized | null
+      if (o) got = { tidy: { cards: keepDrafts(from.tidy.cards, o, from.main), hint: o.hint, upto }, notes: applyNotes(notes, o, from.main, from.visit, new Date().toISOString()) }
+    } catch (e) {
+      if (!stop.signal.aborted) console.warn('整理 AI:', e)
+    }
+    // a newer run, a new map or a crisis took over while this one was out
+    if (stop.signal.aborted) return null
+    tidying.current = null
+    setTidyBusy(false)
+    if (got) setNotes(got.notes)
+    setS((c) => ({ ...c, cost: c.cost + add, main: got ? learnLinks(c.main, got.tidy.cards) : c.main, tidy: got?.tidy ?? { ...c.tidy, upto } }))
+    return got
+  }
+  const stopTidy = () => {
+    tidying.current?.abort()
+    tidying.current = null
+    setTidyBusy(false)
+  }
+  // it runs behind the talk, after each reply of the main AI, so nobody waits for it
+  useEffect(() => {
+    const last = s.main.at(-1)
+    if (!last || last.who !== 'ai' || last.id === s.tidy.upto || last.dbg?.error || last.dbg?.refusal || s.crisis || typing === 'main' || tidyBusy || keyOk !== true) return
+    tidyUp(s)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.main, s.tidy.upto, s.crisis, typing, tidyBusy, keyOk])
+
+  // one turn of the main AI, on the state after the user's message. first = the user asked for a card, so the drafts come first.
+  const ask = async (next: State, first = false) => {
     setTyping('main')
+    let known = notes
+    if (first) {
+      const got = await tidyUp(next)
+      if (got) {
+        next = { ...next, tidy: got.tidy }
+        known = got.notes
+      }
+    }
+    const cardDrafts = openDrafts(next.tidy.cards, next.main, next.cards)
+    const aside = { drafts: cardDrafts, hint: next.tidy.hint, notes: known, visit: next.visit, back: next.back }
     let msg: Msg
     let add = 0
     try {
       const r = await fetch('/api/v4/turn', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ model: MODEL, effort: EFFORT, messages: toApi(next.main), cards: next.cards, loops: next.loops, friends: next.friends, crisis: next.crisis }),
+        body: JSON.stringify({ model: MODEL, effort: EFFORT, lang: LANG, messages: toApi(next.main), cards: next.cards, loops: next.loops, friends: next.friends, crisis: next.crisis, aside }),
       })
       const res = await r.json()
       if (!r.ok) throw new Error(res.error ?? r.status)
       add = res.cost ?? 0
-      const dbg = { model: res.model, ms: res.ms, cost: res.cost, thinking: res.thinking }
-      if (res.refusal) msg = { id: uid(), who: 'ai', text: '抱歉，這一句我沒有接好。可以換個說法，再跟我說一次嗎？', dbg: { ...dbg, refusal: res.refusal.category ?? 'null' } }
+      const dbg = {
+        model: res.model,
+        ms: res.ms,
+        cost: res.cost,
+        thinking: res.thinking,
+        aside: [`提示：${aside.hint || '（沒有）'}`, `草稿：${cardDrafts.map((d) => `${KIND_NAME[d.kind]}「${d.text}」`).join('、') || '（沒有）'}`, `使用者的資料：${known.length} 條`].join('\n'),
+      }
+      if (res.refusal) msg = { id: uid(), who: 'ai', text: t("Sorry, I didn't catch that one well. Could you say it another way?", '抱歉，這一句我沒有接好。可以換個說法，再跟我說一次嗎？'), dbg: { ...dbg, refusal: res.refusal.category ?? 'null' } }
       else {
         const o = res.out
         const crisis = next.crisis || o.crisis
-        const card = !crisis && o.propose_card && o.card?.text ? { ...o.card, links_to: o.card.links_to.filter((id: string) => next.cards.some((c) => c.id === id)), state: 'open' as const } : undefined
+        // a draft, or a thought that is on the map already and becomes 現在在看的
+        const draft = cardDrafts.find((d) => d.id === o.card?.use)
+        const old = next.cards.find((c) => c.id === o.card?.use && o.card.focus)
+        const card: Msg['card'] =
+          crisis || !o.propose_card
+            ? undefined
+            : draft
+              ? { draft: draft.id, kind: draft.kind, text: draft.text, links_to: draft.links_to, earlier: draft.earlier, focus: o.card.focus, state: 'open' }
+              : old && { kind: old.kind, text: old.text, links_to: [], focus: true, state: 'open' }
         const has = (id: string) => next.cards.some((c) => c.id === id)
         const l = o.loop
         const loop =
@@ -148,10 +247,13 @@ export default function App() {
             : undefined
         const suggest = !crisis && o.recommend && !next.friends.includes(o.recommend) && person(o.recommend) ? o.recommend : undefined
         msg = { id: uid(), who: 'ai', text: o.reply, card, loop, suggest, dbg }
-        if (o.crisis) next = { ...next, crisis: true }
+        if (o.crisis) {
+          next = { ...next, crisis: true }
+          stopTidy()
+        }
       }
     } catch (e) {
-      msg = { id: uid(), who: 'ai', text: '連不上 AI。', dbg: { error: String((e as Error).message ?? e) } }
+      msg = { id: uid(), who: 'ai', text: t("Can't reach the AI.", '連不上 AI。'), dbg: { error: String((e as Error).message ?? e) } }
     }
     setTyping(null)
     setS((c) => ({ ...c, crisis: c.crisis || next.crisis, cost: c.cost + add, main: [...c.main, msg] }))
@@ -160,12 +262,14 @@ export default function App() {
   const sayMain = (text: string) => {
     const main = [...settle(s.main), { id: uid(), who: 'you' as const, text }]
     if (isCrisis(text)) {
-      setS({ ...s, crisis: true, main: [...main, { id: uid(), who: 'ai', text: CRISIS_REPLY }] })
+      stopTidy()
+      setS({ ...s, crisis: true, tidy: NO_TIDY, main: [...main, { id: uid(), who: 'ai', text: CRISIS_REPLY }] })
       return
     }
     const next = { ...s, main }
     setS(next)
-    ask(next)
+    // after 不太對 the next thing the user says is usually how the card should read
+    ask(next, !s.crisis && (wantsCard(text) || s.main.findLast((m) => m.who === 'you')?.note === NOT_PLACED))
   }
 
   // 好 / 不太對 on a proposed card
@@ -176,11 +280,12 @@ export default function App() {
     let placed: string | undefined
     let dup = false
     if (yes) {
-      const { kind, text, links_to, focus, after } = m.card
+      const { kind, text, focus } = m.card
+      const { links_to, after } = anchor(m.card, s.main, s.cards, s.tidy.cards)
       ;({ cards, id: placed, dup } = place(s.cards, { kind, text, links_to, focus, after: kind === 'event' ? after : undefined }))
     }
     const main = s.main.map((x) => (x.id === msgId ? { ...x, card: { ...m.card!, state: yes ? ('yes' as const) : ('no' as const), placed } } : x))
-    const you: Msg = { id: uid(), who: 'you', text: yes ? '好' : '不太對', note: yes ? placedNote(placed!, dup) : '（我按了「不太對」，卡片沒有放上地圖）' }
+    const you: Msg = { id: uid(), who: 'you', text: yes ? YES : NOT_REALLY, note: yes ? placedNote(placed!, dup) : NOT_PLACED }
     const next = { ...s, cards, main: [...main, you] }
     setS(next)
     ask(next)
@@ -193,7 +298,7 @@ export default function App() {
     const { from, to, text } = m.loop
     const loops = yes ? [...s.loops, { id: uid(), from, to, text }] : s.loops
     const main = s.main.map((x) => (x.id === msgId ? { ...x, loop: { ...m.loop!, state: yes ? ('yes' as const) : ('no' as const) } } : x))
-    const you: Msg = { id: uid(), who: 'you', text: yes ? '好' : '不太對', note: yes ? '（我按了「好」，循環已畫上地圖）' : '（我按了「不太對」，循環沒有畫上地圖）' }
+    const you: Msg = { id: uid(), who: 'you', text: yes ? YES : NOT_REALLY, note: yes ? '（我按了「好」，循環已畫上地圖）' : '（我按了「不太對」，循環沒有畫上地圖）' }
     const next = { ...s, loops, main: [...main, you] }
     setS(next)
     ask(next)
@@ -202,7 +307,7 @@ export default function App() {
 
   // a character's chat: their own AI (sandbox voices), with the map as context. It can propose a card too.
   const askFriend = async (p: Person, chat: Msg[], cards: Card[]) => {
-    const intro = friendIntro(p.id, p.name, cards.length > 0)
+    const intro = friendIntro(p.id, p.name, cards.length > 0, LANG)
     const past = chat.filter((m) => !m.dbg?.error && !m.dbg?.refusal)
     const content = (m: Msg) => {
       if (m.who === 'ai') return m.card ? `${m.text}\n[我提出的卡片：${KIND_NAME[m.card.kind]}「${m.card.text}」]` : m.text
@@ -217,19 +322,19 @@ export default function App() {
     let msg: Omit<Msg, 'id'>
     let add = 0
     try {
-      const r = await fetch('/api/v4/friend', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: MODEL, effort: EFFORT, id: p.id, name: p.name, messages, cards, turns }) })
+      const r = await fetch('/api/v4/friend', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: MODEL, effort: EFFORT, lang: LANG, id: p.id, name: p.name, messages, cards, turns }) })
       const res = await r.json()
       if (!r.ok) throw new Error(res.error ?? r.status)
       add = res.cost ?? 0
       const dbg = { model: res.model, ms: res.ms, cost: res.cost, thinking: res.thinking }
-      if (res.refusal) msg = { who: 'ai', text: '抱歉，這一句我沒有接好。可以換個說法嗎？', dbg: { ...dbg, refusal: res.refusal.category ?? 'null' } }
+      if (res.refusal) msg = { who: 'ai', text: t("Sorry, I didn't catch that one well. Could you say it another way?", '抱歉，這一句我沒有接好。可以換個說法嗎？'), dbg: { ...dbg, refusal: res.refusal.category ?? 'null' } }
       else {
         const o = res.out
         const card = o.propose_card && o.card?.text ? { kind: o.card.kind, text: o.card.text, links_to: (o.card.links_to ?? []).filter((id: string) => cards.some((c) => c.id === id)), focus: false, state: 'open' as const } : undefined
         msg = { who: 'ai', text: o.reply, card, dbg }
       }
     } catch (e) {
-      msg = { who: 'ai', text: '連不上 AI。', dbg: { error: String((e as Error).message ?? e) } }
+      msg = { who: 'ai', text: t("Can't reach the AI.", '連不上 AI。'), dbg: { error: String((e as Error).message ?? e) } }
     }
     setTyping(null)
     setS((c) => ({ ...c, cost: c.cost + add, chats: { ...c.chats, [p.id]: [...(c.chats[p.id] ?? []), { id: uid(), ...msg }] } }))
@@ -240,7 +345,8 @@ export default function App() {
     const about = card ? { kind: card.kind, text: card.text } : undefined
     setAttached((a) => ({ ...a, [p.id]: undefined }))
     const chat = [...settle(s.chats[p.id] ?? []), { id: uid(), who: 'you' as const, text, about }]
-    if (isCrisis(text)) return setS({ ...s, crisis: true, chats: { ...s.chats, [p.id]: [...chat, { id: uid(), who: 'ai', text: CRISIS_REPLY }] } })
+    if (isCrisis(text)) stopTidy()
+    if (isCrisis(text)) return setS({ ...s, crisis: true, tidy: NO_TIDY, chats: { ...s.chats, [p.id]: [...chat, { id: uid(), who: 'ai', text: CRISIS_REPLY }] } })
     setS({ ...s, chats: { ...s.chats, [p.id]: chat } })
     askFriend(p, chat, s.cards)
   }
@@ -256,7 +362,7 @@ export default function App() {
     if (yes) ({ cards, id: placed, dup } = place(s.cards, { kind: m.card.kind, text: m.card.text, links_to: m.card.links_to, by: p.name }))
     const chat = [
       ...old.map((x) => (x.id === msgId ? { ...x, card: { ...m.card!, state: yes ? ('yes' as const) : ('no' as const), placed } } : x)),
-      { id: uid(), who: 'you' as const, text: yes ? '好' : '不太對', note: yes ? placedNote(placed!, dup) : '（我按了「不太對」，卡片沒有放上地圖）' },
+      { id: uid(), who: 'you' as const, text: yes ? YES : NOT_REALLY, note: yes ? placedNote(placed!, dup) : NOT_PLACED },
     ]
     setS({ ...s, cards, chats: { ...s.chats, [p.id]: chat } })
     askFriend(p, chat, cards)
@@ -267,34 +373,91 @@ export default function App() {
   }
 
   const newMap = () => {
-    if (!confirm('清掉這段對話和地圖，從頭開始？')) return
-    setS((c) => ({ ...fresh(), friends: c.friends, chats: c.chats }))
+    if (!confirm(t('Clear this chat and the map, and start over?', '清掉這段對話和地圖，從頭開始？'))) return
+    stopTidy()
+    setS((c) => ({ ...fresh(notes.length > 0), friends: c.friends, chats: c.chats }))
     setMap(HOME)
     go({ at: 'main' })
   }
 
   const friends = s.friends.map((id) => person(id)!)
   const shown = view.at === 'friend' || view.at === 'person' ? person(view.id)! : null
-  const label = `沙盒 · ${MODEL === 'claude-opus-5-5' ? 'Opus 5.5' : 'Sonnet 5.5'} · ${EFFORT}${s.cost ? ` · 約 $${s.cost.toFixed(2)}` : ''}`
+  // ?demo: the driver reads the latest state through refs and clicks the real buttons
+  const live = useRef({ s, view, typing, tidyBusy })
+  live.current = { s, view, typing, tidyBusy }
+  const [demoNote, setDemoNote] = useState(t('Demo is getting ready', '示範準備中'))
+  const [demoPaused, setDemoPaused] = useState(false)
+  const pausedRef = useRef(false)
+  pausedRef.current = demoPaused
+  useEffect(() => {
+    if (!DEMO_MODE || (DEMO_MODE === 'record' && keyOk !== true)) return
+    let off = false
+    const start = async () => {
+      let save: (() => Promise<void>) | null = null
+      if (DEMO_MODE === 'play') {
+        const r = await fetch(`${V4}demo-run${LANG === 'en' ? '-en' : ''}.json`, { cache: 'no-store' }).catch(() => null)
+        if (!r?.ok) return setDemoNote(t('No recorded demo yet: open ?demo=record first', '還沒有錄好的示範：先開 ?demo=record'))
+        playCalls((await r.json()) as Run)
+        setKeyOk(true)
+        if (off) return
+      } else save = recordCalls()
+      const done = await runDemo({
+      state: () => live.current.s,
+      busy: () => {
+        const { s, typing, tidyBusy } = live.current
+        const last = s.main.at(-1)!
+        return !!typing || tidyBusy || (last.who === 'ai' && last.id !== 'hello' && s.tidy.upto !== last.id && !last.dbg?.error && !last.dbg?.refusal && !s.crisis)
+      },
+      paused: () => pausedRef.current,
+      gone: () => off,
+      say: (chat, text) => setS((c) => ({ ...c, drafts: { ...c.drafts, [chat]: text } })),
+      pick: (card) => {
+        const v = live.current.view
+        if (v.at === 'friend') setAttached((a) => ({ ...a, [v.id]: card }))
+      },
+      name: (id) => person(id)?.name ?? id,
+      status: setDemoNote,
+      cost: (usd) => setS((c) => ({ ...c, cost: c.cost + usd })),
+      })
+      if (done && save) {
+        await save()
+        setDemoNote(t('Demo done · recorded; ?demo will play this run', '示範結束 · 已錄好，之後開 ?demo 會照這次播放'))
+      }
+    }
+    // one recording at a time: a second page (or a reload that leaves the old page running) would pay for a second run
+    const go = () => start().catch((e) => setDemoNote(`${STOPPED}${(e as Error).message}`))
+    if (DEMO_MODE === 'record' && navigator.locks)
+      navigator.locks.request('v4ai-demo-record', { ifAvailable: true }, async (lock) => {
+        if (!lock || off) return void (lock || setDemoNote(t('Another page is already recording', '另一個頁面已經在錄了')))
+        await go()
+      })
+    else go()
+    return () => {
+      off = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [DEMO_MODE === 'record' && keyOk])
+
+  const label = DEMO_MODE === 'play' ? t('Demo playback · recorded replies, no AI calls', '示範播放 · 照錄好的回覆，不呼叫 AI') : `${t('Sandbox', '沙盒')} · ${MODEL === 'claude-opus-5-5' ? 'Opus 5.5' : 'Sonnet 5.5'} · ${EFFORT}${s.cost ? ` · ${t('about', '約')} $${s.cost.toFixed(2)}` : ''}`
 
   return (
-    <div className={`v4${open ? ' is-open' : ''}`} lang="zh-Hant">
-      <nav className="v4-rail" aria-label="聊天和角色">
+    <div className={`v4${open ? ' is-open' : ''}`} lang={LANG === 'en' ? 'en' : 'zh-Hant'}>
+      <nav className="v4-rail" aria-label={t('Chats and people', '聊天和角色')}>
         <div>
-          <Nav label="念頭地圖" on={view.at === 'main'} onClick={() => go({ at: 'main' })}>
+          <Nav label={t('Thought Map', '念頭地圖')} on={view.at === 'main'} onClick={() => go({ at: 'main' })}>
             <Icon name="chat" size={44} />
           </Nav>
           {friends.map((p) => (
-            <Nav key={p.id} label={p.name} line={p.signature ?? '個人簽名（待補）'} on={view.at === 'friend' && view.id === p.id} onClick={() => go({ at: 'friend', id: p.id })}>
+            <Nav key={p.id} label={p.name} line={p.signature ?? t('Signature to come', '個人簽名（待補）')} on={view.at === 'friend' && view.id === p.id} onClick={() => go({ at: 'friend', id: p.id })}>
               <Face p={p} size={44} />
             </Nav>
           ))}
         </div>
         <div>
-          <Nav label="邀請" on={view.at === 'invite' || view.at === 'person'} onClick={() => go({ at: 'invite' })}>
+          <Nav label={t('Invite', '邀請')} on={view.at === 'invite' || view.at === 'person'} onClick={() => go({ at: 'invite' })}>
             <Icon name="invite" size={44} />
           </Nav>
-          <Nav label="收尾" line="還沒設計" off>
+          <Nav label={t('Summary', '收尾')} line={t('To come', '還沒設計')} off>
             <Icon name="summary" size={44} />
           </Nav>
         </div>
@@ -303,16 +466,16 @@ export default function App() {
       {open && (
         <section className="v4-panel" id="v4-panel">
           {view.at === 'main' && (
-            <Chat key="main" title="念頭地圖" msgs={s.main} typing={typing === 'main'} busy={!!typing} label={label} warn={keyOk === false ? '連不到沙盒伺服器，或 .env 沒有金鑰。請用 npm run dev:v4ai 啟動。' : ''} {...draft('main')} onSay={sayMain} onPick={pick} onLoop={pickLoop} onMeet={(id) => go({ at: 'person', id })} />
+            <Chat key="main" title={t('Thought Map', '念頭地圖')} msgs={s.main} typing={typing === 'main'} busy={!!typing} label={label} warn={keyOk === false ? '連不到沙盒伺服器，或 .env 沒有金鑰。請用 npm run dev:v4ai 啟動。' : ''} {...draft('main')} onSay={sayMain} onPick={pick} onLoop={pickLoop} onMeet={(id) => go({ at: 'person', id })} />
           )}
           {view.at === 'friend' && shown && (
             <Chat
               key={shown.id}
               title={shown.name}
-              msgs={[{ id: 'hello', who: 'ai', text: friendIntro(shown.id, shown.name, s.cards.length > 0) }, ...(s.chats[shown.id] ?? [])]}
+              msgs={[{ id: 'hello', who: 'ai', text: friendIntro(shown.id, shown.name, s.cards.length > 0, LANG) }, ...(s.chats[shown.id] ?? [])]}
               typing={typing === shown.id}
               busy={!!typing}
-              label={`${label} · 角色是沙盒暫代的說話方式`}
+              label={`${label} · ${t('character voices are a sandbox stand-in', '角色是沙盒暫代的說話方式')}`}
               onPick={pickFriend(shown)}
               about={attached[shown.id]}
               onUnpick={() => setAttached((a) => ({ ...a, [shown.id]: undefined }))}
@@ -344,16 +507,30 @@ export default function App() {
         onPick={view.at === 'friend' && shown && !typing ? talkAbout(shown) : undefined}
         left={
           <>
-            <button className="v4-collapse" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="v4-panel" aria-label={open ? '收起左邊' : '打開左邊'}>
+            <button className="v4-collapse" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="v4-panel" aria-label={open ? t('Hide the panel', '收起左邊') : t('Show the panel', '打開左邊')}>
               <img src={`${V4}collapse.svg`} alt="" />
             </button>
-            <span className="v4-chip">{s.cards.length ? `地圖 · ${s.cards.length} 張卡片` : '地圖 · 還沒有卡片'}</span>
+            <span className="v4-chip">{s.cards.length ? t(`Map · ${s.cards.length} card${s.cards.length > 1 ? 's' : ''}`, `地圖 · ${s.cards.length} 張卡片`) : t('Map · no cards yet', '地圖 · 還沒有卡片')}</span>
           </>
         }
         right={
-          <button className="v4-chip" onClick={newMap} disabled={!!typing}>
-            重新開始
-          </button>
+          DEMO ? (
+            <>
+              <span className="v4-chip">{demoNote}</span>
+              {!demoNote.startsWith(DONE) && !demoNote.startsWith(STOPPED) &&
+                (DEMO_MODE === 'play' ? (
+                  <span className="v4-chip">{t('Click the blue outline to go on', '按藍框的地方繼續')}</span>
+                ) : (
+                  <button className="v4-chip" onClick={() => setDemoPaused(!demoPaused)}>
+                    {demoPaused ? t('Go on', '繼續') : t('Pause', '暫停')}
+                  </button>
+                ))}
+            </>
+          ) : (
+            <button className="v4-chip" onClick={newMap} disabled={!!typing}>
+              {t('New map', '重新開始')}
+            </button>
+          )
         }
       />
     </div>
@@ -389,33 +566,33 @@ function Chat({ title, msgs, typing, busy, label, warn, about, onUnpick, text, o
       <div className="v4-msgs" ref={end} role="log" aria-label={title}>
         {msgs.map((m) => (
           <div key={m.id} className={`v4-msg is-${m.who}`}>
-            {m.about && <span className={`ai-about is-${m.about.kind}`}>關於這張卡片：「{m.about.text}」</span>}
+            {m.about && <span className={`ai-about is-${m.about.kind}`}>{t(`About this card: “${m.about.text}”`, `關於這張卡片：「${m.about.text}」`)}</span>}
             <p>{m.text}</p>
             {m.card && (
               <div className={`ai-proposal is-${m.card.kind}${m.card.state !== 'open' ? ' is-done' : ''}`}>
-                <span className="ai-tag">{m.card.focus ? `${KIND_NAME[m.card.kind]} · 最困擾你的念頭？` : KIND_NAME[m.card.kind]}</span>
+                <span className="ai-tag">{m.card.focus ? `${KIND[m.card.kind]} · ${t('The one that weighs most?', '最困擾你的念頭？')}` : KIND[m.card.kind]}</span>
                 <b>{m.card.text}</b>
                 {m.card.state === 'open' ? (
                   <div className="v4-acts">
-                    <button className="v4-btn is-line" disabled={busy} onClick={() => onPick?.(m.id, false)}>不太對</button>
-                    <button className="v4-btn" disabled={busy} onClick={() => onPick?.(m.id, true)}>好</button>
+                    <button className="v4-btn is-line" disabled={busy} onClick={() => onPick?.(m.id, false)}>{NOT_REALLY}</button>
+                    <button className="v4-btn" disabled={busy} onClick={() => onPick?.(m.id, true)}>{YES}</button>
                   </div>
                 ) : (
-                  <small className="ai-state">{m.card.state === 'yes' ? '已放上地圖' : '沒有放上地圖'}</small>
+                  <small className="ai-state">{m.card.state === 'yes' ? t('On the map', '已放上地圖') : t('Not on the map', '沒有放上地圖')}</small>
                 )}
               </div>
             )}
             {m.loop && (
               <div className={`ai-proposal is-loop${m.loop.state !== 'open' ? ' is-done' : ''}`}>
-                <span className="ai-tag">循環</span>
+                <span className="ai-tag">{t('Loop', '循環')}</span>
                 <b>{m.loop.text}</b>
                 {m.loop.state === 'open' ? (
                   <div className="v4-acts">
-                    <button className="v4-btn is-line" disabled={busy} onClick={() => onLoop?.(m.id, false)}>不太對</button>
-                    <button className="v4-btn" disabled={busy} onClick={() => onLoop?.(m.id, true)}>好</button>
+                    <button className="v4-btn is-line" disabled={busy} onClick={() => onLoop?.(m.id, false)}>{NOT_REALLY}</button>
+                    <button className="v4-btn" disabled={busy} onClick={() => onLoop?.(m.id, true)}>{YES}</button>
                   </div>
                 ) : (
-                  <small className="ai-state">{m.loop.state === 'yes' ? '已畫上地圖' : '沒有畫上地圖'}</small>
+                  <small className="ai-state">{m.loop.state === 'yes' ? t('On the map', '已畫上地圖') : t('Not on the map', '沒有畫上地圖')}</small>
                 )}
               </div>
             )}
@@ -423,18 +600,19 @@ function Chat({ title, msgs, typing, busy, label, warn, about, onUnpick, text, o
             {m.dbg && (
               <details className="ai-dbg">
                 <summary>
-                  {m.dbg.refusal ? `被擋了（${m.dbg.refusal}）` : m.dbg.error ? '出錯了' : 'AI 怎麼想'}
-                  {m.dbg.ms ? ` · ${(m.dbg.ms / 1000).toFixed(1)} 秒` : ''}
+                  {m.dbg.refusal ? t(`Blocked (${m.dbg.refusal})`, `被擋了（${m.dbg.refusal}）`) : m.dbg.error ? t('Error', '出錯了') : t('What the AI thought', 'AI 怎麼想')}
+                  {m.dbg.ms ? ` · ${(m.dbg.ms / 1000).toFixed(1)} ${t('s', '秒')}` : ''}
                   {m.dbg.cost ? ` · $${m.dbg.cost.toFixed(3)}` : ''}
                 </summary>
                 <pre>{m.dbg.error ?? (m.dbg.thinking || '（沒有思考摘要）')}</pre>
+                {m.dbg.aside && <pre>{`整理 AI 這一輪給它的\n${m.dbg.aside}`}</pre>}
               </details>
             )}
           </div>
         ))}
         {typing && (
           <div className="v4-msg is-ai">
-            <p className="v4-dots" aria-label="正在回覆"><i /><i /><i /></p>
+            <p className="v4-dots" aria-label={t('Writing', '正在回覆')}><i /><i /><i /></p>
           </div>
         )}
       </div>
@@ -450,7 +628,7 @@ function Meet({ id, onMeet }: { id: string; onMeet?: (id: string) => void }) {
     <button className="v4-meet" onClick={() => onMeet?.(id)}>
       <Face p={p} size={44} />
       <span>
-        <b>{`認識 ${p.name}`}</b>
+        <b>{t(`Meet ${p.name}`, `認識 ${p.name}`)}</b>
         <small>{p.school}</small>
       </span>
     </button>
@@ -480,14 +658,14 @@ function Composer({ busy, label, about, onUnpick, text, onText, onSay }: { busy:
     <div className="v4-composer" onClick={() => box.current?.focus()}>
       {about && (
         <span className={`ai-about is-${about.kind}`}>
-          關於這張卡片：「{about.text}」
-          <button onClick={(e) => (e.stopPropagation(), onUnpick?.())} aria-label="取消這張卡片">×</button>
+          {t(`About this card: “${about.text}”`, `關於這張卡片：「${about.text}」`)}
+          <button onClick={(e) => (e.stopPropagation(), onUnpick?.())} aria-label={t('Remove this card', '取消這張卡片')}>×</button>
         </span>
       )}
-      <textarea ref={box} rows={2} value={text} onChange={(e) => onText(e.target.value)} onKeyDown={key} placeholder={about ? '針對這張卡片，你想問什麼？' : '寫在這裡…'} aria-label="你想說的話" />
+      <textarea ref={box} rows={2} value={text} onChange={(e) => onText(e.target.value)} onKeyDown={key} placeholder={about ? t('What would you like to ask about this card?', '針對這張卡片，你想問什麼？') : t('Type here …', '寫在這裡…')} aria-label={t('Your message', '你想說的話')} />
       <div>
         <small>{label}</small>
-        <button className="v4-send" onClick={send} disabled={!ready} aria-label="送出">
+        <button className="v4-send" onClick={send} disabled={!ready} aria-label={t('Send', '送出')}>
           <Icon name="arrowUp" size={24} white />
         </button>
       </div>
@@ -501,35 +679,35 @@ function Profile({ p, friends, onBack, onAdd, onSwap, onChat }: { p: Person; fri
   const later = (what: string) => <span className="v4-later">{what}</span>
   return (
     <>
-      <h1>{`邀請${p.she ? '她' : '他'}陪你換個角度看`}</h1>
+      <h1>{t(`Invite ${p.she ? 'her' : 'him'} to see it another way`, `邀請${p.she ? '她' : '他'}陪你換個角度看`)}</h1>
       <div className="v4-scroll">
         <article className="v4-person v4-glass">
           <header>
             <Name text={p.name} max={215} />
-            <button className="v4-back" onClick={onBack} aria-label="回到角色一覽">
+            <button className="v4-back" onClick={onBack} aria-label={t('Back to everyone', '回到角色一覽')}>
               <Icon name="arrowLeft" size={24} />
             </button>
           </header>
-          {p.picture ? <img className="v4-picture" src={p.picture} alt="" /> : <div className="v4-picture is-none">插圖待補</div>}
-          <p className="v4-tagline">{p.tagline ?? later('一句話介紹待補')}</p>
+          {p.picture ? <img className="v4-picture" src={p.picture} alt="" /> : <div className="v4-picture is-none">{t('Picture to come', '插圖待補')}</div>}
+          <p className="v4-tagline">{p.tagline ?? later(t('Introduction to come', '一句話介紹待補'))}</p>
           <div className="v4-quote">
             <Icon name="quote" size={57} />
-            <p>{p.quote ?? later('代表引言待補')}</p>
+            <p>{p.quote ?? later(t('Quote to come', '代表引言待補'))}</p>
           </div>
           <footer>
             <small>{p.school}</small>
             {mine ? (
-              <button className="v4-btn" onClick={onChat}>去聊天</button>
+              <button className="v4-btn" onClick={onChat}>{t('Chat', '去聊天')}</button>
             ) : (
-              <button className="v4-btn" onClick={() => (isFull(friends.map((f) => f.id)) ? ask.current?.showModal() : onAdd())}>加為好友</button>
+              <button className="v4-btn" onClick={() => (isFull(friends.map((f) => f.id)) ? ask.current?.showModal() : onAdd())}>{t('Add as a friend', '加為好友')}</button>
             )}
           </footer>
         </article>
       </div>
       <dialog ref={ask} className="v4-swap" aria-labelledby="ai-swap-title" onClick={(e) => e.target === e.currentTarget && ask.current?.close()}>
         <div>
-          <h2 id="ai-swap-title">{`你已經有四位好友了。要讓 ${p.name} 和誰交換？`}</h2>
-          <p>你們的聊天紀錄會留著，之後可以再加回來。</p>
+          <h2 id="ai-swap-title">{t(`You already have four friends. Who should ${p.name} swap with?`, `你已經有四位好友了。要讓 ${p.name} 和誰交換？`)}</h2>
+          <p>{t('Your chat with them is kept. Add them back any time.', '你們的聊天紀錄會留著，之後可以再加回來。')}</p>
           <ul>
             {friends.map((f) => (
               <li key={f.id}>
@@ -540,7 +718,7 @@ function Profile({ p, friends, onBack, onAdd, onSwap, onChat }: { p: Person; fri
               </li>
             ))}
           </ul>
-          <button className="v4-btn is-ghost" onClick={() => ask.current?.close()}>先不換</button>
+          <button className="v4-btn is-ghost" onClick={() => ask.current?.close()}>{t('Keep them all', '先不換')}</button>
         </div>
       </dialog>
     </>

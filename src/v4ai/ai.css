@@ -10,6 +10,12 @@
   --blob-green: radial-gradient(61% 70% at 24.8% 102.4%, #e9f8d1 0%, rgb(233 248 209 / 0.55) 45%, rgb(233 248 209 / 0) 100%),
     radial-gradient(70.5% 73% at 74.5% 114%, #e0f8af 0%, rgb(224 248 175 / 0.55) 45%, rgb(224 248 175 / 0) 100%);
 }
+/* ?demo: where the demo is about to click (sandbox only, not in the design system) */
+.v4 .ai-demo-tap { outline: 3px solid var(--k-blue); outline-offset: 3px; transition: outline-offset 0.3s; animation: ai-demo-tap 0.9s ease-in-out; }
+@keyframes ai-demo-tap { 50% { outline-offset: 7px; } }
+/* ?demo playback: the button the user clicks next */
+.v4 .ai-demo-wait { outline: 3px solid var(--k-blue); outline-offset: 3px; animation: ai-demo-wait 1.2s ease-in-out infinite; }
+@keyframes ai-demo-wait { 50% { outline-offset: 7px; } }
 .ai-lines { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 .ai-lines path { fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .ai-lines .is-main { stroke: var(--k-blue); }

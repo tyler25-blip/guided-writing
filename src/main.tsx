@@ -10,7 +10,7 @@ const Admin = lazy(() => import('./map/Admin.tsx'))
 const MapV3 = lazy(() => import('./v3/MapApp.tsx'))
 const ReportV3 = lazy(() => import('./v3/Report.tsx'))
 const AppV4 = lazy(() => import('./v4/App.tsx'))
-const AppV4AI = lazy(() => import('./v4ai/App.tsx')) // /v4/ai = the v4 interface with the real main AI (sandbox, local only)
+const AppV4AI = lazy(() => import('./v4ai/App.tsx')) // /v4/ai = the v4 interface with the real main AI (sandbox, local only); /v4/demo = its recorded demo, also online
 
 // /monitor = researcher back end; /map = thought map v2, /map/admin its back office; /v3 = thought map v3 (clinic look, fact spine), /v3/report its AI report; /v4 = the next interface (written replies, no AI); anything else = the journal.
 // The public site (GitHub Pages) opens on the thought map.
@@ -19,7 +19,7 @@ const isMonitor = path.startsWith('/monitor')
 const isMapAdmin = path.startsWith('/map/admin')
 const isV3Report = path.startsWith('/v3/report')
 const isV3 = path.startsWith('/v3')
-const isV4AI = path.startsWith('/v4/ai')
+const isV4AI = path.startsWith('/v4/ai') || path.startsWith('/v4/demo')
 const isV4 = path.startsWith('/v4')
 const isMap = path.startsWith('/map') || (import.meta.env.VITE_HOME === 'map' && !isMonitor && !isV3 && !isV4)
 document.title = isMonitor ? 'Monitor' : isMapAdmin ? 'Thought map · back office' : isV3Report ? 'Thought map · AI report' : isV3 || isV4 || isMap ? 'Thought map' : 'Journal'
