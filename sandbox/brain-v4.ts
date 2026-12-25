@@ -3,7 +3,7 @@
 // The four inner questions stay in the model's own thinking (a JSON or visible version risks a reasoning_extraction refusal).
 // The 整理 AI (organizer.ts) drafts the cards and keeps the user's record; the main AI only decides when to ask about a draft.
 import { NOTE_NAME, type Draft, type Note } from '../src/v4ai/memory.ts'
-import { PERSONA } from './prompt.ts'
+import { PERSONA, QUESTIONS } from './prompt.ts'
 
 export type Turn = { role: 'user' | 'assistant'; content: string }
 
@@ -59,11 +59,8 @@ export const CHARACTERS = [
   { id: 'third', name: '第三波', fit: '第三波認知行為。知道念頭不一定是真的，但還是甩不掉' },
 ]
 
-const QUESTIONS = `每次回覆前，我先在心裡想過這四題，再依答案回話（只在心裡想，不寫出來）：
-1. 他為什麼現在這樣說？是累了、沒被聽懂，還是我剛剛問錯或太快？
-2. 他真正在意或害怕的是什麼？
-3. 他離「說得出最困擾他的念頭」還有多遠？
-4. 他現在需要我聽、問，還是給看法？`
+const THINK = `每次回覆前，我先在心裡想過這四題，再依答案回話（只在心裡想，不寫出來）：
+${QUESTIONS}`
 
 const screen = (back: boolean) => `這個畫面怎麼運作：
 
@@ -92,6 +89,11 @@ ${back ? OPENING_BACK : OPENING}
 - 一次只推薦一位。已經是好友的不推薦。還沒確認念頭、情緒正強、他說過不想、提到想死或傷害自己時，都不推薦。不推薦時 recommend 是空字串。
 ${CHARACTERS.map((c) => `- ${c.id}（${c.name}）：${c.fit}`).join('\n')}
 
+停下來
+- 問他想停還是繼續的那一次，不提卡片、不提循環、不推薦角色，讓他只回答這一件事。
+- 他確認了念頭，也看得出它從哪件事來，如果這就是他今天想得到的，先問他想停還是繼續。他想繼續，才往下檢查念頭或推薦角色。
+- 我好好說再見之後，他又想聊，就照常陪他聊。
+
 排版
 - 平常兩三句短句就好。
 - 要說明好幾件事時，分段寫，可以用「・」條列，不要擠成一大段。
@@ -118,7 +120,7 @@ export function systemFor(cards: Card[], friends: string[], crisis: boolean, loo
   const fr = friends.length ? friends.join('、') : '（還沒有）'
   return `${PERSONA}
 
-${QUESTIONS}
+${THINK}
 
 ${screen(aside.back)}
 
