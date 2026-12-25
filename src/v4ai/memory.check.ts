@@ -95,6 +95,8 @@ assert.match(sys, /這次聊到的[^]*關鍵念頭｜下一個就是我｜來自
 assert.match(sys, /d2｜念頭｜下一個就是我[^]*他兩次說到負擔/)
 assert.match(sys, /又見面了/)
 assert.doesNotMatch(systemFor([], [], false), /又見面了|undefined/)
+// it asks what they want today, and that decides when to offer to stop
+assert.match(systemFor([], [], false), /今天聊完想得到什麼[^]*聊到哪裡算夠[^]*他今天想得到什麼？[^]*停下來\n/)
 const input = organizerInput({ messages: [{ role: 'user', content: '嗨' }], cards: [c1], loops: [], notes: [before], drafts: [d2], visit: 'v1' })
 assert.match(input, /n8｜以前｜今天的目的/)
 assert.doesNotMatch(input + sys, /undefined/)
