@@ -21,7 +21,9 @@ export const saveConsent = (c: Consent) => localStorage.setItem(CONSENT, JSON.st
 export const newSid = () => crypto.randomUUID()
 
 // upload one map (whole saved state); false when there is no cloud or it failed (the next change tries again)
-export async function upload(sid: string, name: string, state: State): Promise<boolean> {
+// v4 maps (src/v4ai/study.ts) use the same table; their ids start with v4-, so each report lists only its own
+export const V4_ID = 'v4-'
+export async function upload(sid: string, name: string, state: unknown): Promise<boolean> {
   if (!CLOUD) return false
   try {
     const r = await fetch(`${CLOUD}/sessions/${sid}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, state }) })
@@ -49,10 +51,10 @@ export async function listCloud(pw: string): Promise<CloudRow[] | 'password' | '
     return 'offline'
   }
 }
-export async function getCloud(pw: string, id: string): Promise<State | null> {
+export async function getCloud<T = State>(pw: string, id: string): Promise<T | null> {
   try {
     const r = await fetch(`${CLOUD}/sessions/${id}`, auth(pw))
-    return r.ok ? ((await r.json()) as { state: State }).state : null
+    return r.ok ? ((await r.json()) as { state: T }).state : null
   } catch {
     return null
   }

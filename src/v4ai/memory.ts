@@ -23,7 +23,8 @@ type Said = { who: 'ai' | 'you'; text: string; card?: { kind: CardKind; text: st
 
 // the demo keeps its own record and starts empty, so it never touches the user's
 const DEMO = new URLSearchParams(globalThis.location?.search).has('demo') || /\/v4\/demo\/?$/.test(globalThis.location?.pathname ?? '')
-const KEY = DEMO ? 'thought-map-v4-demo-about-you' : 'thought-map-v4-about-you'
+const STUDY = /\/v4\/test\/?$/.test(globalThis.location?.pathname ?? '') // the user test keeps its own too
+const KEY = DEMO ? 'thought-map-v4-demo-about-you' : STUDY ? 'thought-map-v4-test-about-you' : 'thought-map-v4-about-you'
 export function loadNotes(): Note[] {
   const url = new URL(location.href)
   if (DEMO) localStorage.removeItem(KEY)

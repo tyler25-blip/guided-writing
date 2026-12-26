@@ -66,3 +66,34 @@
 
 /* a long label next to it (the demo's, two lines) must not squeeze the round send button */
 .v4 .v4-send { flex: none; }
+
+/* /v4/test, the user test: its windows look like the "who to swap with" window (.v4-swap); the design system has none of its own yet */
+.v4 .ai-window { position: fixed; inset: 0; margin: auto; width: 560px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 48px); padding: 0; border: 0; border-radius: 24px; background: var(--surface); color: var(--ink); box-shadow: 0 8px 40px rgb(5 51 102 / 0.28); overflow-y: auto; }
+.v4 .ai-window::backdrop { background: rgb(15 23 38 / 0.4); }
+.ai-window > div { display: flex; flex-direction: column; gap: 12px; padding: 24px; }
+.v4 .ai-window h2 { font-size: 18px; font-weight: 700; line-height: 1.3; }
+.ai-window header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.v4 .ai-window h3 { margin-top: 4px; font-size: 14px; line-height: 1.3; }
+.v4 .ai-window ul { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--ink-2); font-size: 13px; }
+.ai-window label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
+.ai-window input { padding: 10px 16px; border: 1.5px solid var(--line); border-radius: 12px; font: inherit; font-weight: 400; color: inherit; }
+.ai-window .v4-acts { flex-wrap: wrap; }
+.v4 .ai-window .ai-warn { margin: 0; }
+.v4 button.v4-chip.is-on { color: var(--brand); }
+.v4 .v4-chip[data-tour='share'] { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+/* four buttons on the right leave no room for the card count beside them */
+@media (max-width: 1360px) { .v4-map:has([data-tour='share']) .v4-maptop span.v4-chip { display: none; } }
+@media (max-width: 900px) { .v4-maptop.is-right:has([data-tour='share']) { left: 172px; flex-wrap: wrap; justify-content: flex-end; } }
+@media (max-width: 560px) { .v4.is-open:has([data-tour='share']) .v4-panel { padding-top: 132px; } }
+/* the tour (src/v3/Tour.tsx): the v3 look in v4's colours */
+.tm-tour { position: fixed; inset: 0; z-index: 60; }
+.tm-tour-block, .tm-tour-dim { position: fixed; inset: 0; }
+.tm-tour-dim { background: rgb(15 23 38 / 0.5); }
+.tm-tour-hole { position: fixed; border-radius: 12px; box-shadow: 0 0 0 2px var(--brand), 0 0 0 200vmax rgb(15 23 38 / 0.5); pointer-events: none; }
+.tm-tour-card { position: fixed; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; background: var(--surface); box-shadow: 0 8px 24px rgb(5 51 102 / 0.28); }
+.tm-tour-count { color: var(--brand); font-size: 12px; font-weight: 700; }
+.tm-tour-btns { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.v4 .tm-tour-btns button { min-height: 27px; padding: 4px 12px; border-radius: 6px; font-size: 13px; font-weight: 700; line-height: 1.2; color: var(--brand); }
+.v4 .tm-tour-btns button:hover { background: var(--brand-subtle); }
+.v4 .tm-tour-btns .tm-quiet { margin-right: auto; color: var(--ink-2); }
+.v4 .tm-tour-btns .solid, .v4 .tm-tour-btns .solid:hover { background: var(--brand); color: #fff; }

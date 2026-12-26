@@ -55,7 +55,7 @@ function arc(a: Box, b: Box) {
   return { d: `M${ac},${a.y} C${ac},${peak} ${bc},${peak} ${bc},${b.y}`, lx: (ac + bc) / 2, ly: peak + 8, anchor: 'middle' as const }
 }
 
-export function AiMap({ view, setView, cards, loops, onMove, onPick, left, right }: { view: View; setView: Dispatch<SetStateAction<View>>; cards: Card[]; loops: Loop[]; onMove: (id: string, pos: { x: number; y: number }) => void; onPick?: (c: Card) => void; left: ReactNode; right: ReactNode }) {
+export function AiMap({ view, setView, cards, loops, onMove, onPick, left, right, locked }: { view: View; setView: Dispatch<SetStateAction<View>>; cards: Card[]; loops: Loop[]; onMove: (id: string, pos: { x: number; y: number }) => void; onPick?: (c: Card) => void; left: ReactNode; right: ReactNode; locked?: boolean }) {
   const board = useRef<HTMLElement>(null)
   useEffect(() => {
     const el = board.current!
@@ -167,7 +167,7 @@ export function AiMap({ view, setView, cards, loops, onMove, onPick, left, right
         {placed.map((c) => {
           const tag = c.by ? t(`${KIND[c.kind]} · with ${c.by}`, `${KIND[c.kind]} · ${c.by} 陪你想的`) : KIND[c.kind]
           const cls = `ai-card is-${c.kind}${c.focus ? ' is-focus' : ''}${drag?.id === c.id ? ' is-dragging' : ''}${onPick ? ' is-pickable' : ''}`
-          const handlers = { 'data-card': c.id, onPointerDown: press(c), onPointerMove: pull, onPointerUp: drop(c), onPointerCancel: drop(c) }
+          const handlers = { 'data-card': c.id, ...(locked ? {} : { onPointerDown: press(c), onPointerMove: pull, onPointerUp: drop(c), onPointerCancel: drop(c) }) }
           const style = { left: c.x, top: c.y, width: W, minHeight: c.h }
           const body = (
             <>
@@ -186,10 +186,10 @@ export function AiMap({ view, setView, cards, loops, onMove, onPick, left, right
               style={style}
               {...handlers}
               onClick={() => {
-                if (clicked.current) onPick(c)
+                if (clicked.current || locked) onPick(c)
                 clicked.current = false
               }}
-              title={t('Click to talk about this card; hold to drag', '點一下，跟角色聊這張卡片；按住可以拖')}
+              title={locked ? t('Click to see where in the chat it came from', '點一下，看它從哪句對話來') : t('Click to talk about this card; hold to drag', '點一下，跟角色聊這張卡片；按住可以拖')}
             >
               {body}
             </button>

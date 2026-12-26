@@ -1,0 +1,29 @@
+/* /v4/report: the participant's own screen (panel + map), with the list of participants where the rail is. */
+.rp4-list { flex: none; width: 220px; padding: 24px 16px; display: flex; flex-direction: column; gap: 12px; border-right: 1px solid var(--line); overflow-y: auto; }
+.rp4-list form { display: flex; gap: 8px; }
+.rp4-list input[type='password'] { flex: 1; min-width: 0; padding: 4px 12px; border: 1.5px solid var(--line); border-radius: 6px; font: inherit; font-size: 13px; }
+.rp4-list small { color: var(--ink-2); }
+.rp4-list ul { display: flex; flex-direction: column; gap: 4px; list-style: none; }
+.v4 .rp4-list li button { width: 100%; padding: 8px 12px; border-radius: 12px; }
+.v4 .rp4-list li button:hover { background: var(--brand-subtle); }
+.v4 .rp4-list li button.is-on { background: var(--brand-subtle); color: var(--brand); }
+.rp4-list li b, .rp4-list li small { display: block; overflow-wrap: anywhere; }
+.rp4-list .v4-acts { flex-wrap: wrap; margin-top: auto; padding-top: 12px; }
+.rp4-list label.v4-btn { cursor: pointer; }
+.rp4-none { flex: 1; display: grid; place-items: center; color: var(--ink-2); }
+.v4.rp4 .rp4-none { padding: 24px; text-align: center; }
+.rp4 .v4-panel { width: 420px; }
+.rp4-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 12px; margin: 0; }
+.rp4-facts dt { color: var(--ink-2); font-size: 12px; line-height: 1.4; }
+.rp4-facts dd { margin: 0; font-weight: 700; }
+.rp4-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.v4 .rp4-tabs button { padding: 4px 12px; border-radius: 6px; color: var(--brand); font-size: 13px; font-weight: 700; line-height: 1.4; }
+.v4 .rp4-tabs button:hover { background: var(--brand-subtle); }
+.v4 .rp4-tabs button.is-on { background: var(--brand); color: #fff; }
+.rp4 .v4-msg time, .rp4 .v4-msg > small { color: var(--ink-2); font-size: 12px; }
+.rp4 .v4-msg.is-you > time { align-self: flex-end; }
+.rp4 .v4-msg.is-marked > p { box-shadow: 0 0 0 2px var(--brand); }
+.rp4 .v4-msg > .rp4-bad { color: #a3352a; }
+.rp4 .ai-card { cursor: pointer; }
+.rp4-acts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.rp4-acts time { display: inline-block; min-width: 44px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
