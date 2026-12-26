@@ -8,8 +8,8 @@ import { createServer } from 'node:http'
 import { isCrisis } from '../src/triggers.ts'
 import { MODES, OPEN, SCHEMA, type Mode } from './prompt.ts'
 import { DEMO_MODEL, DEMO_SCHEMA, demoInput, demoSystem, demoSystemEn } from './demo.ts'
-import { FRIEND_SCHEMA, friendSystem, IN_ENGLISH, systemFor, TURN_SCHEMA, type Aside, type Card, type Loop, type Turn } from './brain-v4.ts'
-import { ORGANIZER_MODEL, ORGANIZER_SCHEMA, organizerInput, organizerSystem, type OrganizeReq } from './organizer.ts'
+import { friendTurn, organize, PRICE, v4turn, type FriendReq, type V4Req } from './calls.ts'
+import type { Turn } from './brain-v4.ts'
 
 const PORT = Number(process.env.SANDBOX_PORT ?? 8790)
 const HOST = process.env.SANDBOX_HOST ?? '127.0.0.1'
@@ -17,8 +17,6 @@ const hasKey = Boolean(process.env.ANTHROPIC_API_KEY)
 const client = hasKey ? new Anthropic({ maxRetries: 1 }) : null
 const PAGE = new URL('./index.html', import.meta.url)
 
-// US$ per million tokens (input, output), from the spec, section 7.
-const PRICE: Record<string, [number, number]> = { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10] }
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 
 type Req = { model: string; mode: Mode; effort: 'low' | 'medium' | 'high'; fallback: boolean; messages: Turn[] }
@@ -96,34 +94,6 @@ async function chat(r: Req) {
   }
 }
 
-// /v4/ai: one turn of the main AI on the new interface (cards, map, characters). Returns JSON for the page.
-type V4Req = { model?: string; effort?: 'low' | 'medium' | 'high'; lang?: string; messages: Turn[]; cards: Card[]; friends: string[]; crisis: boolean; loops?: Loop[]; aside?: Aside }
-async function v4turn(r: V4Req) {
-  const model = r.model && PRICE[r.model] ? r.model : 'claude-opus-5-5'
-  const effort = r.effort ?? 'medium'
-  const t0 = Date.now()
-  const res: any = await client!.messages.create({
-    model,
-    max_tokens: 8000,
-    system: systemFor(r.cards, r.friends, r.crisis, r.loops ?? [], r.aside) + (r.lang === 'en' ? IN_ENGLISH : ''),
-    thinking: { type: 'adaptive', display: 'summarized' },
-    output_config: { effort, format: { type: 'json_schema', schema: TURN_SCHEMA } },
-    messages: r.messages.length ? r.messages : [{ role: 'user', content: OPEN }],
-  } as any)
-  const blocks: any[] = res.content ?? []
-  const text = blocks.filter((b) => b.type === 'text').map((b) => b.text).join('')
-  const thinking = blocks.filter((b) => b.type === 'thinking').map((b) => b.thinking).join('\n\n')
-  const [pi, po] = PRICE[model]
-  const cost = ((res.usage?.input_tokens ?? 0) * pi + (res.usage?.output_tokens ?? 0) * po) / 1e6
-  const base = { ms: Date.now() - t0, model, effort, stop_reason: res.stop_reason, thinking, cost }
-  if (res.stop_reason === 'refusal') return { ...base, refusal: { category: res.stop_details?.category ?? null, explanation: res.stop_details?.explanation ?? null } }
-  try {
-    return { ...base, out: JSON.parse(text) }
-  } catch {
-    return { ...base, out: { reply: text, propose_card: false, card: { use: '', focus: false }, propose_loop: false, recommend: '', crisis: false }, parseError: true }
-  }
-}
-
 // /v4/ai?demo: one line of the person in the demo, played by a small model
 type DemoReq = { talk: { who: 'ai' | 'you'; text: string }[]; goal: string; with: string; lang?: string }
 async function demoLine(r: DemoReq) {
@@ -138,55 +108,6 @@ async function demoLine(r: DemoReq) {
   const text = (res.content ?? []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')
   const cost = ((res.usage?.input_tokens ?? 0) * 0.1 + (res.usage?.output_tokens ?? 0) * 0.5) / 1e6
   return { ms: Date.now() - t0, cost, text: res.stop_reason === 'end_turn' ? (JSON.parse(text).text as string) : '' }
-}
-
-// /v4/ai: the 整理 AI, after each reply of the main AI
-async function organize(r: OrganizeReq & { lang?: string }) {
-  const t0 = Date.now()
-  const res: any = await client!.messages.create({
-    model: ORGANIZER_MODEL,
-    max_tokens: 8000,
-    system: organizerSystem + (r.lang === 'en' ? IN_ENGLISH : ''),
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: ORGANIZER_SCHEMA } },
-    messages: [{ role: 'user', content: organizerInput(r) }],
-  } as any)
-  const text = (res.content ?? []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')
-  const [pi, po] = (res.usage?.input_tokens ?? 0) > 100_000 ? [0.5, 2.5] : [0.1, 0.5]
-  const cost = ((res.usage?.input_tokens ?? 0) * pi + (res.usage?.output_tokens ?? 0) * po) / 1e6
-  return { ms: Date.now() - t0, model: ORGANIZER_MODEL, stop_reason: res.stop_reason, cost, out: res.stop_reason === 'end_turn' ? JSON.parse(text) : null }
-}
-
-// /v4/ai: one turn of a character's chat (plain text)
-type FriendReq = { model?: string; effort?: 'low' | 'medium' | 'high'; lang?: string; id: string; name: string; messages: Turn[]; cards: Card[]; turns?: number }
-async function friendTurn(r: FriendReq) {
-  const model = r.model && PRICE[r.model] ? r.model : 'claude-opus-5-5'
-  const t0 = Date.now()
-  const res: any = await client!.messages.create({
-    model,
-    max_tokens: 4000,
-    system: friendSystem(r.id, r.name, r.cards, r.turns ?? 0) + (r.lang === 'en' ? IN_ENGLISH : ''),
-    thinking: { type: 'adaptive', display: 'summarized' },
-    output_config: { effort: r.effort ?? 'medium', format: { type: 'json_schema', schema: FRIEND_SCHEMA } },
-    messages: r.messages,
-  } as any)
-  const blocks: any[] = res.content ?? []
-  const [pi, po] = PRICE[model]
-  return {
-    ms: Date.now() - t0,
-    model,
-    stop_reason: res.stop_reason,
-    refusal: res.stop_reason === 'refusal' ? { category: res.stop_details?.category ?? null } : null,
-    out: (() => {
-      const text = blocks.filter((b) => b.type === 'text').map((b) => b.text).join('').trim()
-      try {
-        return JSON.parse(text)
-      } catch {
-        return { reply: text, propose_card: false }
-      }
-    })(),
-    thinking: blocks.filter((b) => b.type === 'thinking').map((b) => b.thinking).join('\n\n'),
-    cost: ((res.usage?.input_tokens ?? 0) * pi + (res.usage?.output_tokens ?? 0) * po) / 1e6,
-  }
 }
 
 function log(entry: unknown) {
@@ -207,7 +128,7 @@ createServer(async (req, res) => {
     if (raw.length > 1_000_000) return json(413, { error: '對話太長' })
     const r = JSON.parse(raw) as V4Req
     try {
-      const out = await v4turn(r)
+      const out = await v4turn(client, r)
       log({ at: new Date().toISOString(), page: 'v4/ai', last_user: r.messages.at(-1)?.content, cards: r.cards.length, ...out })
       console.log(`[v4/ai] ${out.model} ${out.stop_reason}${'refusal' in out ? ` (${out.refusal?.category})` : ''} ${out.ms}ms $${out.cost.toFixed(4)}`)
       return json(200, out)
@@ -223,7 +144,7 @@ createServer(async (req, res) => {
     for await (const chunk of req) raw += chunk
     if (raw.length > 1_000_000) return json(413, { error: '對話太長' })
     try {
-      const out = await organize(JSON.parse(raw) as OrganizeReq)
+      const out = await organize(client, JSON.parse(raw))
       // what it wrote about the user stays out of the log: the record lives in the user's browser only
       log({ at: new Date().toISOString(), page: 'v4/ai organize', model: out.model, stop_reason: out.stop_reason, ms: out.ms, cost: out.cost, notes: out.out?.notes.length, drafts: out.out?.drafts.length })
       console.log(`[v4/ai 整理] ${out.model} ${out.stop_reason} ${out.ms}ms $${out.cost.toFixed(4)}`)
@@ -268,7 +189,7 @@ createServer(async (req, res) => {
     if (raw.length > 1_000_000) return json(413, { error: '對話太長' })
     const r = JSON.parse(raw) as FriendReq
     try {
-      const out = await friendTurn(r)
+      const out = await friendTurn(client, r)
       log({ at: new Date().toISOString(), page: 'v4/ai friend', friend: r.id, last_user: r.messages.at(-1)?.content, ...out })
       console.log(`[v4/ai ${r.id}] ${out.model} ${out.stop_reason} ${out.ms}ms $${out.cost.toFixed(4)}`)
       return json(200, out)

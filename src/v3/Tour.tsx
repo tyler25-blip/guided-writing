@@ -23,7 +23,7 @@ const rectOf = (els: Element[]): Rect | null => {
   return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null
 }
 
-export function Tour({ id, steps, close }: { id: TourId; steps: TourStep[]; close: () => void }) {
+export function Tour<T extends string = TourId>({ id, steps, close, seen }: { id: T; steps: TourStep[]; close: () => void; seen?: (id: T) => void }) {
   // steps whose part is not on the screen are left out (e.g. the sharing label when they chose not to share)
   const [list] = useState(() => steps.filter((s) => s.at().length))
   const [i, setI] = useState(0)
@@ -51,7 +51,8 @@ export function Tour({ id, steps, close }: { id: TourId; steps: TourStep[]; clos
     return () => ro.disconnect()
   }, [])
   const end = (how: 'done' | 'skip') => {
-    markSeen(id)
+    if (seen) seen(id)
+    else markSeen(id as unknown as TourId)
     act('tour', how === 'done' ? `${id} done` : `${id} skipped at ${i + 1} of ${list.length}`)
     close()
   }

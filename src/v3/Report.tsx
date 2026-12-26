@@ -4,7 +4,7 @@
 // so a later cloud source (sessions uploaded by participants) only adds entries to the picker.
 import { useEffect, useState } from 'react'
 import { KEY, type Log, type Msg, type State } from './MapApp.tsx'
-import { CLOUD, getCloud, listCloud, type CloudRow } from './cloud.ts'
+import { CLOUD, getCloud, listCloud, V4_ID, type CloudRow } from './cloud.ts'
 import { cardsLog, offeredAt, rounds, type Round } from './report.ts'
 import { partsOf, type Act } from './acts.ts'
 import './report.css'
@@ -12,6 +12,7 @@ import './report.css'
 type Source = { id: string; label: string; state: State | null; cloud?: CloudRow }
 const PW = 'thought-map-v3-research-pw' // sessionStorage only: gone when the tab closes
 const KIND: Record<string, string> = { A: 'What happened', B: 'Thought', C: 'Felt', DE: 'Another way', NEXT: 'Next step' }
+const isV3 = (r: CloudRow) => !r.id.startsWith(V4_ID) // v4 maps have their own report (/v4/report)
 const HAVE = ['A', 'B', 'C', 'DE'] as const
 const STUCK: Record<string, string> = {
   unclear: 'can’t tell what it is',
@@ -49,8 +50,9 @@ export default function Report() {
     if (r === 'password') return (setRows(null), setCloudMsg('Wrong password.'))
     if (r === 'offline') return (setRows(null), setCloudMsg(CLOUD ? 'Could not reach the study server.' : 'No study server is set up yet.'))
     sessionStorage.setItem(PW, p)
-    setRows(r)
-    setCloudMsg(`${r.length} shared ${r.length === 1 ? 'map' : 'maps'} · live, checks every 5 s`)
+    const mine = r.filter(isV3)
+    setRows(mine)
+    setCloudMsg(`${mine.length} shared ${mine.length === 1 ? 'map' : 'maps'} · live, checks every 5 s`)
   }
   useEffect(() => {
     if (sessionStorage.getItem(PW)) void connect(sessionStorage.getItem(PW)!)
@@ -59,7 +61,7 @@ export default function Report() {
   // live: once connected, the list is fetched again every 5 s; the map on screen reloads whenever its participant's browser uploads a change
   useEffect(() => {
     if (!connected) return
-    const t = setInterval(() => void listCloud(pw).then((r) => Array.isArray(r) && setRows(r)), 5000)
+    const t = setInterval(() => void listCloud(pw).then((r) => Array.isArray(r) && setRows(r.filter(isV3))), 5000)
     return () => clearInterval(t)
   }, [connected, pw])
   useEffect(() => {
